@@ -1,0 +1,1957 @@
+(function (global) {
+  'use strict';
+
+  const getStoryData = () =>
+    typeof module !== 'undefined' && module.exports
+      ? require('./data/stories.js')
+      : global.LILITH.STORY_DATA;
+
+  const getWorldData = () =>
+    typeof module !== 'undefined' && module.exports
+      ? require('./data/nights_and_days.js')
+      : global.LILITH.WORLD_DATA;
+
+  const getStoryEvents = () =>
+    typeof module !== 'undefined' && module.exports
+      ? require('./data/story_events.js')
+      : global.LILITH.STORY_EVENTS;
+
+  function shuffleArray(arr, rng = Math.random) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function pickRandom(pool, rng = Math.random) {
+    return pool[Math.floor(rng() * pool.length)];
+  }
+
+  function parseTaggedSpeakerLine(rawLine, fallbackSpeaker) {
+    const match = /^([^：]{1,12})：([\s\S]*)$/.exec(rawLine);
+    if (match) {
+      return { speaker: match[1].trim(), text: match[2].trim() };
+    }
+    return { speaker: fallbackSpeaker, text: rawLine };
+  }
+
+  function normalizeBeat(beat, fallbackSpeaker = '旁白') {
+    if (typeof beat === 'string') {
+      return { speaker: fallbackSpeaker, text: beat, expr: null, cgFile: null, cgFallback: null };
+    }
+    return {
+      speaker: (beat && beat.speaker) || fallbackSpeaker,
+      text: (beat && beat.text) || '',
+      expr: (beat && beat.expr) || null,
+      cgFile: (beat && beat.cgFile) || null,
+      cgFallback: (beat && beat.cgFallback) || null
+    };
+  }
+
+  class LilithEngine {
+    constructor(options = {}) {
+      this.storyData = options.storyData || getStoryData();
+      this.worldData = options.worldData || getWorldData();
+      this.storyEvents = options.storyEvents || getStoryEvents();
+      this.rng = options.rng || Math.random;
+      this.resetState();
+    }
+
+    resetState() {
+      this.nightIndex = 0; // 0..7
+      this.heart = 0;
+      this.hand = [];
+      this.deck = [];
+      this.bossDeck = [];
+      this.discard = [];
+      this.scorePile = [];
+      this.statement = null;
+      this.unlockedSkillIds = [];
+      this.skills = [];
+      // Phases:
+      // title |
+      // prologue_intro | prologue_pre | prologue_respond | prologue_unmask |
+      // intro | pre | respond | discard | night_clear |
+      // clue | dream | dream_choice | dream_after | daytime |
+      // escape_intro | escape_run |
+      // boss_intro | boss_pre | boss_respond | boss_clear | boss_failed |
+      // failed | true_choice | truth_dossier | ending
+      this.phase = 'title';
+      this.isPrologue = false;
+      this.isBoss = false;
+      this.prologueRevealed = false;
+      this.prologueIntroIndex = 0;
+      this.prologueUnmaskIndex = 0;
+
+      this.introLines = [];
+      this.introIndex = 0;
+      this.bossIntroIndex = 0;
+
+      this.clueNum = null;
+      this.clueBeatIndex = 0;
+      this.dreamNum = null;
+      this.dreamBeatIndex = 0;
+      this.dreamAfterBeatIndex = 0;
+      this.dreamSelectedChoice = null;
+      this.pendingNightEcho = null;
+      this.dreamHistory = [];
+
+      this.escapeIntroIndex = 0;
+      this.escapeStep = -1; // -1 = intro, 0..2 = runLoops
+
+      this.metaInvitationUnlocked = false;
+      this.metaTitleLockNight6 = false;
+      this.fakeCreditsCrackCount = 0;
+      this.fakeCreditsDialogueIndex = 0;
+
+      this.dossierPage = 0;
+      this.wakeEpilogueIndex = 0;
+      this.stayPreIndex = 0;
+      this.activeCgFile = null;
+      this.activeCgFallback = null;
+
+      this.log = [];
+      this.allyUsed = false;
+      this.discardNeed = 0;
+      this.mood = null;
+      this.streak = 0;
+      this.expr = 'neutral'; // neutral | moved | happy | bored
+      this.currentLine = '';
+      this.currentSpeaker = '莉莉絲';
+      this.lastPlayedCard = null;
+      this.pendingCheck = null;
+      this.lastBonusDraw = false;
+      this.dayIndex = 0; // 0..6 (Day 1..7)
+      this.inspectedHotspots = [];
+      this.discoveredMemories = [];
+      this.playedStoryIds = [];
+      this.activeEndingId = null;
+      this.activeBadEnd = null;
+      this.lastNightResult = null;
+      this.allSkillsMode = false;
+      this.retryCount = 0;
+    }
+
+    startNewGame({ allSkillsMode = false, skipPrologue = false } = {}) {
+      this.resetState();
+      this.allSkillsMode = Boolean(allSkillsMode);
+      if (this.allSkillsMode) {
+        this.unlockedSkillIds = this.storyData.SKILLS.map(s => s.id);
+      }
+      if (skipPrologue) {
+        return this.startNight(0, { skipIntro: false });
+      }
+      return this.startPrologue({ skipIntro: false });
+    }
+
+    getCurrentNight() {
+      return this.worldData.NIGHTS[Math.min(this.nightIndex, this.worldData.NIGHTS.length - 1)];
+    }
+
+    getCurrentOutfit() {
+      if (this.isPrologue) return 'cloak';
+      const n = this.getCurrentNight();
+      if (n && n.outfit) return n.outfit;
+      if (this.nightIndex <= 1) return 'cloak';
+      if (this.nightIndex >= 6) return 'wedding';
+      return 'classic';
+    }
+
+    getCurrentStage() {
+      if (this.isPrologue) return 'calm';
+      const n = this.getCurrentNight();
+      if (n && n.stage) return n.stage;
+      if (this.nightIndex <= 1) return 'calm';
+      if (this.nightIndex <= 3) return 'guarded';
+      if (this.nightIndex <= 5) return 'warming';
+      return 'devoted';
+    }
+
+    // 1–4 夜克制微笑表情；第 5–6 夜起於滿分後正式實裝微笑（happy），第 7–8 夜亦開放
+    canShowHappySmile() {
+      return !this.isPrologue && (this.isBoss || this.nightIndex >= 4);
+    }
+
+    getCurrentDay() {
+      return this.worldData.DAYS[Math.min(this.dayIndex, this.worldData.DAYS.length - 1)];
+    }
+
+    getActiveClue() {
+      if (!this.clueNum || !this.storyEvents || !this.storyEvents.CLUES) return null;
+      return this.storyEvents.CLUES[this.clueNum] || null;
+    }
+
+    getActiveDream() {
+      if (!this.dreamNum || !this.storyEvents || !this.storyEvents.DREAMS) return null;
+      return this.storyEvents.DREAMS[this.dreamNum] || null;
+    }
+
+    getActiveReq() {
+      if (this.isPrologue) return this.storyEvents.PROLOGUE.req;
+      if (this.isBoss) return this.storyEvents.BOSS_DRACULA.req;
+      return this.getCurrentNight().req;
+    }
+
+    hydrateCard(raw) {
+      if (!raw) return null;
+      const tier = raw.tier || this.storyData.getTierFromValue(raw.v);
+      return {
+        ...raw,
+        tier,
+        displayTitle: raw.displayTitle || raw.title,
+        tierLabel: this.storyData.getTierLabel(raw.suit, tier),
+        tierShort: this.storyData.getTierShortLabel(raw.suit, tier),
+        tierPips: this.storyData.getTierPips(raw.suit, tier)
+      };
+    }
+
+    buildFullDeck() {
+      const cards = [];
+      for (const suit of this.storyData.SUITS) {
+        for (let v = 1; v <= 8; v++) {
+          const st = this.storyData.STORIES[suit][v - 1];
+          const tier = st.tier || this.storyData.getTierFromValue(v);
+          const titlePool = Array.isArray(st.altTitles) && st.altTitles.length ? st.altTitles : [st.title];
+          cards.push(
+            this.hydrateCard({
+              id: `${suit}_${v}`,
+              suit,
+              v,
+              tier,
+              title: st.title,
+              displayTitle: pickRandom(titlePool, this.rng),
+              line: st.line,
+              note: st.note
+            })
+          );
+        }
+      }
+      return shuffleArray(cards, this.rng);
+    }
+
+    sortHand() {
+      const order = { 黑暗: 0, 浪漫: 1, 溫暖: 2, 荒謬: 3 };
+      this.hand.sort((a, b) => {
+        const sa = order[a.suit] !== undefined ? order[a.suit] : 99;
+        const sb = order[b.suit] !== undefined ? order[b.suit] : 99;
+        if (sa !== sb) return sa - sb;
+        const ta = a.tier || this.storyData.getTierFromValue(a.v);
+        const tb = b.tier || this.storyData.getTierFromValue(b.v);
+        if (ta !== tb) return ta - tb;
+        return (a.v || 0) - (b.v || 0);
+      });
+    }
+
+    drawOneCardWithReshuffle() {
+      if (!this.deck.length && this.discard.length) {
+        this.deck = shuffleArray(this.discard.splice(0), this.rng);
+      }
+      return this.deck.length ? this.deck.pop() : null;
+    }
+
+    buildBossDeck() {
+      const cards = [];
+      for (const suit of this.storyData.SUITS) {
+        for (let v = 4; v <= 8; v++) {
+          const tier = this.storyData.getTierFromValue(v);
+          cards.push(
+            this.hydrateCard({
+              id: `boss_${suit}_${v}`,
+              suit,
+              v,
+              tier
+            })
+          );
+        }
+      }
+      return shuffleArray(cards, this.rng);
+    }
+
+    sortHand() {
+      const order = { 黑暗: 0, 浪漫: 1, 溫暖: 2, 荒謬: 3 };
+      this.hand.sort((a, b) => {
+        const sa = order[a.suit] !== undefined ? order[a.suit] : 99;
+        const sb = order[b.suit] !== undefined ? order[b.suit] : 99;
+        if (sa !== sb) return sa - sb;
+        const ta = a.tier || this.storyData.getTierFromValue(a.v);
+        const tb = b.tier || this.storyData.getTierFromValue(b.v);
+        if (ta !== tb) return ta - tb;
+        return (a.v || 0) - (b.v || 0);
+      });
+    }
+
+    drawOneCardWithReshuffle() {
+      if (!this.deck.length && this.discard.length) {
+        this.deck = shuffleArray(this.discard.splice(0), this.rng);
+      }
+      return this.deck.length ? this.deck.pop() : null;
+    }
+
+    // =========================================================================
+    // 序章・監牢審判（新手教學 2 回合短局）
+    // =========================================================================
+    startPrologue({ skipIntro = false } = {}) {
+      const p = this.storyEvents.PROLOGUE;
+      this.isPrologue = true;
+      this.isBoss = false;
+      this.prologueRevealed = false;
+      this.prologueIntroIndex = 0;
+      this.prologueUnmaskIndex = 0;
+      this.mood = p.mood;
+      this.expr = 'neutral';
+      this.streak = 0;
+      this.hand = p.hand.map(c => this.hydrateCard(c));
+      this.sortHand();
+      this.deck = p.scriptedDeck.map(c => this.hydrateCard(c));
+      this.bossDeck = [];
+      this.discard = [];
+      this.scorePile = [];
+      this.statement = null;
+      this.lastPlayedCard = null;
+      this.pendingCheck = null;
+      this.lastBonusDraw = false;
+      this.skills = [];
+      this.log = [];
+      this.allyUsed = false;
+      this.discardNeed = 0;
+      this.activeBadEnd = null;
+      this.activeEndingId = null;
+
+      if (!skipIntro && p.intro && p.intro.length > 0) {
+        this.phase = 'prologue_intro';
+        this.currentSpeaker = p.intro[0].speaker;
+        this.currentLine = p.intro[0].text;
+      } else {
+        this.enterProloguePrePhase();
+      }
+      return this.getSnapshot();
+    }
+
+    advancePrologueIntro() {
+      if (this.phase !== 'prologue_intro') return this.getSnapshot();
+      const p = this.storyEvents.PROLOGUE;
+      this.prologueIntroIndex++;
+      if (this.prologueIntroIndex < p.intro.length) {
+        const beat = p.intro[this.prologueIntroIndex];
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+      } else {
+        this.enterProloguePrePhase();
+      }
+      return this.getSnapshot();
+    }
+
+    skipPrologueToNight1() {
+      this.isPrologue = false;
+      this.prologueRevealed = true;
+      return this.startNight(0, { skipIntro: false });
+    }
+
+    enterProloguePrePhase() {
+      this.phase = 'prologue_pre';
+      this.expr = 'neutral';
+      this.lastPlayedCard = null;
+      this.pendingCheck = null;
+      this.activeCgFile = null;
+      this.activeCgFallback = null;
+      this.currentSpeaker = '？？？';
+      this.currentLine = '把懷裡那本書打開吧。讓我聽聽看，你有什麼值得我留你一命的故事。';
+    }
+
+    endPrologue() {
+      const p = this.storyEvents.PROLOGUE;
+      const got = this.scorePile.length;
+      if (got >= p.req) {
+        this.phase = 'prologue_unmask';
+        this.prologueUnmaskIndex = 0;
+        const first = p.unmaskBeats[0];
+        this.prologueRevealed = Boolean(first.revealLilith);
+        this.activeCgFile = first.cgFile || null;
+        this.activeCgFallback = first.cgFallback || null;
+        this.expr = 'moved';
+        this.currentSpeaker = first.speaker;
+        this.currentLine = first.text;
+        return this.getSnapshot();
+      }
+
+      this.phase = 'failed';
+      this.expr = 'bored';
+      this.activeCgFile = null;
+      this.activeCgFallback = null;
+      this.retryCount++;
+      this.activeBadEnd = p.badEnd;
+      this.lastNightResult = { passed: false, got, req: p.req, nightIndex: -1, isPrologue: true };
+      this.currentSpeaker = '？？？';
+      this.currentLine = '浪費時間。';
+      return this.getSnapshot();
+    }
+
+    advancePrologueUnmask() {
+      if (this.phase !== 'prologue_unmask') return this.getSnapshot();
+      const p = this.storyEvents.PROLOGUE;
+      this.prologueUnmaskIndex++;
+      if (this.prologueUnmaskIndex < p.unmaskBeats.length) {
+        const beat = p.unmaskBeats[this.prologueUnmaskIndex];
+        if (beat.revealLilith) {
+          this.prologueRevealed = true;
+        }
+        this.activeCgFile = beat.cgFile || null;
+        this.activeCgFallback = beat.cgFallback || null;
+        if (beat.expr) {
+          this.expr = beat.expr;
+        } else if (beat.revealLilith) {
+          this.expr = 'neutral';
+        }
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      this.isPrologue = false;
+      this.prologueRevealed = true;
+      this.activeCgFile = null;
+      this.activeCgFallback = null;
+      return this.startNight(0, { skipIntro: false });
+    }
+
+    // =========================================================================
+    // 常規八夜牌局（嚴格承襲 v10 核心規則）
+    // =========================================================================
+    startNight(index = this.nightIndex, { skipIntro = false } = {}) {
+      this.nightIndex = index;
+      this.isPrologue = false;
+      this.isBoss = false;
+      this.prologueRevealed = true;
+      this.clueNum = null;
+      this.dreamNum = null;
+      this.dreamSelectedChoice = null;
+      this.escapeStep = -1;
+      this.activeCgFile = null;
+      this.activeCgFallback = null;
+
+      const n = this.getCurrentNight();
+      this.mood = n.mood;
+      this.expr = 'neutral';
+      this.streak = 0;
+      this.deck = this.buildFullDeck();
+      this.bossDeck = [];
+      let dealCount = n.hand;
+      if (index === 5 && !this.metaInvitationUnlocked && !this.allSkillsMode && n.firstAttemptHand) {
+        dealCount = n.firstAttemptHand;
+      }
+      this.hand = this.deck.splice(0, dealCount);
+      this.sortHand();
+      this.discard = [];
+      this.scorePile = [];
+      this.statement = null;
+      this.lastPlayedCard = null;
+      this.pendingCheck = null;
+      this.lastBonusDraw = false;
+      this.log = [];
+      this.allyUsed = false;
+      this.discardNeed = 0;
+      this.activeBadEnd = null;
+      this.activeEndingId = null;
+      this.lastNightResult = null;
+
+      // 依照已解鎖技能建立今晚可用技能（每晚各用一次）
+      this.skills = this.storyData.SKILLS.filter(s =>
+        this.allSkillsMode || this.unlockedSkillIds.includes(s.id)
+      ).map(s => ({ ...s, used: false }));
+
+      // 組合開場台詞：前一晚入夢後的獨白屬於主角內心旁白，莉莉絲完全不知情
+      const lines = [];
+      if (this.pendingNightEcho) {
+        lines.push(`旁白：${this.pendingNightEcho}`);
+        this.pendingNightEcho = null;
+      }
+      if (Array.isArray(n.intro)) {
+        lines.push(...n.intro);
+      }
+      this.introLines = lines;
+
+      if (!skipIntro && this.introLines.length > 0) {
+        this.phase = 'intro';
+        this.introIndex = 0;
+        const firstParsed = parseTaggedSpeakerLine(this.introLines[0], '莉莉絲');
+        this.currentSpeaker = firstParsed.speaker;
+        this.currentLine = firstParsed.text;
+      } else {
+        this.enterPrePhase();
+      }
+      return this.getSnapshot();
+    }
+
+    advanceIntro() {
+      if (this.phase !== 'intro') return this.getSnapshot();
+      this.introIndex++;
+      if (this.introIndex < this.introLines.length) {
+        this.currentLine = this.introLines[this.introIndex];
+      } else {
+        this.enterPrePhase();
+      }
+      return this.getSnapshot();
+    }
+
+    skipIntro() {
+      if (this.phase === 'prologue_intro') {
+        this.enterProloguePrePhase();
+        return this.getSnapshot();
+      }
+      if (this.phase === 'prologue_unmask') {
+        this.isPrologue = false;
+        this.prologueRevealed = true;
+        return this.startNight(0, { skipIntro: false });
+      }
+      if (this.phase === 'boss_intro') {
+        this.enterBossPrePhase();
+        return this.getSnapshot();
+      }
+      if (this.phase !== 'intro') return this.getSnapshot();
+      this.enterPrePhase();
+      return this.getSnapshot();
+    }
+
+    enterPrePhase() {
+      this.phase = 'pre';
+      this.expr = 'neutral';
+      this.lastPlayedCard = null;
+      this.pendingCheck = null;
+      this.activeCgFile = null;
+      this.currentSpeaker = '莉莉絲';
+      if (this.nightIndex === 5 && !this.metaInvitationUnlocked && !this.allSkillsMode) {
+        this.currentLine = '鐵欄另一邊暗得很……你手邊剩下的故事也不多了吧？挑仔細點說。';
+        return;
+      }
+      const nightPrompts = [
+        '火燒旺了。把書放在膝上吧——準備好了，我就先開口。',
+        '長桌冷冰冰的，別光坐著發呆。今晚我有不少話想問你。',
+        '露台的風挺舒服的……靠近一點吧，我慢慢說給你聽。',
+        '圖書室裡全是舊紙味。坐穩了嗎？今晚我想聊點從前的事。',
+        '別躲開我的視線。今晚的燭火燒得很躁——準備好接住我的話了嗎？',
+        '門栓還沒徹底鬆開……如果你願意隔著欄杆陪我聊，我就聽聽看。',
+        '城堡在微微發抖……你還在這裡對吧？別走神，聽我說。',
+        '滿月照得整座廳堂好亮。最後一夜了……把我們的故事講完吧。'
+      ];
+      this.currentLine = nightPrompts[this.nightIndex] || '坐吧，準備好就繼續聊。';
+    }
+
+    // =========================================================================
+    // 第七夜後特別高潮：BOSS 戰鬥「心魔・德古拉」
+    // =========================================================================
+    startBossBattle({ skipIntro = false } = {}) {
+      const boss = this.storyEvents.BOSS_DRACULA;
+      this.isBoss = true;
+      this.isPrologue = false;
+      this.prologueRevealed = true;
+      this.clueNum = null;
+      this.dreamNum = null;
+
+      this.mood = boss.mood;
+      this.expr = 'neutral';
+      this.streak = 0;
+      this.deck = this.buildFullDeck();
+      this.hand = this.deck.splice(0, boss.hand);
+      this.sortHand();
+      this.bossDeck = this.buildBossDeck();
+      this.discard = [];
+      this.scorePile = [];
+      this.statement = null;
+      this.lastPlayedCard = null;
+      this.pendingCheck = null;
+      this.lastBonusDraw = false;
+      this.log = [];
+      this.allyUsed = false;
+      this.discardNeed = 0;
+      this.activeBadEnd = null;
+      this.activeEndingId = null;
+      // BOSS 戰四張技能牌全數刷新可用
+      this.skills = this.storyData.SKILLS.map(s => ({ ...s, used: false }));
+
+      if (!skipIntro && boss.intro && boss.intro.length > 0) {
+        this.phase = 'boss_intro';
+        this.bossIntroIndex = 0;
+        this.currentSpeaker = boss.intro[0].speaker;
+        this.currentLine = boss.intro[0].text;
+      } else {
+        this.enterBossPrePhase();
+      }
+      return this.getSnapshot();
+    }
+
+    advanceBossIntro() {
+      if (this.phase !== 'boss_intro') return this.getSnapshot();
+      const boss = this.storyEvents.BOSS_DRACULA;
+      this.bossIntroIndex++;
+      if (this.bossIntroIndex < boss.intro.length) {
+        const beat = boss.intro[this.bossIntroIndex];
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+      } else {
+        this.enterBossPrePhase();
+      }
+      return this.getSnapshot();
+    }
+
+    enterBossPrePhase() {
+      this.phase = 'boss_pre';
+      this.expr = 'neutral';
+      this.lastPlayedCard = null;
+      this.pendingCheck = null;
+      this.activeCgFile = null;
+      this.currentSpeaker = '莉莉絲';
+      this.currentLine = '別被他的聲音嚇住了！抓緊我的手——我們把這段故事講下去。';
+    }
+
+    endBossBattle() {
+      const boss = this.storyEvents.BOSS_DRACULA;
+      const got = this.scorePile.length;
+      if (got >= boss.req) {
+        this.phase = 'boss_clear';
+        this.expr = 'happy';
+        this.lastNightResult = { passed: true, got, req: boss.req, nightIndex: this.nightIndex, isBoss: true };
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = '……黑霧散開了！說書人，我們真的把德古拉趕出去了！';
+        return this.getSnapshot();
+      }
+
+      this.phase = 'boss_failed';
+      this.expr = 'moved';
+      this.retryCount++;
+      this.activeBadEnd = boss.defeatEnd;
+      this.lastNightResult = { passed: false, got, req: boss.req, nightIndex: this.nightIndex, isBoss: true };
+      this.currentSpeaker = '莉莉絲';
+      this.currentLine = '……沒關係。至少這一次，不是我一個人了。';
+      return this.getSnapshot();
+    }
+
+    advanceAfterBossClear() {
+      if (this.phase !== 'boss_clear') return this.getSnapshot();
+      this.isBoss = false;
+      return this.enterClue(8);
+    }
+
+    // =========================================================================
+    // 4 階故事對決判定規則：高階勝 / 低階敗 / 同階觸發圓形指針判定 / 缺門出今晚主題勝
+    // =========================================================================
+    isCardLegal(card) {
+      const responding =
+        this.phase === 'respond' ||
+        this.phase === 'prologue_respond' ||
+        this.phase === 'boss_respond';
+      if (!responding || !this.statement || !card) return false;
+      const hasFollow = this.hand.some(x => x.suit === this.statement.suit);
+      return hasFollow ? card.suit === this.statement.suit : true;
+    }
+
+    evaluateCardPlay(stmt, resp) {
+      const sTier = stmt.tier || this.storyData.getTierFromValue(stmt.v);
+      const rTier = resp.tier || this.storyData.getTierFromValue(resp.v);
+      if (resp.suit === stmt.suit) {
+        if (rTier > sTier) return { outcome: 'win', viaTrump: false };
+        if (rTier < sTier) return { outcome: 'lose', viaTrump: false };
+        return { outcome: 'skill_check', viaTrump: false };
+      }
+      if (stmt.suit !== this.mood && resp.suit === this.mood) {
+        return { outcome: 'win', viaTrump: true };
+      }
+      return { outcome: 'lose', viaTrump: false };
+    }
+
+    doesCardWin(stmt, resp) {
+      return this.evaluateCardPlay(stmt, resp).outcome === 'win';
+    }
+
+    revealMood() {
+      this.lastPlayedCard = null;
+      this.lastBonusDraw = false;
+      if (this.phase === 'prologue_pre') {
+        if (!this.deck.length) {
+          this.endPrologue();
+          return { ok: true, ended: true, snapshot: this.getSnapshot() };
+        }
+        this.statement = this.hydrateCard(this.deck.pop());
+        this.phase = 'prologue_respond';
+        this.expr = 'neutral';
+        this.currentSpeaker = '？？？';
+        this.currentLine = this.statement.line;
+        return { ok: true, statement: this.statement, snapshot: this.getSnapshot() };
+      }
+
+      if (this.phase === 'boss_pre') {
+        if (!this.bossDeck.length) {
+          this.endBossBattle();
+          return { ok: true, ended: true, snapshot: this.getSnapshot() };
+        }
+        const boss = this.storyEvents.BOSS_DRACULA;
+        this.statement = this.hydrateCard(this.bossDeck.pop());
+        this.phase = 'boss_respond';
+        this.expr = 'neutral';
+        this.currentSpeaker = '心魔・德古拉';
+        this.currentLine = boss.whispers[this.statement.suit][this.statement.v];
+        return { ok: true, statement: this.statement, snapshot: this.getSnapshot() };
+      }
+
+      if (this.phase !== 'pre') return { ok: false, snapshot: this.getSnapshot() };
+      const nextStmt = this.drawOneCardWithReshuffle();
+      if (!nextStmt) {
+        this.endNight();
+        return { ok: true, ended: true, snapshot: this.getSnapshot() };
+      }
+      this.statement = this.hydrateCard(nextStmt);
+      this.phase = 'respond';
+      this.expr = 'neutral';
+      this.currentSpeaker = '莉莉絲';
+      const stage = this.getCurrentStage();
+      this.currentLine =
+        typeof this.storyData.getHerMoodLine === 'function'
+          ? this.storyData.getHerMoodLine(this.statement.suit, this.statement.v, stage)
+          : this.storyData.HER_MOODS[this.statement.suit][this.statement.v - 1];
+      return { ok: true, statement: this.statement, snapshot: this.getSnapshot() };
+    }
+
+    // 允許玩家隨時主動結束今夜講述並直接結算
+    finishNightEarly() {
+      if (this.phase === 'pre' || this.phase === 'respond') {
+        this.statement = null;
+        this.pendingCheck = null;
+        return this.endNight();
+      }
+      if (this.phase === 'boss_pre' || this.phase === 'boss_respond') {
+        this.statement = null;
+        this.pendingCheck = null;
+        return this.endBossBattle();
+      }
+      return this.getSnapshot();
+    }
+
+    playCard(handIndex) {
+      const isPrologueTurn = this.phase === 'prologue_respond';
+      const isBossTurn = this.phase === 'boss_respond';
+      const isNightTurn = this.phase === 'respond';
+      if (!isPrologueTurn && !isBossTurn && !isNightTurn) {
+        return { ok: false, reason: 'not_respond' };
+      }
+
+      const card = this.hydrateCard(this.hand[handIndex]);
+      if (!card || !this.isCardLegal(card)) {
+        return { ok: false, reason: 'illegal_card' };
+      }
+
+      const stmt = this.hydrateCard(this.statement);
+      const fromPhase = this.phase;
+      this.hand.splice(handIndex, 1);
+      if (!this.playedStoryIds.includes(card.id)) {
+        this.playedStoryIds.push(card.id);
+      }
+
+      this.lastPlayedCard = {
+        title: card.displayTitle || card.title,
+        line: card.line,
+        suit: card.suit,
+        tier: card.tier,
+        tierLabel: card.tierLabel
+      };
+
+      const evalRes = this.evaluateCardPlay(stmt, card);
+
+      // 同主題且同階：不靠機率，進入 Dead by Daylight 風格圓形指針判定！
+      if (evalRes.outcome === 'skill_check') {
+        const diffLevel = this.isBoss || this.nightIndex >= 6 ? 2 : this.nightIndex >= 3 ? 1 : 0;
+        const zoneWidthDeg = diffLevel === 2 ? 40 : diffLevel === 1 ? 48 : 58;
+        const speedDegPerSec = diffLevel === 2 ? 285 : diffLevel === 1 ? 245 : 210;
+        const zoneStartDeg = Math.round(135 + this.rng() * 145);
+        this.pendingCheck = {
+          fromPhase,
+          card,
+          stmt,
+          zoneStartDeg,
+          zoneWidthDeg,
+          speedDegPerSec
+        };
+        this.phase = 'skill_check';
+        this.currentSpeaker = '你';
+        this.currentLine = card.line;
+        return {
+          ok: true,
+          needsSkillCheck: true,
+          check: { ...this.pendingCheck },
+          snapshot: this.getSnapshot()
+        };
+      }
+
+      return this.finalizeCardPlay({
+        card,
+        stmt,
+        fromPhase,
+        win: evalRes.outcome === 'win',
+        viaTrump: evalRes.viaTrump,
+        fromSkillCheck: false
+      });
+    }
+
+    resolveSkillCheck(passed) {
+      if (this.phase !== 'skill_check' || !this.pendingCheck) {
+        return { ok: false, reason: 'no_pending_check', snapshot: this.getSnapshot() };
+      }
+      const { card, stmt, fromPhase } = this.pendingCheck;
+      this.pendingCheck = null;
+      return this.finalizeCardPlay({
+        card,
+        stmt,
+        fromPhase,
+        win: Boolean(passed),
+        viaTrump: false,
+        fromSkillCheck: true
+      });
+    }
+
+    finalizeCardPlay({ card, stmt, fromPhase, win, viaTrump, fromSkillCheck }) {
+      const isPrologueTurn = fromPhase === 'prologue_respond';
+      const isBossTurn = fromPhase === 'boss_respond';
+
+      this.discard.push(stmt);
+      if (win) {
+        this.scorePile.push(card);
+        this.streak++;
+      } else {
+        this.discard.push(card);
+        this.streak = 0;
+      }
+
+      const stage = this.getCurrentStage();
+      const herLine = isPrologueTurn
+        ? stmt.line
+        : isBossTurn
+          ? this.storyEvents.BOSS_DRACULA.whispers[stmt.suit][stmt.v]
+          : typeof this.storyData.getHerMoodLine === 'function'
+            ? this.storyData.getHerMoodLine(stmt.suit, stmt.v, stage)
+            : this.storyData.HER_MOODS[stmt.suit][stmt.v - 1];
+
+      const shownTitle = card.displayTitle || card.title;
+      const entry = {
+        her: herLine,
+        stmtSuit: stmt.suit,
+        stmtVal: stmt.v,
+        stmtTier: stmt.tier,
+        stmtTierLabel: stmt.tierLabel,
+        title: shownTitle,
+        line: card.line,
+        cardSuit: card.suit,
+        cardVal: card.v,
+        cardTier: card.tier,
+        cardTierLabel: card.tierLabel,
+        win,
+        viaTrump,
+        fromSkillCheck
+      };
+      this.log.push(entry);
+
+      this.statement = null;
+      this.allyUsed = false;
+      this.lastBonusDraw = false;
+
+      // 1) 序章審判
+      if (isPrologueTurn) {
+        this.phase = 'prologue_pre';
+        this.expr = win ? 'moved' : 'bored';
+        if (this.deck.length === 0 || this.hand.length === 0) {
+          this.endPrologue();
+          return { ok: true, win, viaTrump, fromSkillCheck, streak: this.streak, ended: true, entry, snapshot: this.getSnapshot() };
+        }
+        this.currentSpeaker = '？？？';
+        this.currentLine = win
+          ? '……嗯？這段倒還算有點意思。再講最後一段看看。'
+          : '無聊透頂。這種話打動不了我。只剩最後一次機會，想清楚再開口。';
+        return { ok: true, win, viaTrump, fromSkillCheck, streak: this.streak, ended: false, entry, snapshot: this.getSnapshot() };
+      }
+
+      // 2) BOSS 戰「心魔・德古拉」
+      if (isBossTurn) {
+        const boss = this.storyEvents.BOSS_DRACULA;
+        let bonusDraw = false;
+        if (win && this.streak > 0 && this.streak % 2 === 0) {
+          const bonusCard = this.drawOneCardWithReshuffle();
+          if (bonusCard) {
+            this.hand.push(bonusCard);
+            this.sortHand();
+            bonusDraw = true;
+            this.lastBonusDraw = true;
+          }
+        }
+        this.phase = 'boss_pre';
+        this.expr = win ? (this.streak >= 2 ? 'happy' : 'moved') : 'bored';
+
+        if (this.scorePile.length >= boss.req || this.hand.length === 0 || this.bossDeck.length === 0) {
+          this.endBossBattle();
+          return { ok: true, win, viaTrump, fromSkillCheck, bonusDraw, streak: this.streak, ended: true, entry, snapshot: this.getSnapshot() };
+        }
+
+        const pool = bonusDraw
+          ? boss.streakSupportReactions
+          : win
+            ? boss.winReactions
+            : boss.loseReactions;
+        const raw = pickRandom(pool, this.rng).replace('{t}', shownTitle);
+        const parsed = parseTaggedSpeakerLine(raw, win ? '莉莉絲' : '心魔・德古拉');
+        this.currentSpeaker = parsed.speaker;
+        this.currentLine = parsed.text;
+        return { ok: true, win, viaTrump, fromSkillCheck, bonusDraw, streak: this.streak, ended: false, entry, snapshot: this.getSnapshot() };
+      }
+
+      // 3) 常規八夜（1-2夜斗篷淡定；3-4夜經典克制微笑；5-6夜滿分後實裝微笑；7-8夜更依賴與喜歡）
+      const n = this.getCurrentNight();
+      const reachedFull = this.scorePile.length >= n.req;
+      this.phase = 'pre';
+      if (!win) {
+        this.expr = 'bored';
+      } else if (this.nightIndex >= 6) {
+        this.expr = reachedFull || this.streak >= 2 ? 'happy' : 'moved';
+      } else if (this.nightIndex >= 4) {
+        this.expr = reachedFull ? 'happy' : 'moved';
+      } else {
+        this.expr = 'moved';
+      }
+
+      if (this.hand.length === 0 || (this.deck.length === 0 && this.discard.length === 0)) {
+        this.endNight();
+        return { ok: true, win, viaTrump, fromSkillCheck, streak: this.streak, ended: true, entry, snapshot: this.getSnapshot() };
+      }
+
+      const pickPool = kind =>
+        typeof this.storyData.getReactionPool === 'function'
+          ? this.storyData.getReactionPool(kind, stage)
+          : this.storyData.REACTIONS[kind];
+
+      let pool;
+      if (fromSkillCheck) {
+        pool = pickPool(win ? 'checkWin' : 'checkLose');
+      } else if (!win) {
+        pool = pickPool('lose');
+      } else if (viaTrump) {
+        pool = pickPool('trump');
+      } else if (this.streak >= 2) {
+        pool = pickPool('streak');
+      } else {
+        pool = pickPool('win');
+      }
+
+      this.currentSpeaker = '莉莉絲';
+      this.currentLine = pickRandom(pool, this.rng).replace('{t}', shownTitle);
+
+      return { ok: true, win, viaTrump, fromSkillCheck, streak: this.streak, ended: false, entry, snapshot: this.getSnapshot() };
+    }
+
+    canUseSkill(skillId) {
+      const prePhase = this.phase === 'pre' || this.phase === 'boss_pre';
+      if (!prePhase || this.allyUsed) return { ok: false, reason: 'unavailable_now' };
+      const sk = this.skills.find(s => s.id === skillId);
+      if (!sk) return { ok: false, reason: 'locked' };
+      if (sk.used) return { ok: false, reason: 'already_used' };
+      if (sk.id === 'draw8' && this.hand.length >= 8) {
+        return { ok: false, reason: 'hand_already_8' };
+      }
+      if (sk.id === 'discardMood' && !this.hand.some(c => c.suit !== this.mood)) {
+        return { ok: false, reason: 'only_mood_in_hand' };
+      }
+      return { ok: true, skill: sk };
+    }
+
+    useSkill(skillId) {
+      const check = this.canUseSkill(skillId);
+      if (!check.ok) return { ok: false, reason: check.reason, snapshot: this.getSnapshot() };
+
+      const a = check.skill;
+      a.used = true;
+      this.allyUsed = true;
+      this.lastPlayedCard = null;
+      this.currentSpeaker = '旁白';
+
+      if (a.id === 'draw8') {
+        let drawn = 0;
+        while (this.hand.length < 8) {
+          const card = this.drawOneCardWithReshuffle();
+          if (!card) break;
+          this.hand.push(card);
+          drawn++;
+        }
+        this.sortHand();
+        if (!this.deck.length && this.discard.length) {
+          this.deck = shuffleArray(this.discard.splice(0), this.rng);
+        }
+        this.currentLine = `你展開《${a.name}》夾著的字跡，思緒頓時開闊起來，將手邊故事補齊到了 ${this.hand.length} 本（多拾起 ${drawn} 本）。`;
+      } else if (a.id === 'draw2discard2') {
+        for (let i = 0; i < 2; i++) {
+          const card = this.drawOneCardWithReshuffle();
+          if (!card) break;
+          this.hand.push(card);
+        }
+        this.sortHand();
+        this.discardNeed = Math.min(2, this.hand.length);
+        this.phase = 'discard';
+        this.currentLine = `你多翻出了兩頁筆記。先挑出 ${this.discardNeed} 本暫時不說的故事收起來吧。`;
+        return { ok: true, skill: a, snapshot: this.getSnapshot() };
+      } else if (a.id === 'discardMood') {
+        const before = this.hand.length;
+        this.hand = this.hand.filter(c => {
+          if (c.suit !== this.mood) {
+            this.discard.push(c);
+            return false;
+          }
+          return true;
+        });
+        const count = before - this.hand.length;
+        for (let i = 0; i < count; i++) {
+          const card = this.drawOneCardWithReshuffle();
+          if (!card) break;
+          this.hand.push(card);
+        }
+        this.sortHand();
+        this.currentLine = `你將玫瑰書籤夾進書頁，留住所有「${this.mood}」的故事，其餘換成了一批新書。`;
+      } else if (a.id === 'swapMood') {
+        const others = this.storyData.SUITS.filter(s => s !== this.mood);
+        this.mood = pickRandom(others, this.rng);
+        this.currentSpeaker = '莉莉絲';
+        const stg = this.getCurrentStage();
+        this.currentLine = this.isBoss
+          ? `……換個語氣吧。這一次，用${this.mood}蓋過他的聲音！`
+          : stg === 'calm'
+            ? `……換個方向吧。今晚改聽些${this.mood}的故事。`
+            : stg === 'devoted'
+              ? `……突然想換個氣氛聽你說。今晚改講點${this.mood}的故事陪我，好不好？`
+              : `……算了，突然換了心情。今晚改聽點${this.mood}的故事吧。`;
+      }
+
+      if (this.isBoss) {
+        if (this.hand.length === 0 || this.bossDeck.length === 0) {
+          this.endBossBattle();
+        }
+      } else if (this.hand.length === 0) {
+        this.endNight();
+      }
+
+      return { ok: true, skill: a, snapshot: this.getSnapshot() };
+    }
+
+    pickDiscard(handIndex) {
+      if (this.phase !== 'discard') return { ok: false, reason: 'not_discard' };
+      if (handIndex < 0 || handIndex >= this.hand.length) return { ok: false, reason: 'invalid_index' };
+
+      const [removed] = this.hand.splice(handIndex, 1);
+      this.discard.push(removed);
+      this.discardNeed--;
+
+      if (this.discardNeed <= 0) {
+        this.phase = this.isBoss ? 'boss_pre' : 'pre';
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = this.isBoss
+          ? '挑好了嗎？抓緊我的手，下一道陰影來了！'
+          : '嗯，挑好了嗎？那就繼續講吧。';
+        if (this.isBoss) {
+          if (this.hand.length === 0 || this.bossDeck.length === 0) {
+            this.endBossBattle();
+          }
+        } else if (this.hand.length === 0) {
+          this.endNight();
+        }
+      } else {
+        this.currentSpeaker = '旁白';
+        this.currentLine = `再挑 ${this.discardNeed} 本暫時不說的故事收起來。`;
+      }
+
+      return { ok: true, removed, snapshot: this.getSnapshot() };
+    }
+
+    endNight() {
+      const n = this.getCurrentNight();
+      const got = this.scorePile.length;
+
+      if (got >= n.req) {
+        this.heart += got;
+        this.expr = this.canShowHappySmile() ? 'happy' : 'moved';
+        this.lastNightResult = { passed: true, got, req: n.req, nightIndex: this.nightIndex };
+
+        if (this.nightIndex >= this.worldData.NIGHTS.length - 1) {
+          if (this.heart >= 44) {
+            this.phase = 'true_choice';
+            this.currentSpeaker = '莉莉絲';
+            this.currentLine = '……最後一頁了。王子正要替公主戴上戒指——說書人，你打算怎麼寫下去？';
+          } else {
+            this.phase = 'ending';
+            this.activeEndingId = 'normal';
+            this.currentSpeaker = '莉莉絲';
+            this.currentLine = '明天晚上，再來講給我聽。';
+          }
+          return this.getSnapshot();
+        }
+
+        this.phase = 'night_clear';
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = n.clearLine;
+        return this.getSnapshot();
+      }
+
+      // 沒達標：總心動值絕對不扣
+      this.retryCount++;
+      this.lastNightResult = { passed: false, got, req: n.req, nightIndex: this.nightIndex };
+
+      if (n.specialFail === 'escape') {
+        const esc = this.storyEvents.ESCAPE_SEQUENCE;
+        this.phase = 'escape_intro';
+        this.escapeIntroIndex = 0;
+        this.escapeStep = -1;
+        this.expr = 'bored';
+        this.activeBadEnd = esc.darknessEnd;
+        this.currentSpeaker = '旁白';
+        this.currentLine = esc.introLines[0];
+        return this.getSnapshot();
+      }
+
+      if (n.specialFail === 'consort') {
+        this.phase = 'failed';
+        this.expr = 'moved';
+        this.activeBadEnd = n.badEnd;
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = '……故事沒講完也沒關係。別走了，留下來陪我，好不好？';
+        return this.getSnapshot();
+      }
+
+      this.phase = 'failed';
+      this.expr = 'bored';
+      this.activeBadEnd = n.badEnd;
+      this.currentSpeaker = '莉莉絲';
+      this.currentLine = '今晚的故事，不夠好。';
+      return this.getSnapshot();
+    }
+
+    retryNight() {
+      if (this.isPrologue || (this.activeBadEnd && this.activeBadEnd.id === 'bad_1')) {
+        return this.startPrologue({ skipIntro: true });
+      }
+      if (this.isBoss || this.phase === 'boss_failed' || (this.activeBadEnd && this.activeBadEnd.id === 'end_wings')) {
+        return this.startBossBattle({ skipIntro: true });
+      }
+      if (this.phase === 'ending' && this.activeEndingId === 'end_darkness') {
+        return this.startNight(5, { skipIntro: true });
+      }
+      if (this.phase === 'ending' && this.activeEndingId === 'normal') {
+        if (this.lastNightResult && this.lastNightResult.passed) {
+          this.heart = Math.max(0, this.heart - this.lastNightResult.got);
+        }
+        return this.startNight(7, { skipIntro: true });
+      }
+      return this.startNight(this.nightIndex, { skipIntro: true });
+    }
+
+    // =========================================================================
+    // 深夜線索獨白（線索一～線索八）
+    // =========================================================================
+    advanceAfterNightClear() {
+      if (this.phase !== 'night_clear') return this.getSnapshot();
+      const n = this.getCurrentNight();
+      if (n.clueNum) {
+        return this.enterClue(n.clueNum);
+      }
+      return this.enterDaytime();
+    }
+
+    enterClue(clueNum) {
+      const clue = this.storyEvents.CLUES[clueNum];
+      if (!clue) return this.enterDaytime();
+      this.phase = 'clue';
+      this.clueNum = clueNum;
+      this.clueBeatIndex = 0;
+      const first = normalizeBeat(clue.beats[0], '莉莉絲');
+      this.expr = first.expr || (clueNum === 7 ? 'bored' : clueNum === 8 ? 'happy' : 'neutral');
+      this.activeCgFile = first.cgFile;
+      this.activeCgFallback = first.cgFallback;
+      this.currentSpeaker = first.speaker;
+      this.currentLine = first.text;
+      return this.getSnapshot();
+    }
+
+    advanceClue() {
+      if (this.phase !== 'clue') return this.getSnapshot();
+      const clue = this.getActiveClue();
+      if (!clue) return this.enterDaytime();
+      this.clueBeatIndex++;
+      if (this.clueBeatIndex < clue.beats.length) {
+        const beat = normalizeBeat(clue.beats[this.clueBeatIndex], '莉莉絲');
+        if (beat.expr) this.expr = beat.expr;
+        this.activeCgFile = beat.cgFile;
+        this.activeCgFallback = beat.cgFallback;
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      return this.finishClue();
+    }
+
+    skipClue() {
+      if (this.phase !== 'clue') return this.getSnapshot();
+      return this.finishClue();
+    }
+
+    finishClue() {
+      const finishedNum = this.clueNum;
+      this.clueNum = null;
+      this.clueBeatIndex = 0;
+      this.activeCgFile = null;
+      this.activeCgFallback = null;
+      if (finishedNum === 8) {
+        return this.enterDaytime();
+      }
+      const n = this.getCurrentNight();
+      if (n.triggersBossAfterClue && finishedNum === 7) {
+        return this.startBossBattle({ skipIntro: false });
+      }
+      if (n.dreamNum) {
+        return this.enterDream(n.dreamNum);
+      }
+      return this.enterDaytime();
+    }
+
+    // =========================================================================
+    // 入夢系統（夢境一～六）
+    // =========================================================================
+    enterDream(dreamNum) {
+      const dream = this.storyEvents.DREAMS[dreamNum];
+      if (!dream) return this.enterDaytime();
+      this.phase = 'dream';
+      this.dreamNum = dreamNum;
+      this.dreamBeatIndex = 0;
+      this.dreamAfterBeatIndex = 0;
+      this.dreamSelectedChoice = null;
+      const first = normalizeBeat(dream.beats[0], dream.title);
+      this.activeCgFile = first.cgFile;
+      this.activeCgFallback = first.cgFallback;
+      this.currentSpeaker = first.speaker;
+      this.currentLine = first.text;
+      return this.getSnapshot();
+    }
+
+    advanceDream() {
+      if (this.phase !== 'dream') return this.getSnapshot();
+      const dream = this.getActiveDream();
+      if (!dream) return this.enterDaytime();
+      this.dreamBeatIndex++;
+      if (this.dreamBeatIndex < dream.beats.length) {
+        const beat = normalizeBeat(dream.beats[this.dreamBeatIndex], dream.title);
+        this.activeCgFile = beat.cgFile;
+        this.activeCgFallback = beat.cgFallback;
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+      } else {
+        this.phase = 'dream_choice';
+      }
+      return this.getSnapshot();
+    }
+
+    skipDreamToChoice() {
+      if (this.phase !== 'dream') return this.getSnapshot();
+      const dream = this.getActiveDream();
+      if (!dream) return this.enterDaytime();
+      this.dreamBeatIndex = dream.beats.length - 1;
+      const beat = normalizeBeat(dream.beats[this.dreamBeatIndex], dream.title);
+      this.currentSpeaker = beat.speaker;
+      this.currentLine = beat.text;
+      this.phase = 'dream_choice';
+      return this.getSnapshot();
+    }
+
+    pickDreamChoice(choiceId) {
+      if (this.phase !== 'dream_choice') return { ok: false };
+      const dream = this.getActiveDream();
+      if (!dream) return { ok: false };
+      const choice = dream.choices.find(c => c.id === choiceId);
+      if (!choice) return { ok: false };
+
+      this.dreamSelectedChoice = choice;
+      this.dreamAfterBeatIndex = 0;
+      if (choice.heartDelta) {
+        this.heart += choice.heartDelta;
+      }
+      this.pendingNightEcho = choice.nextNightEcho || null;
+
+      this.dreamHistory.push({
+        dreamNum: dream.day,
+        choiceId: choice.id,
+        stance: choice.stance,
+        heartDelta: choice.heartDelta,
+        memoryTitle: choice.memoryTitle,
+        memoryText: choice.memoryText
+      });
+
+      const memId = `dream_${dream.day}`;
+      const memObj = {
+        id: memId,
+        day: dream.day,
+        isDream: true,
+        title: choice.memoryTitle,
+        text: choice.memoryText
+      };
+      if (!this.discoveredMemories.includes(memId)) {
+        this.discoveredMemories.push(memId);
+      }
+
+      this.phase = 'dream_after';
+      if (Array.isArray(choice.afterBeats) && choice.afterBeats.length > 0) {
+        const firstAfter = normalizeBeat(choice.afterBeats[0], '夢境迴響');
+        this.currentSpeaker = firstAfter.speaker;
+        this.currentLine = firstAfter.text;
+      } else {
+        this.currentSpeaker = '夢境迴響';
+        this.currentLine = choice.afterText;
+      }
+
+      return {
+        ok: true,
+        choice,
+        newlyDiscoveredMemory: memObj,
+        snapshot: this.getSnapshot()
+      };
+    }
+
+    advanceDreamAfter() {
+      if (this.phase !== 'dream_after') return this.getSnapshot();
+      const ch = this.dreamSelectedChoice;
+      const beats = ch && Array.isArray(ch.afterBeats) ? ch.afterBeats : [];
+      if (this.dreamAfterBeatIndex < beats.length - 1) {
+        this.dreamAfterBeatIndex++;
+        const beat = normalizeBeat(beats[this.dreamAfterBeatIndex], '夢境迴響');
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      return this.finishDream();
+    }
+
+    finishDream() {
+      if (this.phase !== 'dream_after') return this.getSnapshot();
+      this.dreamNum = null;
+      this.dreamAfterBeatIndex = 0;
+      this.dreamSelectedChoice = null;
+      return this.enterDaytime();
+    }
+
+    // =========================================================================
+    // 第六夜失敗特殊互動：「離開古堡」→ 結局一：淵面黑暗
+    // =========================================================================
+    advanceEscapeIntro() {
+      if (this.phase !== 'escape_intro') return this.getSnapshot();
+      const esc = this.storyEvents.ESCAPE_SEQUENCE;
+      this.escapeIntroIndex++;
+      if (this.escapeIntroIndex < esc.introLines.length) {
+        this.currentLine = esc.introLines[this.escapeIntroIndex];
+      } else {
+        this.phase = 'escape_run';
+        this.escapeStep = 0;
+        this.currentSpeaker = '離開古堡';
+        this.currentLine = esc.runLoops[0];
+      }
+      return this.getSnapshot();
+    }
+
+    continueEscape() {
+      if (this.phase !== 'escape_run') return this.getSnapshot();
+      const esc = this.storyEvents.ESCAPE_SEQUENCE;
+      if (this.escapeStep < esc.runLoops.length - 1) {
+        this.escapeStep++;
+        this.currentLine = esc.runLoops[this.escapeStep];
+      }
+      return this.getSnapshot();
+    }
+
+    turnBackEscape() {
+      if (this.phase !== 'escape_run') return this.getSnapshot();
+      this.phase = 'ending';
+      this.activeEndingId = 'end_darkness';
+      this.activeBadEnd = this.storyEvents.ESCAPE_SEQUENCE.darknessEnd;
+      return this.getSnapshot();
+    }
+
+    // =========================================================================
+    // 第六夜元敘事碎屏事件（假製作名單 → 停在謝謝遊玩 → 點 5 下碎屏 → 獲邀請函 → 鎖定主畫面續玩第六夜）
+    // =========================================================================
+    enterFakeCredits() {
+      const ev = this.storyEvents.FAKE_CREDITS_EVENT;
+      this.phase = 'fake_credits';
+      this.fakeCreditsCrackCount = 0;
+      this.fakeCreditsDialogueIndex = 0;
+      this.currentSpeaker = ev.freezeDialogue[0].speaker;
+      this.currentLine = ev.freezeDialogue[0].text;
+      return this.getSnapshot();
+    }
+
+    advanceFakeCreditsDialogue() {
+      if (this.phase !== 'fake_credits') return this.getSnapshot();
+      const dlg = this.storyEvents.FAKE_CREDITS_EVENT.freezeDialogue;
+      if (this.fakeCreditsDialogueIndex < dlg.length - 1) {
+        this.fakeCreditsDialogueIndex++;
+        this.currentSpeaker = dlg[this.fakeCreditsDialogueIndex].speaker;
+        this.currentLine = dlg[this.fakeCreditsDialogueIndex].text;
+      }
+      return this.getSnapshot();
+    }
+
+    clickCrackFakeCredits() {
+      if (this.phase !== 'fake_credits') return { ok: false, snapshot: this.getSnapshot() };
+      const ev = this.storyEvents.FAKE_CREDITS_EVENT;
+      this.fakeCreditsDialogueIndex = ev.freezeDialogue.length - 1;
+      this.fakeCreditsCrackCount = Math.min(5, this.fakeCreditsCrackCount + 1);
+
+      if (this.fakeCreditsCrackCount < 5) {
+        this.currentSpeaker = '你';
+        this.currentLine = ev.crackLines[this.fakeCreditsCrackCount - 1] || '「再一下！」';
+        return {
+          ok: true,
+          shattered: false,
+          crackCount: this.fakeCreditsCrackCount,
+          snapshot: this.getSnapshot()
+        };
+      }
+
+      this.metaInvitationUnlocked = true;
+      if (!this.unlockedSkillIds.includes('draw8')) {
+        this.unlockedSkillIds.unshift('draw8');
+      }
+      this.metaTitleLockNight6 = true;
+      this.phase = 'meta_title_locked';
+      this.currentSpeaker = '系統';
+      this.currentLine = `獲得特殊道具：《${ev.invitationReward.title}》`;
+      return {
+        ok: true,
+        shattered: true,
+        crackCount: 5,
+        snapshot: this.getSnapshot()
+      };
+    }
+
+    continueFromNight6Meta() {
+      this.metaTitleLockNight6 = false;
+      return this.startNight(5, { skipIntro: true });
+    }
+
+    // =========================================================================
+    // 白天晨光探索（Day 1–7）
+    // =========================================================================
+    enterDaytime() {
+      this.dayIndex = this.nightIndex; // Night 1 (0) -> Day 1 (0), ..., Night 7 (6) -> Day 7 (6)
+      this.phase = 'daytime';
+      this.isBoss = false;
+      this.isPrologue = false;
+      this.inspectedHotspots = [];
+      const day = this.getCurrentDay();
+      this.currentSpeaker = '你';
+      this.currentLine = day.intro;
+      return this.getSnapshot();
+    }
+
+    inspectHotspot(hotspotId) {
+      if (this.phase !== 'daytime') return { ok: false };
+      const day = this.getCurrentDay();
+      const spot = day.hotspots.find(h => h.id === hotspotId);
+      if (!spot) return { ok: false };
+
+      const firstTime = !this.inspectedHotspots.includes(spot.id);
+      if (firstTime) this.inspectedHotspots.push(spot.id);
+
+      let newlyUnlockedSkill = null;
+      if (spot.unlockSkill && !this.unlockedSkillIds.includes(spot.unlockSkill)) {
+        this.unlockedSkillIds.push(spot.unlockSkill);
+        newlyUnlockedSkill = this.storyData.SKILLS.find(s => s.id === spot.unlockSkill) || null;
+      }
+
+      let newlyDiscoveredMemory = null;
+      if (spot.memoryId && !this.discoveredMemories.includes(spot.memoryId)) {
+        this.discoveredMemories.push(spot.memoryId);
+        newlyDiscoveredMemory = {
+          id: spot.memoryId,
+          day: day.day,
+          title: spot.memoryTitle,
+          text: spot.text
+        };
+      }
+
+      this.currentSpeaker = spot.label.split('/')[0].trim();
+      this.currentLine = spot.text;
+
+      return {
+        ok: true,
+        spot,
+        firstTime,
+        newlyUnlockedSkill,
+        newlyDiscoveredMemory,
+        snapshot: this.getSnapshot()
+      };
+    }
+
+    hasUncollectedDaySkill() {
+      if (this.phase !== 'daytime') return false;
+      const day = this.getCurrentDay();
+      return day.hotspots.some(
+        h => h.unlockSkill && !this.unlockedSkillIds.includes(h.unlockSkill)
+      );
+    }
+
+    finishDaytime() {
+      if (this.phase !== 'daytime') return this.getSnapshot();
+      const nextNight = this.nightIndex + 1;
+      return this.startNight(nextNight, { skipIntro: false });
+    }
+
+    // =========================================================================
+    // 第八夜真結局分歧：
+    //   true_wake -> 5 份真相檔案 -> 白晝正式片尾 -> 醒來結局卡
+    //   true_stay -> 闔書前導對話 -> 15 秒 POV 大結局影片 -> 月夜正式片尾 -> 留下結局卡
+    // =========================================================================
+    chooseTrueEnding(choiceId) {
+      if (this.phase !== 'true_choice') return { ok: false };
+      if (choiceId !== 'true_wake' && choiceId !== 'true_stay') return { ok: false };
+
+      if (choiceId === 'true_wake') {
+        this.phase = 'truth_dossier';
+        this.dossierPage = 0;
+        this.activeEndingId = 'true_wake';
+        return { ok: true, entersDossier: true, snapshot: this.getSnapshot() };
+      }
+
+      // 隱藏・背德結局（真結局二）：需更高好感度（心動值 ≥ 54）方能動搖理智選擇共沉淪
+      const stayChoice =
+        this.worldData &&
+        Array.isArray(this.worldData.TRUE_END_CHOICES) &&
+        this.worldData.TRUE_END_CHOICES.find(c => c.id === 'true_stay');
+      const minStayHeart = (stayChoice && stayChoice.minHeart) || 54;
+      if (this.heart < minStayHeart) {
+        return { ok: false, reason: 'heart_too_low', requiredHeart: minStayHeart };
+      }
+
+      const cinema = this.storyEvents && this.storyEvents.TRUE_END_CINEMA;
+      this.activeEndingId = 'true_stay';
+      if (cinema && Array.isArray(cinema.stayPreBeats) && cinema.stayPreBeats.length > 0) {
+        this.phase = 'stay_pre';
+        this.stayPreIndex = 0;
+        const first = normalizeBeat(cinema.stayPreBeats[0], '旁白');
+        this.expr = 'moved';
+        this.currentSpeaker = first.speaker;
+        this.currentLine = first.text;
+        return { ok: true, entersStayCinema: true, snapshot: this.getSnapshot() };
+      }
+
+      this.phase = 'ending';
+      return { ok: true, ending: this.worldData.ENDINGS.true_stay, snapshot: this.getSnapshot() };
+    }
+
+    advanceStayPre() {
+      if (this.phase !== 'stay_pre') return this.getSnapshot();
+      const cinema = this.storyEvents && this.storyEvents.TRUE_END_CINEMA;
+      const beats = cinema && Array.isArray(cinema.stayPreBeats) ? cinema.stayPreBeats : [];
+      this.stayPreIndex++;
+      if (this.stayPreIndex < beats.length) {
+        const beat = normalizeBeat(beats[this.stayPreIndex], '旁白');
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      this.phase = 'stay_video';
+      return this.getSnapshot();
+    }
+
+    finishStayVideo() {
+      if (this.phase !== 'stay_video') return this.getSnapshot();
+      this.phase = 'true_credits';
+      this.activeEndingId = 'true_stay';
+      return this.getSnapshot();
+    }
+
+    finishTrueCredits() {
+      if (this.phase !== 'true_credits') return this.getSnapshot();
+      this.phase = 'ending';
+      return this.getSnapshot();
+    }
+
+    setDossierPage(index) {
+      if (this.phase !== 'truth_dossier') return this.getSnapshot();
+      const max = this.storyEvents.TRUTH_DOSSIER.length - 1;
+      this.dossierPage = Math.max(0, Math.min(max, index));
+      return this.getSnapshot();
+    }
+
+    advanceDossier() {
+      if (this.phase !== 'truth_dossier') return this.getSnapshot();
+      if (this.dossierPage < this.storyEvents.TRUTH_DOSSIER.length - 1) {
+        this.dossierPage++;
+        return this.getSnapshot();
+      }
+      return this.finishDossier();
+    }
+
+    finishDossier() {
+      if (this.phase !== 'truth_dossier') return this.getSnapshot();
+      this.activeEndingId = 'true_wake';
+      const cinema = this.storyEvents && this.storyEvents.TRUE_END_CINEMA;
+      if (cinema && Array.isArray(cinema.wakeEpilogueBeats) && cinema.wakeEpilogueBeats.length > 0) {
+        this.phase = 'wake_epilogue';
+        this.wakeEpilogueIndex = 0;
+        const first = normalizeBeat(cinema.wakeEpilogueBeats[0], '旁白');
+        this.currentSpeaker = first.speaker;
+        this.currentLine = first.text;
+        return this.getSnapshot();
+      }
+      this.phase = 'true_credits';
+      return this.getSnapshot();
+    }
+
+    advanceWakeEpilogue() {
+      if (this.phase !== 'wake_epilogue') return this.getSnapshot();
+      const cinema = this.storyEvents && this.storyEvents.TRUE_END_CINEMA;
+      const beats = cinema && Array.isArray(cinema.wakeEpilogueBeats) ? cinema.wakeEpilogueBeats : [];
+      this.wakeEpilogueIndex++;
+      if (this.wakeEpilogueIndex < beats.length) {
+        const beat = normalizeBeat(beats[this.wakeEpilogueIndex], '旁白');
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      this.phase = 'true_credits';
+      this.activeEndingId = 'true_wake';
+      return this.getSnapshot();
+    }
+
+    // =========================================================================
+    // 快照與存讀檔序列化
+    // =========================================================================
+    getSnapshot() {
+      const night = this.getCurrentNight();
+      const day = this.getCurrentDay();
+      const activeClue = this.getActiveClue();
+      const activeDream = this.getActiveDream();
+      const dossier = this.storyEvents ? this.storyEvents.TRUTH_DOSSIER : [];
+
+      return {
+        nightIndex: this.nightIndex,
+        night,
+        dayIndex: this.dayIndex,
+        day,
+        isPrologue: this.isPrologue,
+        isBoss: this.isBoss,
+        prologueRevealed: this.prologueRevealed,
+        activeReq: this.getActiveReq(),
+        heart: this.heart,
+        hand: this.hand.map(c => ({ ...this.hydrateCard(c), legal: this.isCardLegal(c) })),
+        deckCount: this.isBoss ? this.bossDeck.length : this.deck.length,
+        playerDeckCount: this.deck.length,
+        discardCount: this.discard.length,
+        scoreCount: this.scorePile.length,
+        statement: this.statement ? { ...this.hydrateCard(this.statement) } : null,
+        lastPlayedCard: this.lastPlayedCard ? { ...this.lastPlayedCard } : null,
+        pendingCheck: this.pendingCheck ? { ...this.pendingCheck } : null,
+        lastBonusDraw: Boolean(this.lastBonusDraw),
+        unlockedSkillIds: this.unlockedSkillIds.slice(),
+        skills: this.skills.map(s => ({
+          ...s,
+          canUse: this.canUseSkill(s.id).ok,
+          blockReason: this.canUseSkill(s.id).reason || null
+        })),
+        phase: this.phase,
+        introIndex: this.introIndex,
+        introTotal: this.introLines.length,
+        prologueIntroIndex: this.prologueIntroIndex,
+        prologueUnmaskIndex: this.prologueUnmaskIndex,
+        bossIntroIndex: this.bossIntroIndex,
+        activeClue,
+        clueNum: this.clueNum,
+        clueBeatIndex: this.clueBeatIndex,
+        activeDream,
+        dreamNum: this.dreamNum,
+        dreamBeatIndex: this.dreamBeatIndex,
+        dreamAfterBeatIndex: this.dreamAfterBeatIndex,
+        dreamAfterTotal:
+          this.dreamSelectedChoice && Array.isArray(this.dreamSelectedChoice.afterBeats)
+            ? this.dreamSelectedChoice.afterBeats.length
+            : 1,
+        dreamSelectedChoice: this.dreamSelectedChoice,
+        pendingNightEcho: this.pendingNightEcho,
+        dreamHistory: this.dreamHistory.slice(),
+        escapeStep: this.escapeStep,
+        escapeMaxStep: this.storyEvents ? this.storyEvents.ESCAPE_SEQUENCE.runLoops.length - 1 : 2,
+        metaInvitationUnlocked: this.metaInvitationUnlocked,
+        metaTitleLockNight6: this.metaTitleLockNight6,
+        fakeCreditsCrackCount: this.fakeCreditsCrackCount,
+        fakeCreditsDialogueIndex: this.fakeCreditsDialogueIndex,
+        fakeCreditsReadyToCrack:
+          this.storyEvents && this.storyEvents.FAKE_CREDITS_EVENT
+            ? this.fakeCreditsDialogueIndex >= this.storyEvents.FAKE_CREDITS_EVENT.freezeDialogue.length - 1
+            : false,
+        triggersFakeCredits: this.activeEndingId === 'end_darkness' && !this.metaInvitationUnlocked,
+        dossierPage: this.dossierPage,
+        dossierTotal: dossier.length,
+        activeDossierEntry: dossier[this.dossierPage] || null,
+        wakeEpilogueIndex: this.wakeEpilogueIndex,
+        stayPreIndex: this.stayPreIndex,
+        activeCgFile: this.activeCgFile,
+        activeCgFallback: this.activeCgFallback,
+        log: this.log.slice(),
+        allyUsed: this.allyUsed,
+        discardNeed: this.discardNeed,
+        mood: this.mood,
+        outfit: this.getCurrentOutfit(),
+        lilithStage: this.getCurrentStage(),
+        streak: this.streak,
+        expr: this.expr,
+        currentLine: this.currentLine,
+        currentSpeaker: this.currentSpeaker,
+        inspectedHotspots: this.inspectedHotspots.slice(),
+        discoveredMemories: this.discoveredMemories.slice(),
+        playedStoryIds: this.playedStoryIds.slice(),
+        activeEndingId: this.activeEndingId,
+        activeBadEnd: this.activeBadEnd,
+        lastNightResult: this.lastNightResult,
+        trueWakeMinHeart: 44,
+        forbiddenStayMinHeart: 54,
+        canChooseForbiddenStay: this.heart >= 54,
+        allSkillsMode: this.allSkillsMode
+      };
+    }
+
+    serialize() {
+      return {
+        version: 2,
+        nightIndex: this.nightIndex,
+        heart: this.heart,
+        hand: this.hand,
+        deck: this.deck,
+        bossDeck: this.bossDeck,
+        discard: this.discard,
+        scorePile: this.scorePile,
+        statement: this.statement,
+        unlockedSkillIds: this.unlockedSkillIds,
+        skills: this.skills,
+        phase: this.phase,
+        isPrologue: this.isPrologue,
+        isBoss: this.isBoss,
+        prologueRevealed: this.prologueRevealed,
+        prologueIntroIndex: this.prologueIntroIndex,
+        prologueUnmaskIndex: this.prologueUnmaskIndex,
+        introLines: this.introLines,
+        introIndex: this.introIndex,
+        bossIntroIndex: this.bossIntroIndex,
+        clueNum: this.clueNum,
+        clueBeatIndex: this.clueBeatIndex,
+        dreamNum: this.dreamNum,
+        dreamBeatIndex: this.dreamBeatIndex,
+        dreamAfterBeatIndex: this.dreamAfterBeatIndex,
+        dreamSelectedChoice: this.dreamSelectedChoice,
+        pendingNightEcho: this.pendingNightEcho,
+        dreamHistory: this.dreamHistory,
+        escapeIntroIndex: this.escapeIntroIndex,
+        escapeStep: this.escapeStep,
+        metaInvitationUnlocked: this.metaInvitationUnlocked,
+        metaTitleLockNight6: this.metaTitleLockNight6,
+        fakeCreditsCrackCount: this.fakeCreditsCrackCount,
+        fakeCreditsDialogueIndex: this.fakeCreditsDialogueIndex,
+        dossierPage: this.dossierPage,
+        wakeEpilogueIndex: this.wakeEpilogueIndex,
+        stayPreIndex: this.stayPreIndex,
+        activeCgFile: this.activeCgFile,
+        activeCgFallback: this.activeCgFallback,
+        log: this.log,
+        allyUsed: this.allyUsed,
+        discardNeed: this.discardNeed,
+        mood: this.mood,
+        outfit: this.getCurrentOutfit(),
+        lilithStage: this.getCurrentStage(),
+        streak: this.streak,
+        expr: this.expr,
+        currentLine: this.currentLine,
+        currentSpeaker: this.currentSpeaker,
+        lastPlayedCard: this.lastPlayedCard,
+        pendingCheck: this.pendingCheck,
+        dayIndex: this.dayIndex,
+        inspectedHotspots: this.inspectedHotspots,
+        discoveredMemories: this.discoveredMemories,
+        playedStoryIds: this.playedStoryIds,
+        activeEndingId: this.activeEndingId,
+        activeBadEnd: this.activeBadEnd,
+        lastNightResult: this.lastNightResult,
+        trueWakeMinHeart: 44,
+        forbiddenStayMinHeart: 54,
+        canChooseForbiddenStay: this.heart >= 54,
+        allSkillsMode: this.allSkillsMode,
+        retryCount: this.retryCount
+      };
+    }
+
+    deserialize(data) {
+      if (!data || (data.version !== 1 && data.version !== 2)) return false;
+      this.resetState();
+      const nightObj = this.worldData.NIGHTS[Math.min(data.nightIndex ?? 0, this.worldData.NIGHTS.length - 1)];
+      Object.assign(this, {
+        nightIndex: data.nightIndex ?? 0,
+        heart: data.heart ?? 0,
+        hand: Array.isArray(data.hand) ? data.hand : [],
+        deck: Array.isArray(data.deck) ? data.deck : [],
+        bossDeck: Array.isArray(data.bossDeck) ? data.bossDeck : [],
+        discard: Array.isArray(data.discard) ? data.discard : [],
+        scorePile: Array.isArray(data.scorePile) ? data.scorePile : [],
+        statement: data.statement || null,
+        unlockedSkillIds: Array.isArray(data.unlockedSkillIds) ? data.unlockedSkillIds : [],
+        skills: Array.isArray(data.skills) ? data.skills : [],
+        phase: data.phase || 'pre',
+        isPrologue: Boolean(data.isPrologue),
+        isBoss: Boolean(data.isBoss),
+        prologueRevealed: data.prologueRevealed !== undefined ? Boolean(data.prologueRevealed) : !Boolean(data.isPrologue),
+        prologueIntroIndex: data.prologueIntroIndex ?? 0,
+        prologueUnmaskIndex: data.prologueUnmaskIndex ?? 0,
+        introLines: Array.isArray(data.introLines) ? data.introLines : (nightObj.intro || []),
+        introIndex: data.introIndex ?? 0,
+        bossIntroIndex: data.bossIntroIndex ?? 0,
+        clueNum: data.clueNum ?? null,
+        clueBeatIndex: data.clueBeatIndex ?? 0,
+        dreamNum: data.dreamNum ?? null,
+        dreamBeatIndex: data.dreamBeatIndex ?? 0,
+        dreamAfterBeatIndex: data.dreamAfterBeatIndex ?? 0,
+        dreamSelectedChoice: data.dreamSelectedChoice || null,
+        pendingNightEcho: data.pendingNightEcho || null,
+        dreamHistory: Array.isArray(data.dreamHistory) ? data.dreamHistory : [],
+        escapeIntroIndex: data.escapeIntroIndex ?? 0,
+        escapeStep: data.escapeStep ?? -1,
+        metaInvitationUnlocked: Boolean(data.metaInvitationUnlocked),
+        metaTitleLockNight6: Boolean(data.metaTitleLockNight6),
+        fakeCreditsCrackCount: data.fakeCreditsCrackCount ?? 0,
+        fakeCreditsDialogueIndex: data.fakeCreditsDialogueIndex ?? 0,
+        dossierPage: data.dossierPage ?? 0,
+        wakeEpilogueIndex: data.wakeEpilogueIndex ?? 0,
+        stayPreIndex: data.stayPreIndex ?? 0,
+        activeCgFile: data.activeCgFile || null,
+        activeCgFallback: data.activeCgFallback || null,
+        log: Array.isArray(data.log) ? data.log : [],
+        allyUsed: Boolean(data.allyUsed),
+        discardNeed: data.discardNeed ?? 0,
+        mood: data.mood || nightObj.mood,
+        streak: data.streak ?? 0,
+        expr: data.expr || 'neutral',
+        currentLine: data.currentLine || '',
+        currentSpeaker: data.currentSpeaker || '莉莉絲',
+        lastPlayedCard: data.lastPlayedCard || null,
+        pendingCheck: data.pendingCheck || null,
+        dayIndex: data.dayIndex ?? 0,
+        inspectedHotspots: Array.isArray(data.inspectedHotspots) ? data.inspectedHotspots : [],
+        discoveredMemories: Array.isArray(data.discoveredMemories) ? data.discoveredMemories : [],
+        playedStoryIds: Array.isArray(data.playedStoryIds) ? data.playedStoryIds : [],
+        activeEndingId: data.activeEndingId || null,
+        activeBadEnd: data.activeBadEnd || null,
+        lastNightResult: data.lastNightResult || null,
+        allSkillsMode: Boolean(data.allSkillsMode),
+        retryCount: data.retryCount ?? 0
+      });
+      this.sortHand();
+      return true;
+    }
+
+    // 開發者模式專用：於任何演出段落前後切句檢視（零跳戲、即時更新 CG 與表情）
+    devStepBeat(delta) {
+      const step = delta < 0 ? -1 : 1;
+      if (this.phase === 'prologue_intro') {
+        const list = this.storyEvents.PROLOGUE.intro;
+        const nextIdx = Math.max(0, Math.min(list.length - 1, this.prologueIntroIndex + step));
+        this.prologueIntroIndex = nextIdx;
+        const beat = list[nextIdx];
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      if (this.phase === 'prologue_unmask') {
+        const list = this.storyEvents.PROLOGUE.unmaskBeats;
+        const nextIdx = Math.max(0, Math.min(list.length - 1, this.prologueUnmaskIndex + step));
+        this.prologueUnmaskIndex = nextIdx;
+        const beat = list[nextIdx];
+        this.prologueRevealed = list.slice(0, nextIdx + 1).some(b => b.revealLilith);
+        this.activeCgFile = beat.cgFile || null;
+        this.activeCgFallback = beat.cgFallback || null;
+        this.expr = beat.expr || (this.prologueRevealed ? 'neutral' : 'moved');
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      if (this.phase === 'intro' && this.introLines.length) {
+        const nextIdx = Math.max(0, Math.min(this.introLines.length - 1, this.introIndex + step));
+        this.introIndex = nextIdx;
+        const parsed = parseTaggedSpeakerLine(this.introLines[nextIdx], '莉莉絲');
+        this.currentSpeaker = parsed.speaker;
+        this.currentLine = parsed.text;
+        return this.getSnapshot();
+      }
+      if (this.phase === 'clue') {
+        const clue = this.getActiveClue();
+        if (!clue) return this.getSnapshot();
+        const nextIdx = Math.max(0, Math.min(clue.beats.length - 1, this.clueBeatIndex + step));
+        this.clueBeatIndex = nextIdx;
+        const beat = normalizeBeat(clue.beats[nextIdx], '莉莉絲');
+        if (beat.expr) this.expr = beat.expr;
+        this.activeCgFile = beat.cgFile;
+        this.activeCgFallback = beat.cgFallback;
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      if (this.phase === 'dream') {
+        const dream = this.getActiveDream();
+        if (!dream) return this.getSnapshot();
+        const nextIdx = Math.max(0, Math.min(dream.beats.length - 1, this.dreamBeatIndex + step));
+        this.dreamBeatIndex = nextIdx;
+        const beat = normalizeBeat(dream.beats[nextIdx], dream.title);
+        this.activeCgFile = beat.cgFile;
+        this.activeCgFallback = beat.cgFallback;
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      if (this.phase === 'dream_after' && this.dreamSelectedChoice && Array.isArray(this.dreamSelectedChoice.afterBeats)) {
+        const list = this.dreamSelectedChoice.afterBeats;
+        const nextIdx = Math.max(0, Math.min(list.length - 1, this.dreamAfterBeatIndex + step));
+        this.dreamAfterBeatIndex = nextIdx;
+        const beat = normalizeBeat(list[nextIdx], '旁白');
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      if (this.phase === 'boss_intro') {
+        const list = this.storyEvents.BOSS_DRACULA.intro;
+        const nextIdx = Math.max(0, Math.min(list.length - 1, this.bossIntroIndex + step));
+        this.bossIntroIndex = nextIdx;
+        const beat = list[nextIdx];
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      if (this.phase === 'stay_pre') {
+        const list = this.storyEvents.TRUE_END_CINEMA.stayPreBeats;
+        const nextIdx = Math.max(0, Math.min(list.length - 1, this.stayPreIndex + step));
+        this.stayPreIndex = nextIdx;
+        const beat = list[nextIdx];
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      if (this.phase === 'wake_epilogue') {
+        const list = this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats;
+        const nextIdx = Math.max(0, Math.min(list.length - 1, this.wakeEpilogueIndex + step));
+        this.wakeEpilogueIndex = nextIdx;
+        const beat = list[nextIdx];
+        this.currentSpeaker = beat.speaker;
+        this.currentLine = beat.text;
+        return this.getSnapshot();
+      }
+      return this.getSnapshot();
+    }
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { LilithEngine, shuffleArray };
+  } else {
+    global.LILITH = global.LILITH || {};
+    global.LILITH.LilithEngine = LilithEngine;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

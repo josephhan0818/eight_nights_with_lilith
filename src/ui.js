@@ -1,0 +1,4426 @@
+(function (global) {
+  'use strict';
+
+  const {
+    STORY_DATA,
+    WORLD_DATA,
+    STORY_EVENTS,
+    SVG,
+    Storage,
+    AudioEngine,
+    ExpressionVideoManager,
+    LilithEngine
+  } = global.LILITH;
+
+  const TITLE_COVERS = {
+    empty: {
+      src: './assets/cg-homepage-empty.webp',
+      label: '尚未開始（空階梯）'
+    },
+    cloak: {
+      src: './assets/cg-homepage-cloak.webp',
+      label: '第 1–2 日（斗篷裝）'
+    },
+    classic: {
+      src: './assets/cg-homepage-keyvisual.webp',
+      label: '第 3–6 日（經典裝）'
+    },
+    gown: {
+      src: './assets/cg-homepage-gown.webp',
+      label: '第 7–8 日（婚紗裝）'
+    }
+  };
+
+  class LilithUI {
+    constructor() {
+      this.config = Storage.getConfig();
+      this.engine = new LilithEngine({
+        storyData: STORY_DATA,
+        worldData: WORLD_DATA,
+        storyEvents: STORY_EVENTS
+      });
+      this.audio = new AudioEngine();
+      this.audio.setVolumes({ bgmVolume: this.config.bgmVolume, sfxVolume: this.config.sfxVolume });
+      this.videoMgr = null;
+
+      this.typingTimer = null;
+      this.typingFullText = '';
+      this.typingTargetEl = null;
+      this.autoMode = false;
+      this.autoTimer = null;
+      this.prevScoreCount = 0;
+      this.activeModal = null;
+      this.galleryTab = 'endings';
+      this.devTab = 'endings';
+      this.pendingTransitionTimer = null;
+      this.dayDialogueOpen = true;
+      this.lastDayRendered = null;
+      this.skillCheckState = null;
+      this.tutorialDismissed = false;
+      this.preloadedImages = new Map();
+      this.missingCgFiles = new Set();
+      this.lastPlayerChoiceEcho = null;
+      this.dreamFadeTimer = null;
+      this.dreamFadeTimer2 = null;
+      this.titleCoverOverride = null;
+      this.activeTitleCoverStage = null;
+
+      this.cacheDom();
+      this.initStaticArt();
+      this.initVideoStage();
+      this.bindEvents();
+      this.showTitle();
+    }
+
+    cacheDom() {
+      const $ = id => document.getElementById(id);
+      this.el = {
+        screenTitle: $('screen-title'),
+        titleBackdrop: $('title-backdrop'),
+        titleAmbient: $('title-ambient'),
+        titleKickerRose: $('title-kicker-rose'),
+        btnStart: $('btn-start'),
+        btnMetaNight6: $('btn-meta-night6'),
+        btnContinue: $('btn-continue'),
+        continueSub: $('continue-sub'),
+        btnGallery: $('btn-gallery'),
+        gallerySub: $('gallery-sub'),
+        btnTrailer: $('btn-trailer'),
+        btnConfig: $('btn-config'),
+        btnDevToggle: $('btn-dev-toggle'),
+
+        screenNight: $('screen-night'),
+        nightStageWrap: $('night-stage-wrap'),
+        videoStage: $('video-stage'),
+        nightStoryCg: $('night-story-cg'),
+        nightPrologueMask: $('night-prologue-mask'),
+        nightBossOverlay: $('night-boss-overlay'),
+        nightArchOverlay: $('night-arch-overlay'),
+        nightClueBanner: $('night-clue-banner'),
+        hudMoonSlot: $('hud-moon-slot'),
+        hudNightName: $('hud-night-name'),
+        hudSceneSub: $('hud-scene-sub'),
+        hudTotalRose: $('hud-total-rose'),
+        hudHeartVal: $('hud-heart-val'),
+        hudProgress: $('hud-progress'),
+        hudThemeBadge: $('hud-theme-badge'),
+        hudThemeKicker: $('hud-theme-kicker'),
+        hudThemeVal: $('hud-theme-val'),
+        hudDeckCount: $('hud-deck-count'),
+        btnDevNight: $('btn-dev-night'),
+        btnRules: $('btn-rules'),
+        btnToTitle: $('btn-to-title'),
+        rulesDrawer: $('rules-drawer'),
+        rulesSkillsList: $('rules-skills-list'),
+        rulesLogList: $('rules-log-list'),
+        skillRail: $('skill-rail'),
+        nightCueCard: $('night-cue-card'),
+        cueCardKicker: $('cue-card-kicker'),
+        cueCardPips: $('cue-card-pips'),
+        cueCardLabel: $('cue-card-label'),
+        cueCardSub: $('cue-card-sub'),
+        tutorialDimmer: $('tutorial-dimmer'),
+        tutorialCoach: $('tutorial-coach'),
+        tutStepBadge: $('tut-step-badge'),
+        btnTutDismiss: $('btn-tut-dismiss'),
+        tutTitle: $('tut-title'),
+        tutBody: $('tut-body'),
+        nightHud: $('night-hud'),
+        dialoguePanel: $('dialogue-panel'),
+        dialogueSpeaker: $('dialogue-speaker'),
+        dialogueYourLine: $('dialogue-your-line'),
+        dialogueText: $('dialogue-text'),
+        dialogueActionArea: $('dialogue-action-area'),
+        btnAuto: $('btn-auto'),
+        handDock: $('hand-dock'),
+
+        screenDay: $('screen-day'),
+        daySunSlot: $('day-sun-slot'),
+        dayTitleName: $('day-title-name'),
+        daySceneSub: $('day-scene-sub'),
+        dayProgressPill: $('day-progress-pill'),
+        btnDevDay: $('btn-dev-day'),
+        btnDaySave: $('btn-day-save'),
+        btnDayTitle: $('btn-day-title'),
+        dayHotspots: $('day-hotspots'),
+        btnDayNight: $('btn-day-night'),
+        dayDialogue: $('day-dialogue'),
+        daySpeaker: $('day-speaker'),
+        dayText: $('day-text'),
+        dayActionArea: $('day-action-area'),
+
+        screenDream: $('screen-dream'),
+        dreamBackdrop: $('dream-backdrop'),
+        dreamStoryCg: $('dream-story-cg'),
+        dreamBadge: $('dream-badge'),
+        dreamTitle: $('dream-title'),
+        dreamSceneSub: $('dream-scene-sub'),
+        btnDevDream: $('btn-dev-dream'),
+        btnDreamSave: $('btn-dream-save'),
+        btnDreamTitle: $('btn-dream-title'),
+        dreamSpeaker: $('dream-speaker'),
+        dreamBeatProgress: $('dream-beat-progress'),
+        dreamProse: $('dream-prose'),
+        dreamChoiceList: $('dream-choice-list'),
+        dreamAfterBox: $('dream-after-box'),
+        dreamAfterBadge: $('dream-after-badge'),
+        dreamAfterNote: $('dream-after-note'),
+        dreamActionArea: $('dream-action-area'),
+
+        screenEscape: $('screen-escape'),
+        escapeBackdrop: $('escape-backdrop'),
+        escapeKicker: $('escape-kicker'),
+        escapeProse: $('escape-prose'),
+        escapeActions: $('escape-actions'),
+
+        screenDossier: $('screen-dossier'),
+        dossierRoseSeal: $('dossier-rose-seal'),
+        dossierCode: $('dossier-code'),
+        dossierTabs: $('dossier-tabs'),
+        dossierTag: $('dossier-tag'),
+        dossierTitle: $('dossier-title'),
+        dossierBody: $('dossier-body'),
+        dossierPageIndicator: $('dossier-page-indicator'),
+        dossierActions: $('dossier-actions'),
+
+        overlayChoice: $('overlay-choice'),
+        choiceHeading: $('choice-heading'),
+        choiceList: $('choice-list'),
+
+        overlaySkillCheck: $('overlay-skill-check'),
+        skillCheckKicker: $('skill-check-kicker'),
+        skillCheckDial: $('skill-check-dial'),
+        scZoneArc: $('sc-zone-arc'),
+        scZoneCore: $('sc-zone-core'),
+        scNeedleGroup: $('sc-needle-group'),
+        scKeycap: $('sc-keycap'),
+        scPrompt: $('sc-prompt'),
+        skillCheckResult: $('skill-check-result'),
+
+        overlaySkillUnlock: $('overlay-skill-unlock'),
+        skillUnlockIcon: $('skill-unlock-icon'),
+        skillUnlockTitle: $('skill-unlock-title'),
+        skillUnlockDesc: $('skill-unlock-desc'),
+        skillUnlockFlavor: $('skill-unlock-flavor'),
+        btnCloseSkillUnlock: $('btn-close-skill-unlock'),
+
+        screenEnding: $('screen-ending'),
+        endingBackdrop: $('ending-backdrop'),
+        endingPetals: $('ending-petals'),
+        endingEmblem: $('ending-emblem'),
+        endingBadge: $('ending-badge'),
+        endingTitle: $('ending-title'),
+        endingSubtitle: $('ending-subtitle'),
+        endingProse: $('ending-prose'),
+        endingStats: $('ending-stats'),
+        endingActions: $('ending-actions'),
+
+        overlayTransition: $('overlay-transition'),
+        transPetals: $('trans-petals'),
+        transBadge: $('trans-badge'),
+        transTitle: $('trans-title'),
+        transSub: $('trans-sub'),
+
+        screenFakeCredits: $('screen-fake-credits'),
+        creditsRollStage: $('credits-roll-stage'),
+        creditsRollList: $('credits-roll-list'),
+        btnSkipFakeCredits: $('btn-skip-fake-credits'),
+        creditsThankyouStage: $('credits-thankyou-stage'),
+        creditsCrackLayer: $('credits-crack-layer'),
+        creditsThankyouTitle: $('credits-thankyou-title'),
+        creditsThankyouSub: $('credits-thankyou-sub'),
+        creditsCrackCounter: $('credits-crack-counter'),
+        creditsDialogueBox: $('credits-dialogue-box'),
+        creditsSpeaker: $('credits-speaker'),
+        creditsDialogueText: $('credits-dialogue-text'),
+        creditsActionArea: $('credits-action-area'),
+        creditsShatterFlash: $('credits-shatter-flash'),
+
+        overlayMetaReward: $('overlay-meta-reward'),
+        metaRewardKicker: $('meta-reward-kicker'),
+        metaRewardIcon: $('meta-reward-icon'),
+        metaRewardTitle: $('meta-reward-title'),
+        metaRewardAbility: $('meta-reward-ability'),
+        metaRewardDesc: $('meta-reward-desc'),
+        metaLetterPanel: $('meta-letter-panel'),
+        metaLetterArt: $('meta-letter-art'),
+        metaLetterQuote: $('meta-letter-quote'),
+        metaLetterSub: $('meta-letter-sub'),
+        metaRewardActions: $('meta-reward-actions'),
+
+        screenStayVideo: $('screen-stay-video'),
+        stayCinemaVideo: $('stay-cinema-video'),
+        stayCinemaSubtitle: $('stay-cinema-subtitle'),
+        btnSkipStayVideo: $('btn-skip-stay-video'),
+
+        screenWakeEpilogue: $('screen-wake-epilogue'),
+        wakeEpilogueBackdrop: $('wake-epilogue-backdrop'),
+        wakeSpeaker: $('wake-speaker'),
+        wakeProgress: $('wake-progress'),
+        wakeProse: $('wake-prose'),
+        wakeActionArea: $('wake-action-area'),
+
+        dreamFadeCurtain: $('dream-fade-curtain'),
+
+        screenTrueCredits: $('screen-true-credits'),
+        trueCreditsPetals: $('true-credits-petals'),
+        trueCreditsRollStage: $('true-credits-roll-stage'),
+        trueCreditsRollList: $('true-credits-roll-list'),
+        trueCreditsClosing: $('true-credits-closing'),
+        trueCreditsRose: $('true-credits-rose'),
+        trueCreditsKicker: $('true-credits-kicker'),
+        trueCreditsTitle: $('true-credits-title'),
+        trueCreditsSub: $('true-credits-sub'),
+        trueCreditsStinger: $('true-credits-stinger'),
+        trueCreditsActions: $('true-credits-actions'),
+        btnSkipTrueCredits: $('btn-skip-true-credits'),
+
+        overlayTrailer: $('overlay-trailer'),
+        trailerVideo: $('trailer-video'),
+        btnCloseTrailer: $('btn-close-trailer'),
+
+        devSceneBar: $('dev-scene-bar'),
+        devSceneInfo: $('dev-scene-info'),
+        btnDevPrev: $('btn-dev-prev'),
+        btnDevNext: $('btn-dev-next'),
+        btnDevCatalog: $('btn-dev-catalog'),
+
+        modalBackdrop: $('modal-backdrop'),
+        modalTitle: $('modal-title'),
+        modalBody: $('modal-body'),
+        btnModalClose: $('btn-modal-close')
+      };
+    }
+
+    initStaticArt() {
+      this.updateTitleCover(this.resolveTitleCoverStage({ metaLocked: false }), { immediate: true });
+      this.initTitleAmbient();
+      this.el.titleKickerRose.innerHTML = SVG.roseSVG('red', 18);
+      this.el.hudTotalRose.innerHTML = SVG.roseSVG('red', 20);
+      this.el.daySunSlot.innerHTML = SVG.sunBadgeSVG(48);
+      this.el.dossierRoseSeal.innerHTML = SVG.roseSVG('blue', 42);
+      this.mountImageWithFallback(
+        this.el.nightPrologueMask,
+        './assets/cg-prologue-beakmask.webp',
+        'stage-cg-img prologue-v5-frame',
+        SVG.prologueMaskSilhouetteSVG()
+      );
+      this.mountImageWithFallback(
+        this.el.nightBossOverlay,
+        './assets/overlay-boss-dracula.png',
+        'stage-overlay-img',
+        SVG.bossDraculaSilhouetteSVG()
+      );
+      document.querySelectorAll('.btn-rose-slot').forEach(slot => {
+        slot.innerHTML = SVG.roseSVG('red', 24);
+      });
+      this.preloadCoreSceneAssets();
+    }
+
+    preloadCoreSceneAssets() {
+      const files = [
+        './assets/cg-homepage-empty.webp',
+        './assets/cg-homepage-cloak.webp',
+        './assets/cg-homepage-keyvisual.webp',
+        './assets/cg-homepage-gown.webp',
+        './assets/cg-prologue-beakmask.webp',
+        './assets/cg-prologue-maskoff.webp',
+        './assets/cg-prologue-shy.webp',
+        './assets/clue-01-window.webp',
+        './assets/clue-04-doctor.webp',
+        './assets/clue-05-doctor-end.webp',
+        './assets/clue-07-dracula-past.webp',
+        './assets/clue-08-waltz.webp',
+        './assets/dream-01.webp',
+        './assets/dream-02.webp',
+        './assets/dream-03.webp',
+        './assets/dream-04.webp',
+        './assets/dream-04-doctor-note.webp',
+        './assets/dream-05.webp',
+        './assets/dream-06.webp',
+        './assets/bg-escape-castle.webp',
+        './assets/prop-torn-invitation-letter.png'
+      ];
+      files.forEach(src => {
+        if (this.preloadedImages.has(src)) return;
+        const img = document.createElement('img');
+        img.decoding = 'async';
+        img.src = src;
+        this.preloadedImages.set(src, img);
+      });
+    }
+
+    mountImageWithFallback(containerEl, src, imgClass, fallbackHtml) {
+      if (containerEl.dataset.mountedSrc === src) return;
+      containerEl.dataset.mountedSrc = src;
+
+      // 單一固定圖片層：直接掛載不重複清空，徹底杜絕開頭黑屏與閃爍
+      let img = containerEl._staticImg;
+      if (!img) {
+        containerEl.innerHTML = '';
+        img = document.createElement('img');
+        img.className = imgClass;
+        img.alt = '';
+        img.decoding = 'sync';
+        img.addEventListener('error', () => {
+          containerEl.dataset.mountedSrc = '';
+          containerEl._staticImg = null;
+          containerEl.innerHTML = fallbackHtml || '';
+        });
+        containerEl.appendChild(img);
+        containerEl._staticImg = img;
+      } else {
+        img.className = imgClass;
+      }
+      img.src = src;
+    }
+
+    getSpeakerRole(speakerName) {
+      const s = String(speakerName || '').trim();
+      if (s === '莉莉絲') return 'lilith';
+      if (s === '你') return 'protagonist';
+      if (s === '旁白') return 'narrator';
+      if (s === '少女（內心）') return 'girl_inner';
+      if (s === '少女') return 'girl';
+      if (s === '？？？' || s === '心魔・德古拉' || s === '異常訊號') return 'shadow';
+      return 'other';
+    }
+
+    applySpeakerStyle(speakerEl, textEl, speakerName) {
+      const role = this.getSpeakerRole(speakerName);
+      if (speakerEl) {
+        speakerEl.textContent = speakerName || '旁白';
+        speakerEl.dataset.speakerRole = role;
+      }
+      if (textEl) {
+        textEl.dataset.speakerRole = role;
+      }
+    }
+
+    makePlayerChoiceBtn(text, onClick) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vn-choice-btn';
+      btn.innerHTML = `<span class="vn-choice-tag">你</span><span class="vn-choice-text">${text}</span><span class="vn-choice-arrow">▸</span>`;
+      btn.addEventListener('click', onClick);
+      return btn;
+    }
+
+    renderEndingArtwork(endingId, fallbackSvgHtml) {
+      const container = this.el.endingEmblem;
+      container.innerHTML = '';
+      const frame = document.createElement('div');
+      frame.className = 'ending-frame-box';
+      const img = document.createElement('img');
+      img.className = 'ending-frame-img';
+      img.alt = '';
+      img.decoding = 'async';
+      img.addEventListener('error', () => {
+        container.innerHTML = fallbackSvgHtml || '';
+      });
+      img.src = `./assets/end-${endingId}.webp`;
+      frame.appendChild(img);
+      container.appendChild(frame);
+    }
+
+    initVideoStage() {
+      this.videoMgr = new ExpressionVideoManager(this.el.videoStage);
+      this.videoMgr.setEnabled(this.config.videoBgEnabled);
+      this.videoMgr.setBgSyncEnabled(this.config.bgSyncEnabled !== false);
+      this.videoMgr.setTransitionsEnabled(this.config.transitionsEnabled !== false);
+      this.videoMgr.setCrispSharpen(Boolean(this.config.crispSharpen));
+      this.videoMgr.init();
+      this.videoMgr.onStatusChange = () => {
+        if (this.activeModal === 'config') this.renderConfigModalBody();
+      };
+    }
+
+    unlockMediaOnce() {
+      this.audio.unlock();
+      if (this.videoMgr) this.videoMgr.unlockPlayback();
+      if (
+        !this._orientationLockAttempted &&
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches &&
+        window.screen &&
+        window.screen.orientation &&
+        typeof window.screen.orientation.lock === 'function'
+      ) {
+        this._orientationLockAttempted = true;
+        window.screen.orientation.lock('landscape').catch(() => {});
+      }
+    }
+
+    bindEvents() {
+      const unlockHandler = () => this.unlockMediaOnce();
+      document.addEventListener('pointerdown', unlockHandler, { passive: true });
+      document.addEventListener('keydown', unlockHandler, { passive: true });
+
+      // 標題選單
+      this.el.btnMetaNight6.addEventListener('click', () => {
+        this.audio.playChapterBell();
+        this.engine.continueFromNight6Meta();
+        this.prevScoreCount = 0;
+        const n = this.engine.getCurrentNight();
+        this.playChapterTransition(
+          {
+            isDay: false,
+            moonPhase: n.moonPhase,
+            title: `NIGHT ${n.num} — 破鏡重返`,
+            sub: `${n.sceneName} · 攜帶《被撕碎的舞會邀請函》`
+          },
+          () => {
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase({ immediateExpr: true });
+          }
+        );
+      });
+      this.el.btnStart.addEventListener('click', () => {
+        this.audio.playClick();
+        this.titleCoverOverride = null;
+        this.startNewPlaythrough();
+      });
+      this.el.btnContinue.addEventListener('click', () => {
+        this.audio.playClick();
+        this.titleCoverOverride = null;
+        const auto = Storage.getAuto();
+        if (auto && auto.state) {
+          this.loadSerializedState(auto.state);
+        } else {
+          this.openModal('load');
+        }
+      });
+      this.el.btnGallery.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openModal('gallery');
+      });
+      this.el.btnTrailer.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openTrailerOverlay();
+      });
+      this.el.btnCloseTrailer.addEventListener('click', () => {
+        this.audio.playClick();
+        this.closeTrailerOverlay();
+      });
+      this.el.trailerVideo.addEventListener('ended', () => {
+        this.closeTrailerOverlay();
+      });
+      this.el.btnSkipStayVideo.addEventListener('click', () => {
+        this.audio.playClick();
+        this.completeStayVideo();
+      });
+      this.el.stayCinemaVideo.addEventListener('ended', () => {
+        this.completeStayVideo();
+      });
+      this.el.stayCinemaVideo.addEventListener('timeupdate', () => {
+        this.syncStayVideoSubtitle();
+      });
+      this.el.btnSkipTrueCredits.addEventListener('click', () => {
+        this.audio.playClick();
+        this.showTrueCreditsClosing();
+      });
+      if (this.el.trueCreditsRollStage) {
+        this.el.trueCreditsRollStage.addEventListener('click', () => {
+          if (!this.el.trueCreditsRollStage.classList.contains('hidden')) {
+            this.audio.playClick();
+            this.showTrueCreditsClosing();
+          }
+        });
+      }
+      if (this.el.btnSkipFakeCredits) {
+        this.el.btnSkipFakeCredits.addEventListener('click', e => {
+          e.stopPropagation();
+          this.skipFakeCreditsRoll();
+        });
+      }
+      if (this.el.creditsRollStage) {
+        this.el.creditsRollStage.addEventListener('click', () => {
+          this.skipFakeCreditsRoll();
+        });
+      }
+      if (this.el.stayCinemaVideo) {
+        this.el.stayCinemaVideo.addEventListener('click', () => {
+          if (this.el.stayCinemaVideo.paused) {
+            const p = this.el.stayCinemaVideo.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        });
+      }
+      if (this.el.overlayTransition) {
+        this.el.overlayTransition.addEventListener('click', () => {
+          if (this.pendingTransitionDone && Date.now() - (this.pendingTransitionStart || 0) >= 220) {
+            const done = this.pendingTransitionDone;
+            this.pendingTransitionDone = null;
+            if (this.pendingTransitionTimer) {
+              clearTimeout(this.pendingTransitionTimer);
+              this.pendingTransitionTimer = null;
+            }
+            this.el.overlayTransition.classList.add('hidden');
+            done();
+          }
+        });
+      }
+      this.el.btnConfig.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openModal('config');
+      });
+      this.bindTitleParallax();
+      this.el.btnDevToggle.addEventListener('click', () => {
+        this.audio.playClick();
+        if (!this.config.devMode) {
+          this.toggleDevMode(true);
+        }
+        this.openModal('dev');
+      });
+      [this.el.btnDevNight, this.el.btnDevDay, this.el.btnDevDream].forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.audio.playClick();
+          this.openModal('dev');
+        });
+      });
+      this.el.btnTutDismiss.addEventListener('click', () => {
+        this.audio.playClick();
+        this.tutorialDismissed = true;
+        this.clearTutorialSpotlights();
+        this.el.tutorialCoach.classList.add('hidden');
+      });
+      this.el.btnDevPrev.addEventListener('click', () => {
+        this.audio.playClick();
+        this.engine.devStepBeat(-1);
+        this.renderCurrentPhase({ immediateExpr: true });
+      });
+      this.el.btnDevNext.addEventListener('click', () => {
+        this.audio.playClick();
+        this.engine.devStepBeat(1);
+        this.renderCurrentPhase({ immediateExpr: true });
+      });
+      this.el.btnDevCatalog.addEventListener('click', () => {
+        this.audio.playClick();
+        this.devTab = 'scenes';
+        this.openModal('dev');
+      });
+
+      // HUD 按鈕
+      this.el.btnRules.addEventListener('click', () => {
+        this.audio.playClick();
+        this.el.rulesDrawer.classList.toggle('hidden');
+      });
+      this.el.btnToTitle.addEventListener('click', () => {
+        this.audio.playClick();
+        Storage.saveAuto(this.engine);
+        this.showTitle();
+      });
+      this.el.btnDaySave.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openModal('save');
+      });
+      this.el.btnDayTitle.addEventListener('click', () => {
+        this.audio.playClick();
+        Storage.saveAuto(this.engine);
+        this.showTitle();
+      });
+      this.el.btnDayNight.addEventListener('click', () => {
+        this.audio.playClick();
+        this.enterNextNightFromDaytime();
+      });
+      this.el.dayHotspots.addEventListener('click', e => {
+        if (e.target === this.el.dayHotspots && this.dayDialogueOpen) {
+          this.dismissDayDialogue();
+        }
+      });
+      this.el.btnDreamSave.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openModal('save');
+      });
+      this.el.btnDreamTitle.addEventListener('click', () => {
+        this.audio.playClick();
+        Storage.saveAuto(this.engine);
+        this.showTitle();
+      });
+
+      // 對話框點擊：打字中立即完成；白天打字完成後再點一次自動收起對話框
+      this.el.dialogueText.addEventListener('click', () => {
+        if (this.typingTimer) this.finishTypingNow();
+      });
+      this.el.dayText.addEventListener('click', () => {
+        if (this.typingTimer) {
+          this.finishTypingNow();
+        } else if (this.dayDialogueOpen) {
+          this.dismissDayDialogue();
+        }
+      });
+      this.el.dreamProse.addEventListener('click', () => {
+        if (this.typingTimer) this.finishTypingNow();
+      });
+      this.el.wakeProse.addEventListener('click', () => {
+        if (this.typingTimer) this.finishTypingNow();
+      });
+
+      // 同階交鋒：Dead by Daylight 圓形指針判定點擊觸發
+      this.el.overlaySkillCheck.addEventListener('pointerdown', e => {
+        if (!this.skillCheckState || this.skillCheckState.locked) return;
+        e.preventDefault();
+        this.attemptSkillCheckHit();
+      });
+
+      // 假「謝謝遊玩」畫面點擊碎屏（點 5 下碎裂）
+      this.el.screenFakeCredits.addEventListener('click', e => {
+        if (this.el.screenFakeCredits.classList.contains('hidden')) return;
+        if (e.target && e.target.closest && e.target.closest('#credits-dialogue-box')) return;
+        const snap = this.engine.getSnapshot();
+        if (snap.phase !== 'fake_credits' || !snap.fakeCreditsReadyToCrack) return;
+        this.handleFakeCreditsCrackClick();
+      });
+
+      // 快捷系統列
+      document.querySelectorAll('.quick-sys-bar button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.audio.playClick();
+          const act = btn.dataset.sys;
+          if (act === 'save') this.openModal('save');
+          else if (act === 'load') this.openModal('load');
+          else if (act === 'config') this.openModal('config');
+          else if (act === 'auto') this.toggleAuto();
+          else if (act === 'skip') this.handleSkip();
+        });
+      });
+
+      // 技能解鎖關閉
+      this.el.btnCloseSkillUnlock.addEventListener('click', () => {
+        this.audio.playClick();
+        this.el.overlaySkillUnlock.classList.add('hidden');
+      });
+
+      // 彈窗關閉
+      this.el.btnModalClose.addEventListener('click', () => {
+        this.audio.playClick();
+        this.closeModal();
+      });
+      this.el.modalBackdrop.addEventListener('click', e => {
+        if (e.target === this.el.modalBackdrop) this.closeModal();
+      });
+
+      // 鍵盤操作（Space / Enter 推進或指針判定、1–0 快捷選牌、R 開規則、Esc 關視窗）
+      document.addEventListener('keydown', e => {
+        if (this.skillCheckState) {
+          if (!this.skillCheckState.locked && !e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+            e.preventDefault();
+            this.attemptSkillCheckHit();
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (!this.el.overlayTrailer.classList.contains('hidden')) {
+            this.closeTrailerOverlay();
+          } else if (this.activeModal) {
+            this.closeModal();
+          } else if (!this.el.overlaySkillUnlock.classList.contains('hidden')) {
+            this.el.overlaySkillUnlock.classList.add('hidden');
+          } else if (!this.el.rulesDrawer.classList.contains('hidden')) {
+            this.el.rulesDrawer.classList.add('hidden');
+          } else if (!this.el.screenDay.classList.contains('hidden') && this.dayDialogueOpen) {
+            this.dismissDayDialogue();
+          }
+          return;
+        }
+        if (this.activeModal || !this.el.overlaySkillUnlock.classList.contains('hidden')) return;
+        if (!this.el.overlayTransition.classList.contains('hidden')) return;
+
+        const snap = this.engine.getSnapshot();
+        if (e.key === 'r' || e.key === 'R') {
+          if (!this.el.screenNight.classList.contains('hidden')) {
+            this.el.rulesDrawer.classList.toggle('hidden');
+          }
+          return;
+        }
+
+        if (e.key === ' ' || e.key === 'Enter') {
+          if (snap.phase === 'title' || snap.phase === 'ending' || snap.phase === 'true_choice' || snap.phase === 'dream_choice') return;
+          e.preventDefault();
+          if (this.typingTimer) {
+            this.finishTypingNow();
+            return;
+          }
+          let primaryBtn = null;
+          if (!this.el.screenNight.classList.contains('hidden')) {
+            primaryBtn = this.el.dialogueActionArea.querySelector('.primary-action-btn, .vn-choice-btn');
+          } else if (!this.el.screenDay.classList.contains('hidden')) {
+            if (this.dayDialogueOpen) {
+              this.dismissDayDialogue();
+              return;
+            }
+          } else if (!this.el.screenDream.classList.contains('hidden')) {
+            primaryBtn = this.el.dreamActionArea.querySelector('button');
+          } else if (!this.el.screenWakeEpilogue.classList.contains('hidden')) {
+            primaryBtn = this.el.wakeActionArea.querySelector('button');
+          } else if (!this.el.screenEscape.classList.contains('hidden')) {
+            primaryBtn = this.el.escapeActions.querySelector('button');
+          } else if (!this.el.screenDossier.classList.contains('hidden')) {
+            primaryBtn = this.el.dossierActions.querySelector('.primary');
+          }
+          if (primaryBtn && !primaryBtn.disabled) primaryBtn.click();
+          return;
+        }
+
+        // 數字鍵 1–9, 0 選第 1–10 張手牌
+        const canPickCard =
+          snap.phase === 'respond' ||
+          snap.phase === 'prologue_respond' ||
+          snap.phase === 'boss_respond' ||
+          snap.phase === 'discard';
+        if (!this.el.screenNight.classList.contains('hidden') && canPickCard) {
+          const digit = e.key === '0' ? 9 : /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
+          if (digit >= 0 && digit < snap.hand.length) {
+            const cardBtn = this.el.handDock.querySelectorAll('.story-card')[digit];
+            if (cardBtn && !cardBtn.disabled) cardBtn.click();
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 畫面切換與章節轉場
+    // =========================================================================
+    hideAllScreens(keepScreen = null) {
+      const screens = [
+        this.el.screenTitle,
+        this.el.screenNight,
+        this.el.screenDay,
+        this.el.screenDream,
+        this.el.screenEscape,
+        this.el.screenDossier,
+        this.el.screenEnding,
+        this.el.screenFakeCredits,
+        this.el.screenStayVideo,
+        this.el.screenWakeEpilogue,
+        this.el.screenTrueCredits
+      ];
+      screens.forEach(s => {
+        if (s !== keepScreen) s.classList.add('hidden');
+      });
+      if (keepScreen) keepScreen.classList.remove('hidden');
+
+      this.el.overlayMetaReward.classList.add('hidden');
+      this.el.overlayChoice.classList.add('hidden');
+      if (keepScreen !== this.el.screenStayVideo) this.stopStayVideoPlayback();
+      this.cancelSkillCheckUI();
+      if (this.creditsRollTimer) {
+        clearTimeout(this.creditsRollTimer);
+        this.creditsRollTimer = null;
+      }
+      if (this.trueCreditsTimer) {
+        clearTimeout(this.trueCreditsTimer);
+        this.trueCreditsTimer = null;
+      }
+      this.el.rulesDrawer.classList.add('hidden');
+      this.el.screenNight.classList.remove('boss-mode');
+      const dlgPanel = document.getElementById('dialogue-panel');
+      if (dlgPanel) dlgPanel.classList.remove('choice-active');
+      if (keepScreen !== this.el.screenNight) {
+        this.clearTutorialSpotlights();
+        this.el.tutorialDimmer.classList.add('hidden');
+        this.el.tutorialCoach.classList.add('hidden');
+        this.lastPlayerChoiceEcho = null;
+      }
+      this.clearAutoTimer();
+    }
+
+    resolveTitleCoverStage({ metaLocked = false } = {}) {
+      if (this.titleCoverOverride && TITLE_COVERS[this.titleCoverOverride]) {
+        return this.titleCoverOverride;
+      }
+      return Storage.getTitleCoverStage({ metaLocked, engine: this.engine });
+    }
+
+    initTitleAmbient() {
+      const host = this.el.titleAmbient;
+      if (!host || host._ambientBuilt) return;
+      host._ambientBuilt = true;
+
+      const petalSvg =
+        '<svg viewBox="0 0 28 22" aria-hidden="true"><path class="petal-fill" d="M3 13 C6 4 17 1 25 6 C24 15 16 20 8 18 C5 17 3 15 3 13 Z"/><path class="petal-highlight" d="M8 10 C12 6 18 5 22 7 C18 9 13 11 8 10 Z"/></svg>';
+      const petals = [
+        { x: '43%', sz: '28px', dur: '17s', delay: '-4.2s', dxm: '-44px', dxe: '-96px', r0: '15deg', r1: '130deg', r2: '260deg', op: '0.92', cls: '' },
+        { x: '58%', sz: '33px', dur: '20s', delay: '-9.6s', dxm: '-62px', dxe: '-138px', r0: '-20deg', r1: '115deg', r2: '245deg', op: '0.94', cls: 'petal-pearl' },
+        { x: '84%', sz: '26px', dur: '16s', delay: '-2.6s', dxm: '-54px', dxe: '-120px', r0: '40deg', r1: '185deg', r2: '320deg', op: '0.88', cls: '' },
+        { x: '37%', sz: '24px', dur: '21s', delay: '-13.2s', dxm: '-34px', dxe: '-78px', r0: '-10deg', r1: '125deg', r2: '250deg', op: '0.86', cls: 'stage-extra petal-pearl' },
+        { x: '68%', sz: '30px', dur: '18.5s', delay: '-6.8s', dxm: '-58px', dxe: '-132px', r0: '25deg', r1: '160deg', r2: '295deg', op: '0.92', cls: 'stage-extra' },
+        { x: '76%', sz: '27px', dur: '19.5s', delay: '-14.4s', dxm: '-60px', dxe: '-136px', r0: '-35deg', r1: '105deg', r2: '235deg', op: '0.90', cls: 'stage-extra stage-late petal-pearl' },
+        { x: '93%', sz: '25px', dur: '15.5s', delay: '-5.0s', dxm: '-68px', dxe: '-148px', r0: '12deg', r1: '150deg', r2: '285deg', op: '0.86', cls: 'stage-extra stage-late' }
+      ];
+      const motes = [
+        { x: '50%', y0: '16%', sz: '4px', dur: '13s', delay: '-3s', dxm: '12px', dxe: '-8px', op: '0.58', cls: '' },
+        { x: '59%', y0: '28%', sz: '3px', dur: '16s', delay: '-9s', dxm: '-14px', dxe: '10px', op: '0.52', cls: '' },
+        { x: '67%', y0: '12%', sz: '4px', dur: '14.5s', delay: '-5s', dxm: '16px', dxe: '-12px', op: '0.62', cls: 'mote-crimson' },
+        { x: '73%', y0: '36%', sz: '5px', dur: '18s', delay: '-12s', dxm: '-10px', dxe: '14px', op: '0.55', cls: '' },
+        { x: '79%', y0: '10%', sz: '4px', dur: '12.5s', delay: '-2s', dxm: '10px', dxe: '-14px', op: '0.60', cls: 'mote-crimson' },
+        { x: '85%', y0: '24%', sz: '3px', dur: '15s', delay: '-7.5s', dxm: '-16px', dxe: '8px', op: '0.50', cls: '' },
+        { x: '91%', y0: '18%', sz: '4px', dur: '17s', delay: '-13s', dxm: '14px', dxe: '-10px', op: '0.54', cls: 'mote-crimson' },
+        { x: '63%', y0: '42%', sz: '3px', dur: '15.5s', delay: '-1s', dxm: '12px', dxe: '-6px', op: '0.48', cls: '' },
+        { x: '43%', y0: '22%', sz: '3px', dur: '19s', delay: '-10s', dxm: '-8px', dxe: '12px', op: '0.42', cls: '' }
+      ];
+
+      host.innerHTML = `
+        <div class="title-moon-glow"></div>
+        <div class="title-stair-glow"></div>
+        <div class="title-ambient-particles">
+          ${petals
+            .map(
+              p =>
+                `<span class="title-petal ${p.cls}" style="--x:${p.x};--sz:${p.sz};--dur:${p.dur};--delay:${p.delay};--dx-mid:${p.dxm};--dx-end:${p.dxe};--r0:${p.r0};--r1:${p.r1};--r2:${p.r2};--max-op:${p.op}">${petalSvg}</span>`
+            )
+            .join('')}
+          ${motes
+            .map(
+              m =>
+                `<span class="title-mote ${m.cls}" style="--x:${m.x};--y0:${m.y0};--sz:${m.sz};--dur:${m.dur};--delay:${m.delay};--dx-mid:${m.dxm};--dx-end:${m.dxe};--max-op:${m.op}"></span>`
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    bindTitleParallax() {
+      const screen = this.el.screenTitle;
+      if (!screen || typeof screen.addEventListener !== 'function') return;
+      const setOffset = (nx, ny) => {
+        const bgX = (-nx * 9).toFixed(1) + 'px';
+        const bgY = (-ny * 5).toFixed(1) + 'px';
+        const fgX = (-nx * 15).toFixed(1) + 'px';
+        const fgY = (-ny * 9).toFixed(1) + 'px';
+        if (this.el.titleBackdrop && this.el.titleBackdrop.style && typeof this.el.titleBackdrop.style.setProperty === 'function') {
+          this.el.titleBackdrop.style.setProperty('--title-px', bgX);
+          this.el.titleBackdrop.style.setProperty('--title-py', bgY);
+        }
+        if (this.el.titleAmbient && this.el.titleAmbient.style && typeof this.el.titleAmbient.style.setProperty === 'function') {
+          this.el.titleAmbient.style.setProperty('--title-fg-px', fgX);
+          this.el.titleAmbient.style.setProperty('--title-fg-py', fgY);
+        }
+      };
+      screen.addEventListener('pointermove', e => {
+        if (screen.classList.contains('hidden')) return;
+        const w = window.innerWidth || 1920;
+        const h = window.innerHeight || 1080;
+        const nx = Math.max(-1, Math.min(1, (e.clientX / w) * 2 - 1));
+        const ny = Math.max(-1, Math.min(1, (e.clientY / h) * 2 - 1));
+        setOffset(nx, ny);
+      });
+      screen.addEventListener('pointerleave', () => setOffset(0, 0));
+    }
+
+    ensureTitleCoverSlots() {
+      const container = this.el.titleBackdrop;
+      if (container._titleSlots) return container._titleSlots;
+      container.innerHTML = '';
+      const parallaxWrap = document.createElement('div');
+      parallaxWrap.className = 'title-art-parallax';
+      const breatheWrap = document.createElement('div');
+      breatheWrap.className = 'title-art-breathe';
+      const s0 = document.createElement('img');
+      const s1 = document.createElement('img');
+      [s0, s1].forEach(img => {
+        img.className = 'title-art-img';
+        img.alt = '';
+        img.decoding = 'sync';
+        img.style.opacity = '0';
+        img.style.zIndex = '1';
+        breatheWrap.appendChild(img);
+      });
+      parallaxWrap.appendChild(breatheWrap);
+      container.appendChild(parallaxWrap);
+      container._titleSlots = [s0, s1];
+      container._titleFront = 0;
+      container._titleCurrentSrc = '';
+      return container._titleSlots;
+    }
+
+    updateTitleCover(stage, { immediate = false } = {}) {
+      const key = TITLE_COVERS[stage] ? stage : 'empty';
+      const info = TITLE_COVERS[key];
+      const container = this.el.titleBackdrop;
+      this.activeTitleCoverStage = key;
+      container.dataset.coverStage = key;
+      this.el.screenTitle.dataset.coverStage = key;
+
+      const slots = this.ensureTitleCoverSlots();
+      const reqId = (container._titleReqId || 0) + 1;
+      container._titleReqId = reqId;
+
+      if (container._titleCurrentSrc === info.src) return;
+
+      const frontIdx = container._titleFront || 0;
+      const backIdx = container._titleCurrentSrc ? 1 - frontIdx : 0;
+      const frontImg = slots[frontIdx];
+      const backImg = slots[backIdx];
+
+      const applyImmediate = immediate || !container._titleCurrentSrc || typeof requestAnimationFrame !== 'function';
+      backImg.style.transition = 'none';
+      backImg.style.opacity = applyImmediate ? '1' : '0';
+      backImg.style.zIndex = '2';
+      if (frontImg !== backImg) {
+        frontImg.style.zIndex = '1';
+      }
+
+      let settled = false;
+      const reveal = () => {
+        if (settled || container._titleReqId !== reqId) return;
+        settled = true;
+        container._titleCurrentSrc = info.src;
+        container._titleFront = backIdx;
+        if (applyImmediate) {
+          backImg.style.transition = 'none';
+          backImg.style.opacity = '1';
+          if (frontImg !== backImg) {
+            frontImg.style.transition = 'none';
+            frontImg.style.opacity = '0';
+          }
+        } else {
+          requestAnimationFrame(() => {
+            if (container._titleReqId !== reqId) return;
+            backImg.style.transition = 'opacity 0.42s ease-out';
+            backImg.style.opacity = '1';
+          });
+          setTimeout(() => {
+            if (container._titleReqId !== reqId) return;
+            frontImg.style.transition = 'none';
+            frontImg.style.opacity = '0';
+          }, 460);
+        }
+      };
+
+      const onReady = () => {
+        if (settled || container._titleReqId !== reqId) return;
+        if (typeof backImg.decode === 'function') {
+          backImg.decode().then(reveal, reveal);
+        } else {
+          reveal();
+        }
+      };
+
+      backImg.onload = onReady;
+      backImg.onerror = () => {
+        if (container._titleReqId !== reqId) return;
+        container._titleSlots = null;
+        container._titleCurrentSrc = '';
+        container.innerHTML = SVG.titleBackdropSVG();
+      };
+      backImg.src = info.src;
+      if (applyImmediate) {
+        container._titleCurrentSrc = info.src;
+        container._titleFront = backIdx;
+        if (frontImg !== backImg) {
+          frontImg.style.transition = 'none';
+          frontImg.style.opacity = '0';
+        }
+      } else if (backImg.complete && backImg.naturalWidth > 0) {
+        onReady();
+      }
+    }
+
+    refreshTitleCover({ metaLocked = false, immediate = false } = {}) {
+      const stage = this.resolveTitleCoverStage({ metaLocked });
+      this.updateTitleCover(stage, { immediate });
+    }
+
+    showTitle({ metaLocked = false, showRewardPopup = false } = {}) {
+      this.clearDreamFadeTimers();
+      if (this.el.dreamFadeCurtain) this.el.dreamFadeCurtain.classList.add('hidden');
+      this.hideAllScreens(this.el.screenTitle);
+      this.el.devSceneBar.classList.add('hidden');
+      this.audio.setAmbientMode('silent');
+
+      const locked = Boolean(metaLocked || this.engine.metaTitleLockNight6);
+      this.refreshTitleCover({ metaLocked: locked });
+      this.el.btnMetaNight6.classList.toggle('hidden', !locked);
+      this.el.btnStart.disabled = locked;
+      this.el.btnGallery.disabled = locked;
+      this.el.btnTrailer.disabled = locked;
+      this.el.btnConfig.disabled = locked;
+
+      const auto = Storage.getAuto();
+      const hasSave = Storage.hasAnySave();
+      this.el.btnContinue.disabled = locked || !hasSave;
+      this.el.continueSub.textContent = locked
+        ? '請先從第六晚繼續'
+        : auto
+          ? `${auto.nightName} · 心動 ${auto.heart}`
+          : hasSave
+            ? '讀取存檔欄位'
+            : '尚無存檔';
+
+      const meta = this.getEffectiveMeta();
+      const totalEnd = WORLD_DATA.GALLERY_ENDINGS.length;
+      this.el.gallerySub.textContent = `結局 ${meta.unlockedEndings.length}/${totalEnd} · 記憶 ${meta.discoveredMemories.length}/16`;
+      this.syncDevModeUI();
+
+      if (showRewardPopup) {
+        this.showMetaInvitationRewardModal();
+      }
+    }
+
+    getEffectiveMeta() {
+      if (this.config.devMode) {
+        return Storage.buildFullUnlockedMeta({
+          storyData: STORY_DATA,
+          worldData: WORLD_DATA,
+          storyEvents: STORY_EVENTS
+        });
+      }
+      return Storage.getMeta();
+    }
+
+    toggleDevMode(enabled) {
+      this.config = Storage.saveConfig({ ...this.config, devMode: Boolean(enabled) });
+      this.syncDevModeUI();
+      if (!this.el.screenTitle.classList.contains('hidden')) {
+        const meta = this.getEffectiveMeta();
+        this.el.gallerySub.textContent = `結局 ${meta.unlockedEndings.length}/${WORLD_DATA.GALLERY_ENDINGS.length} · 記憶 ${meta.discoveredMemories.length}/16`;
+      }
+    }
+
+    syncDevModeUI() {
+      const on = Boolean(this.config.devMode);
+      this.el.btnDevToggle.classList.toggle('active', on);
+      this.el.btnDevToggle.textContent = on ? 'DEV ON · 開發者總控台' : 'DEV · 開發者模式';
+      this.el.btnDevNight.classList.toggle('hidden', !on);
+      this.el.btnDevDay.classList.toggle('hidden', !on);
+      this.el.btnDevDream.classList.toggle('hidden', !on);
+      if (!on) {
+        this.el.devSceneBar.classList.add('hidden');
+      } else {
+        this.renderDevSceneBar(this.engine.getSnapshot());
+      }
+    }
+
+    renderDevSceneBar(snap) {
+      if (!this.config.devMode) {
+        this.el.devSceneBar.classList.add('hidden');
+        return;
+      }
+      let label = null;
+      let idx = 0;
+      let total = 0;
+      if (snap.phase === 'prologue_intro') {
+        label = '序章・鳥嘴面具審問';
+        idx = snap.prologueIntroIndex || 0;
+        total = STORY_EVENTS.PROLOGUE.intro.length;
+      } else if (snap.phase === 'prologue_unmask') {
+        label = '序章・揭下面具與害羞';
+        idx = snap.prologueUnmaskIndex || 0;
+        total = STORY_EVENTS.PROLOGUE.unmaskBeats.length;
+      } else if (snap.phase === 'intro' && snap.introTotal > 0) {
+        label = `${snap.night.name} 開場`;
+        idx = snap.introIndex || 0;
+        total = snap.introTotal;
+      } else if (snap.phase === 'clue' && snap.activeClue) {
+        label = snap.activeClue.title;
+        idx = snap.clueBeatIndex || 0;
+        total = snap.activeClue.beats.length;
+      } else if (snap.phase === 'dream' && snap.activeDream) {
+        label = snap.activeDream.title;
+        idx = snap.dreamBeatIndex || 0;
+        total = snap.activeDream.beats.length;
+      } else if (snap.phase === 'dream_after' && snap.activeDream) {
+        label = `${snap.activeDream.title} · 選項回饋`;
+        idx = snap.dreamAfterBeatIndex || 0;
+        total = snap.dreamAfterTotal || 1;
+      } else if (snap.phase === 'boss_intro') {
+        label = 'BOSS 心魔德古拉開場';
+        idx = snap.bossIntroIndex || 0;
+        total = STORY_EVENTS.BOSS_DRACULA.intro.length;
+      } else if (snap.phase === 'stay_pre') {
+        label = '真結局二・闔書對話';
+        idx = snap.stayPreIndex || 0;
+        total = STORY_EVENTS.TRUE_END_CINEMA.stayPreBeats.length;
+      } else if (snap.phase === 'wake_epilogue') {
+        label = '真結局一・醫院甦醒特別演出';
+        idx = snap.wakeEpilogueIndex || 0;
+        total = STORY_EVENTS.TRUE_END_CINEMA.wakeEpilogueBeats.length;
+      }
+
+      if (!label) {
+        this.el.devSceneBar.classList.add('hidden');
+        return;
+      }
+      const cgTag = snap.activeCgFile ? ` · ${snap.activeCgFile}` : '';
+      this.el.devSceneInfo.textContent = `DEV｜${label}（${idx + 1}/${total}）${cgTag}`;
+      this.el.btnDevPrev.disabled = idx <= 0;
+      this.el.btnDevNext.disabled = idx >= total - 1;
+      this.el.devSceneBar.classList.remove('hidden');
+    }
+
+    clearDreamFadeTimers() {
+      if (this.dreamFadeTimer) {
+        clearTimeout(this.dreamFadeTimer);
+        this.dreamFadeTimer = null;
+      }
+      if (this.dreamFadeTimer2) {
+        clearTimeout(this.dreamFadeTimer2);
+        this.dreamFadeTimer2 = null;
+      }
+    }
+
+    // 入夢轉場：畫面先緩緩暗成黑幕，於黑暗中切入夢境再緩緩亮起
+    playDreamFadeTransition(onMidDark) {
+      this.clearDreamFadeTimers();
+      const curtain = this.el.dreamFadeCurtain;
+      if (!curtain) {
+        if (onMidDark) onMidDark();
+        return;
+      }
+      curtain.classList.remove('hidden', 'is-waking', 'is-dark');
+      void curtain.offsetWidth;
+      curtain.classList.add('is-dark');
+
+      this.dreamFadeTimer = setTimeout(() => {
+        this.dreamFadeTimer = null;
+        if (onMidDark) onMidDark();
+        curtain.classList.remove('is-dark');
+        curtain.classList.add('is-waking');
+        this.dreamFadeTimer2 = setTimeout(() => {
+          this.dreamFadeTimer2 = null;
+          curtain.classList.remove('is-waking');
+          curtain.classList.add('hidden');
+        }, 1280);
+      }, 540);
+    }
+
+    playChapterTransition({ isDay, moonPhase, title, sub }, onComplete) {
+      if (this.pendingTransitionTimer) clearTimeout(this.pendingTransitionTimer);
+      this.audio.playChapterBell();
+
+      this.el.transBadge.innerHTML = isDay ? SVG.sunBadgeSVG(92) : SVG.moonBadgeSVG(moonPhase || 1, 92);
+      this.el.transTitle.textContent = title;
+      this.el.transSub.textContent = sub;
+
+      // 依規劃：章節轉場花瓣掃過
+      this.el.transPetals.innerHTML = '';
+      for (let i = 0; i < 14; i++) {
+        const p = document.createElement('div');
+        p.className = 'sweep-petal';
+        p.style.top = `${6 + Math.random() * 78}%`;
+        p.style.left = `${-5 - Math.random() * 15}%`;
+        p.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
+        p.style.animationDuration = `${(0.95 + Math.random() * 0.45).toFixed(2)}s`;
+        this.el.transPetals.appendChild(p);
+      }
+
+      this.el.overlayTransition.classList.remove('hidden');
+      this.pendingTransitionStart = Date.now();
+      this.pendingTransitionDone = onComplete || null;
+      this.pendingTransitionTimer = setTimeout(() => {
+        const done = this.pendingTransitionDone;
+        this.pendingTransitionDone = null;
+        this.pendingTransitionTimer = null;
+        this.el.overlayTransition.classList.add('hidden');
+        if (done) done();
+      }, 1350);
+    }
+
+    startNewPlaythrough() {
+      this.engine.startNewGame({ allSkillsMode: this.config.allSkillsMode, skipPrologue: false });
+      this.prevScoreCount = 0;
+      this.lastDayRendered = null;
+      this.tutorialDismissed = false;
+      this.playChapterTransition(
+        {
+          isDay: false,
+          moonPhase: 1,
+          title: 'PROLOGUE — 監牢審判',
+          sub: '古堡地牢'
+        },
+        () => {
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase({ immediateExpr: true });
+        }
+      );
+    }
+
+    loadSerializedState(stateObj) {
+      if (!this.engine.deserialize(stateObj)) return;
+      this.prevScoreCount = this.engine.scorePile.length;
+      this.closeModal();
+      this.renderCurrentPhase({ immediateExpr: true });
+    }
+
+    renderCurrentPhase(opts = {}) {
+      const snap = this.engine.getSnapshot();
+      if (snap.phase === 'title') {
+        this.showTitle();
+      } else if (snap.phase === 'meta_title_locked') {
+        this.showTitle({ metaLocked: true, showRewardPopup: Boolean(opts.showRewardPopup) });
+      } else if (snap.phase === 'fake_credits') {
+        this.renderFakeCredits(snap, opts);
+      } else if (snap.phase === 'daytime') {
+        this.renderDaytime(snap);
+      } else if (snap.phase === 'dream' || snap.phase === 'dream_choice' || snap.phase === 'dream_after') {
+        this.renderDream(snap);
+      } else if (snap.phase === 'escape_intro' || snap.phase === 'escape_run') {
+        this.renderEscape(snap);
+      } else if (snap.phase === 'truth_dossier') {
+        this.renderDossier(snap);
+      } else if (snap.phase === 'wake_epilogue') {
+        this.renderWakeEpilogue(snap);
+      } else if (snap.phase === 'stay_video') {
+        this.renderStayVideo(snap);
+      } else if (snap.phase === 'true_credits') {
+        this.renderTrueCredits(snap);
+      } else if (snap.phase === 'ending') {
+        this.renderEnding(snap);
+      } else {
+        this.renderNight(snap, opts);
+      }
+      this.renderDevSceneBar(this.engine.getSnapshot());
+    }
+
+    // =========================================================================
+    // 夜晚爐火主畫面（共用：序章監牢 / 八夜牌局 / 深夜線索 / BOSS 心魔戰）
+    // =========================================================================
+    renderNight(snap, opts = {}) {
+      this.hideAllScreens(this.el.screenNight);
+
+      const n = snap.night;
+      const isPrologue = snap.isPrologue;
+      const isBoss = snap.isBoss;
+      const isClue = snap.phase === 'clue';
+      const clue = snap.activeClue;
+      const activeNightCg = snap.phase === 'prologue_unmask' ? snap.activeCgFile : null;
+      const activeNightCgFallback = snap.phase === 'prologue_unmask' ? snap.activeCgFallback : null;
+      const cgWillShow = Boolean(
+        activeNightCg &&
+          (!this.missingCgFiles.has(activeNightCg) ||
+            (activeNightCgFallback && !this.missingCgFiles.has(activeNightCgFallback)))
+      );
+
+      // 舞台背景濾鏡與遮罩（顯示專屬劇情 CG 時關閉濾鏡與前景框，並保留序章底層不閃過王座）
+      if (isPrologue) {
+        this.el.nightStageWrap.className = cgWillShow
+          ? 'scene-prologue-cg has-story-cg'
+          : snap.prologueRevealed
+            ? 'scene-cell'
+            : 'scene-prologue-cg';
+        const hideMask = Boolean(snap.prologueRevealed);
+        this.el.nightPrologueMask.classList.toggle('hidden', hideMask);
+        this.el.nightBossOverlay.classList.add('hidden');
+        this.el.nightArchOverlay.innerHTML = '';
+        this.audio.setAmbientMode('fireplace');
+      } else if (isBoss) {
+        this.el.screenNight.classList.add('boss-mode');
+        this.el.nightStageWrap.className = 'scene-chamber mode-boss';
+        this.el.nightPrologueMask.classList.add('hidden');
+        this.el.nightBossOverlay.classList.remove('hidden');
+        this.el.nightArchOverlay.innerHTML = SVG.nightOverlaySVG('chamber');
+        this.audio.setAmbientMode('boss');
+      } else if (isClue) {
+        this.el.nightStageWrap.className = `scene-${n.sceneKey} mode-clue`;
+        this.el.nightPrologueMask.classList.add('hidden');
+        this.el.nightBossOverlay.classList.add('hidden');
+        this.el.nightArchOverlay.innerHTML = SVG.nightOverlaySVG(n.sceneKey);
+        this.audio.setAmbientMode(n.sceneKey === 'chamber' ? 'chamber' : 'fireplace');
+      } else {
+        this.el.nightStageWrap.className = `scene-${n.sceneKey}`;
+        this.el.nightPrologueMask.classList.add('hidden');
+        this.el.nightBossOverlay.classList.add('hidden');
+        this.el.nightArchOverlay.innerHTML = SVG.nightOverlaySVG(n.sceneKey);
+        this.audio.setAmbientMode(n.sceneKey === 'chamber' ? 'chamber' : 'fireplace');
+      }
+
+      // 上方橫幅（僅在深夜線索或最終戰顯示精煉標題，移除序章教學條）
+      if (isBoss) {
+        this.el.nightClueBanner.className = 'banner-boss';
+        this.el.nightClueBanner.textContent = '最終戰 · 心魔・德古拉';
+      } else if (isClue && clue) {
+        this.el.nightClueBanner.className = '';
+        this.el.nightClueBanner.textContent = `${clue.title} · ${clue.sceneLabel}`;
+      } else {
+        this.el.nightClueBanner.className = 'hidden';
+      }
+
+      // 依章節切換 2K 造型（1–2 夜斗篷裝 / 3–6 夜經典裝 / 7–8 夜婚紗裝）與表情
+      if (this.videoMgr) {
+        this.videoMgr.setOutfit(snap.outfit);
+        this.videoMgr.setExpression(snap.expr, { immediate: Boolean(opts.immediateExpr) });
+      }
+
+      // 頂部 HUD
+      this.el.hudMoonSlot.innerHTML = SVG.moonBadgeSVG(isPrologue ? 1 : n.moonPhase, 46);
+      if (isPrologue) {
+        this.el.hudNightName.textContent = STORY_EVENTS.PROLOGUE.title;
+        this.el.hudSceneSub.textContent = STORY_EVENTS.PROLOGUE.sceneName;
+      } else if (isBoss) {
+        this.el.hudNightName.textContent = STORY_EVENTS.BOSS_DRACULA.name;
+        this.el.hudSceneSub.textContent = STORY_EVENTS.BOSS_DRACULA.sceneName;
+      } else if (isClue && clue) {
+        this.el.hudNightName.textContent = clue.title;
+        this.el.hudSceneSub.textContent = clue.sceneLabel;
+      } else {
+        this.el.hudNightName.textContent = n.name;
+        this.el.hudSceneSub.textContent = `${n.sceneName} · NIGHT ${n.num}`;
+      }
+
+      this.el.hudHeartVal.textContent = String(snap.heart);
+      this.el.hudDeckCount.textContent = String(snap.deckCount);
+
+      // 常駐大型「今晚主題」焦點徽章（深夜線索時隱藏，其餘整晚常駐）
+      const showThemeBadge = !isClue && snap.phase !== 'prologue_unmask' && snap.phase !== 'true_choice';
+      if (showThemeBadge && snap.mood) {
+        const meta = STORY_DATA.SUIT_META[snap.mood] || { symbol: '✦' };
+        this.el.hudThemeBadge.className = `hud-theme-badge suit-${snap.mood}`;
+        this.el.hudThemeKicker.textContent = isBoss ? '守護主題' : '今晚偏愛';
+        this.el.hudThemeVal.textContent = `${meta.symbol} ${snap.mood}`;
+      } else {
+        this.el.hudThemeBadge.className = 'hud-theme-badge hidden';
+      }
+
+      // 本場打動／擊退進度
+      const req = snap.activeReq || n.req;
+      const poppedIndex = snap.scoreCount > this.prevScoreCount ? snap.scoreCount - 1 : -1;
+      let pipHtml = '';
+      for (let i = 0; i < req; i++) {
+        const isOn = i < snap.scoreCount;
+        const isPop = i === poppedIndex;
+        pipHtml += `<span class="progress-pip ${isOn ? 'on' : ''} ${isPop ? 'pop' : ''}" aria-hidden="true">${isBoss ? '✦' : '♥'}</span>`;
+      }
+      if (snap.scoreCount > req) {
+        pipHtml += `<span class="progress-bonus">+${snap.scoreCount - req}</span>`;
+      }
+      this.el.hudProgress.innerHTML = pipHtml;
+      this.prevScoreCount = snap.scoreCount;
+
+      // 左側遺留物列（序章、深夜線索或尚未取得任何遺留物時完全隱藏）
+      if (isPrologue || isClue || !snap.skills.length) {
+        this.el.skillRail.classList.add('hidden');
+        this.el.skillRail.innerHTML = '';
+      } else {
+        this.el.skillRail.classList.remove('hidden');
+        this.renderSkillRail(snap);
+      }
+
+      // 右側顯眼「當下話題焦點牌」（僅在對方開口拋出話題時浮現）
+      this.renderCueCard(snap);
+
+      // 規則與紀錄抽屜
+      this.renderRulesDrawer(snap);
+
+      // 關鍵劇情與序章揭面專屬插圖槽（雙緩衝零閃爍＋支援差分圖自動退回母圖）
+      this.renderOptionalStoryCg(this.el.nightStoryCg, activeNightCg, activeNightCgFallback);
+
+      // 對話框名字牌（依角色分色）與你剛說出的引言（無上下引號）
+      this.applySpeakerStyle(this.el.dialogueSpeaker, this.el.dialogueText, snap.currentSpeaker || '莉莉絲');
+      const showCardEcho =
+        snap.lastPlayedCard &&
+        (snap.phase === 'pre' || snap.phase === 'prologue_pre' || snap.phase === 'boss_pre' || snap.phase === 'night_clear' || snap.phase === 'boss_clear');
+      const showChoiceEcho =
+        this.lastPlayerChoiceEcho &&
+        (snap.phase === 'clue' || snap.phase === 'intro' || snap.phase === 'stay_pre' || snap.phase === 'prologue_unmask');
+      if (showCardEcho) {
+        this.el.dialogueYourLine.classList.remove('hidden');
+        this.el.dialogueYourLine.textContent = `你（《${snap.lastPlayedCard.title}》）：${snap.lastPlayedCard.line}`;
+      } else if (showChoiceEcho) {
+        this.el.dialogueYourLine.classList.remove('hidden');
+        this.el.dialogueYourLine.textContent = `你：${this.lastPlayerChoiceEcho}`;
+      } else {
+        this.el.dialogueYourLine.classList.add('hidden');
+        this.el.dialogueYourLine.textContent = '';
+      }
+
+      // 打字機顯示台詞
+      this.typeText(this.el.dialogueText, snap.currentLine, () => {
+        this.scheduleAutoIfNeeded(snap);
+      });
+
+      // 主要操作按鈕
+      this.renderNightAction(snap);
+
+      // 扇形手牌
+      this.renderHand(snap);
+
+      // 序章一步一腳印互動新手教學引導（僅在序章牌局階段亮起目標框）
+      this.renderPrologueTutorial(snap);
+
+      // 同階交鋒：Dead by Daylight 風格圓形指針判定
+      if (snap.phase === 'skill_check' && snap.pendingCheck) {
+        this.openSkillCheckOverlay(snap.pendingCheck);
+      }
+
+      // 第八夜真結局分歧選項
+      if (snap.phase === 'true_choice') {
+        this.renderTrueChoiceOverlay();
+      }
+    }
+
+    renderCueCard(snap) {
+      const responding =
+        snap.phase === 'respond' ||
+        snap.phase === 'prologue_respond' ||
+        snap.phase === 'boss_respond' ||
+        snap.phase === 'skill_check';
+      if (!responding || !snap.statement) {
+        this.el.nightCueCard.className = 'night-cue-card hidden';
+        return;
+      }
+
+      const stmt = snap.statement;
+      const hasFollow = snap.hand.some(c => c.suit === stmt.suit);
+      this.el.nightCueCard.className = `night-cue-card suit-${stmt.suit}`;
+      this.el.cueCardKicker.textContent = snap.isBoss ? '心魔低語' : snap.isPrologue ? '對方的話' : '她此刻想聽';
+      this.el.cueCardPips.textContent = stmt.tierPips || STORY_DATA.getTierPips(stmt.suit, stmt.tier);
+      this.el.cueCardLabel.textContent = stmt.tierLabel || STORY_DATA.getTierLabel(stmt.suit, stmt.tier);
+
+      if (!hasFollow && snap.phase !== 'skill_check') {
+        const moodSym = (STORY_DATA.SUIT_META[snap.mood] && STORY_DATA.SUIT_META[snap.mood].symbol) || '✦';
+        this.el.cueCardSub.classList.remove('hidden');
+        this.el.cueCardSub.textContent = `無同主題 · 可出 ${moodSym} ${snap.mood}`;
+      } else {
+        this.el.cueCardSub.classList.add('hidden');
+        this.el.cueCardSub.textContent = '';
+      }
+    }
+
+    renderSkillRail(snap) {
+      if (!snap.skills.length) {
+        this.el.skillRail.classList.add('hidden');
+        this.el.skillRail.innerHTML = '';
+        return;
+      }
+
+      let html = `<span class="skill-rail-label">遺留物</span>`;
+      snap.skills.forEach(sk => {
+        const disabled = !sk.canUse;
+        const stateText = sk.used ? '已使用' : sk.canUse ? '可使用' : '待下一回';
+        html += `
+          <button type="button" class="skill-btn ${sk.used ? 'used' : ''}" data-skill-id="${sk.id}" ${disabled ? 'disabled' : ''}>
+            ${SVG.skillIconSVG(sk.icon, 26)}
+            <div>
+              <span class="skill-name">${sk.name}</span>
+              <span class="skill-state">${stateText}</span>
+            </div>
+            <div class="skill-tooltip">
+              <b>${sk.name}</b>
+              ${sk.desc}
+              <span class="tip-flavor">${sk.flavor}</span>
+            </div>
+          </button>`;
+      });
+
+      this.el.skillRail.innerHTML = html;
+      this.el.skillRail.querySelectorAll('.skill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const skId = btn.dataset.skillId;
+          const res = this.engine.useSkill(skId);
+          if (res.ok) {
+            this.audio.playSkill();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+            if (skId === 'swapMood') {
+              this.el.hudThemeBadge.classList.remove('pulse-swap');
+              void this.el.hudThemeBadge.offsetWidth;
+              this.el.hudThemeBadge.classList.add('pulse-swap');
+            }
+          }
+        });
+      });
+    }
+
+    renderRulesDrawer(snap) {
+      if (!snap.skills.length) {
+        this.el.rulesSkillsList.innerHTML = '<p style="opacity:.7">尚未拾得任何遺留物。</p>';
+      } else {
+        this.el.rulesSkillsList.innerHTML = snap.skills
+          .map(s => `<p><b>${s.name}</b>：${s.desc}</p>`)
+          .join('');
+      }
+
+      if (!snap.log.length) {
+        this.el.rulesLogList.innerHTML = '<p style="opacity:.7">今晚還沒開始聊天。</p>';
+      } else {
+        this.el.rulesLogList.innerHTML = snap.log
+          .slice()
+          .reverse()
+          .map(item => `
+            <div class="log-item ${item.win ? 'win' : ''}">
+              <div>[${item.stmtTierLabel || item.stmtSuit}] ${item.her}</div>
+              <div>→ <b>《${item.title}》</b> [${item.cardTierLabel || item.cardSuit}] ${item.win ? '🌹 打動' : '· 未打動'}</div>
+            </div>`)
+          .join('');
+      }
+    }
+
+    renderNightAction(snap) {
+      const area = this.el.dialogueActionArea;
+      area.innerHTML = '';
+
+      if (snap.phase === 'prologue_intro') {
+        area.appendChild(
+          this.makeActionBtn('繼續 ▸', () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            this.engine.advancePrologueIntro();
+            this.renderCurrentPhase();
+          })
+        );
+      } else if (snap.phase === 'prologue_pre') {
+        area.appendChild(
+          this.makeActionBtn(snap.log.length ? '聽他下一句 ▸' : '開始聊天 ▸', () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            this.engine.revealMood();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          })
+        );
+      } else if (snap.phase === 'prologue_respond') {
+        // 互動新手引導由 spotlight 與手牌發光呈現
+      } else if (snap.phase === 'prologue_unmask') {
+        const p = STORY_EVENTS.PROLOGUE;
+        const isLast = this.engine.prologueUnmaskIndex >= p.unmaskBeats.length - 1;
+        area.appendChild(
+          this.makeActionBtn(isLast ? '踏入第一夜 ▸' : '繼續 ▸', () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            if (isLast) {
+              this.transitionToNight1FromPrologue();
+            } else {
+              this.engine.advancePrologueUnmask();
+              this.renderCurrentPhase({ immediateExpr: true });
+            }
+          })
+        );
+      } else if (snap.phase === 'intro') {
+        const nextIdx = (snap.introIndex || 0) + 1;
+        const nextRaw = this.engine.introLines && this.engine.introLines[nextIdx];
+        const nextIsPlayer = typeof nextRaw === 'string' && nextRaw.startsWith('你：');
+        if (nextIsPlayer) {
+          const choiceText = nextRaw.slice(2).trim();
+          const hasAfter = nextIdx + 1 < this.engine.introLines.length;
+          area.appendChild(
+            this.makePlayerChoiceBtn(choiceText, () => {
+              this.audio.playClick();
+              this.engine.advanceIntro();
+              if (hasAfter && this.engine.phase === 'intro') {
+                this.lastPlayerChoiceEcho = choiceText;
+                this.engine.advanceIntro();
+              } else {
+                this.lastPlayerChoiceEcho = null;
+              }
+              this.renderCurrentPhase();
+            })
+          );
+        } else {
+          area.appendChild(
+            this.makeActionBtn('繼續 ▸', () => {
+              this.audio.playClick();
+              this.lastPlayerChoiceEcho = null;
+              this.engine.advanceIntro();
+              this.renderCurrentPhase();
+            })
+          );
+        }
+      } else if (snap.phase === 'pre') {
+        area.appendChild(
+          this.makeActionBtn(snap.log.length ? '繼續聊天 ▸' : '開始聊天 ▸', () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            this.engine.revealMood();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          })
+        );
+        area.appendChild(this.makeEarlySettleBtn(snap));
+      } else if (snap.phase === 'respond' || snap.phase === 'boss_respond') {
+        area.appendChild(this.makeEarlySettleBtn(snap));
+      } else if (snap.phase === 'skill_check') {
+        // 同階判定環啟動中，不顯示其他干擾鈕
+      } else if (snap.phase === 'discard') {
+        const hint = document.createElement('span');
+        hint.className = 'dialogue-hint';
+        hint.textContent = `請點選 ${snap.discardNeed} 本故事收起來`;
+        area.appendChild(hint);
+      } else if (snap.phase === 'night_clear') {
+        const clue = snap.night.clueNum ? STORY_EVENTS.CLUES[snap.night.clueNum] : null;
+        const label = clue ? '步入深夜 ▸' : '迎來清晨 ▸';
+        area.appendChild(
+          this.makeActionBtn(label, () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            this.engine.advanceAfterNightClear();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase({ immediateExpr: true });
+          })
+        );
+      } else if (snap.phase === 'clue') {
+        const clue = snap.activeClue;
+        const isLast = clue && snap.clueBeatIndex >= clue.beats.length - 1;
+        const nextBeat = !isLast && clue ? clue.beats[snap.clueBeatIndex + 1] : null;
+        if (nextBeat && nextBeat.speaker === '你') {
+          const hasAfter = snap.clueBeatIndex + 2 < clue.beats.length;
+          area.appendChild(
+            this.makePlayerChoiceBtn(nextBeat.text, () => {
+              this.audio.playClick();
+              this.engine.advanceClue();
+              if (hasAfter && this.engine.phase === 'clue') {
+                this.lastPlayerChoiceEcho = nextBeat.text;
+                this.engine.advanceClue();
+              } else {
+                this.lastPlayerChoiceEcho = null;
+              }
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
+            })
+          );
+          return;
+        }
+        let label = '繼續 ▸';
+        if (isLast) {
+          if (snap.clueNum === 7) label = '直面心魔 ▸';
+          else if (snap.clueNum === 8) label = '迎來最後一個清晨 ▸';
+          else label = '沉入夢境 ▸';
+        }
+        area.appendChild(
+          this.makeActionBtn(label, () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            if (isLast && snap.clueNum === 7) {
+              this.engine.advanceClue();
+              this.prevScoreCount = 0;
+              this.playChapterTransition(
+                {
+                  isDay: false,
+                  moonPhase: 7,
+                  title: '心魔・德古拉',
+                  sub: '崩裂的織夢室'
+                },
+                () => {
+                  Storage.saveAuto(this.engine);
+                  this.renderCurrentPhase({ immediateExpr: true });
+                }
+              );
+            } else if (isLast && snap.clueNum === 8) {
+              this.engine.advanceClue();
+              const day = this.engine.getCurrentDay();
+              this.playChapterTransition(
+                { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳' },
+                () => {
+                  Storage.saveAuto(this.engine);
+                  this.renderCurrentPhase();
+                }
+              );
+            } else if (isLast && snap.clueNum !== 7 && snap.clueNum !== 8) {
+              this.playDreamFadeTransition(() => {
+                this.engine.advanceClue();
+                Storage.saveAuto(this.engine);
+                this.renderCurrentPhase();
+              });
+            } else {
+              this.engine.advanceClue();
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
+            }
+          })
+        );
+      } else if (snap.phase === 'boss_intro') {
+        area.appendChild(
+          this.makeActionBtn('繼續 ▸', () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            this.engine.advanceBossIntro();
+            this.renderCurrentPhase();
+          })
+        );
+      } else if (snap.phase === 'boss_pre') {
+        area.appendChild(
+          this.makeActionBtn('繼續對峙 ▸', () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            this.engine.revealMood();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          })
+        );
+        area.appendChild(this.makeEarlySettleBtn(snap));
+      } else if (snap.phase === 'boss_clear') {
+        area.appendChild(
+          this.makeActionBtn('黑霧散去 ▸', () => {
+            this.audio.playDiscovery();
+            this.lastPlayerChoiceEcho = null;
+            this.engine.advanceAfterBossClear();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase({ immediateExpr: true });
+          })
+        );
+      } else if (snap.phase === 'boss_failed') {
+        if (snap.activeBadEnd) {
+          Storage.recordEnding(snap.activeBadEnd.id, snap.heart);
+        }
+        area.appendChild(
+          this.makeActionBtn('繼續 ▸', () => {
+            this.audio.playBadEnd();
+            this.renderBadEnd(snap);
+          })
+        );
+      } else if (snap.phase === 'failed') {
+        if (snap.activeBadEnd) {
+          Storage.recordEnding(snap.activeBadEnd.id, snap.heart);
+        }
+        area.appendChild(
+          this.makeActionBtn('繼續 ▸', () => {
+            this.audio.playBadEnd();
+            this.renderBadEnd(snap);
+          })
+        );
+      } else if (snap.phase === 'stay_pre') {
+        const cinema = STORY_EVENTS.TRUE_END_CINEMA;
+        const isLast = cinema && snap.stayPreIndex >= cinema.stayPreBeats.length - 1;
+        const nextBeat = !isLast && cinema ? cinema.stayPreBeats[snap.stayPreIndex + 1] : null;
+        if (nextBeat && nextBeat.speaker === '你') {
+          const hasAfter = snap.stayPreIndex + 2 < cinema.stayPreBeats.length;
+          area.appendChild(
+            this.makePlayerChoiceBtn(nextBeat.text, () => {
+              this.audio.playClick();
+              this.engine.advanceStayPre();
+              if (hasAfter && this.engine.phase === 'stay_pre') {
+                this.lastPlayerChoiceEcho = nextBeat.text;
+                this.engine.advanceStayPre();
+              } else {
+                this.lastPlayerChoiceEcho = null;
+              }
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
+            })
+          );
+          return;
+        }
+        area.appendChild(
+          this.makeActionBtn(isLast ? '闔上書頁 ▸' : '繼續 ▸', () => {
+            this.audio.playClick();
+            this.lastPlayerChoiceEcho = null;
+            this.engine.advanceStayPre();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          })
+        );
+      }
+    }
+
+    transitionToNight1FromPrologue() {
+      this.engine.skipPrologueToNight1();
+      this.prevScoreCount = 0;
+      const n = this.engine.getCurrentNight();
+      this.playChapterTransition(
+        {
+          isDay: false,
+          moonPhase: n.moonPhase,
+          title: `NIGHT ${n.num} — ${n.shortTitle}`,
+          sub: n.sceneName
+        },
+        () => {
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase({ immediateExpr: true });
+        }
+      );
+    }
+
+    renderHand(snap) {
+      const dock = this.el.handDock;
+      const showHand =
+        snap.phase === 'pre' ||
+        snap.phase === 'respond' ||
+        snap.phase === 'discard' ||
+        snap.phase === 'prologue_pre' ||
+        snap.phase === 'prologue_respond' ||
+        snap.phase === 'boss_pre' ||
+        snap.phase === 'boss_respond';
+      const hasCards = Boolean(showHand && snap.hand.length);
+      this.el.screenNight.classList.toggle('has-hand', hasCards);
+      dock.classList.toggle('has-cards', hasCards);
+      if (!hasCards) {
+        dock.innerHTML = '';
+        return;
+      }
+
+      const isResponding =
+        snap.phase === 'respond' ||
+        snap.phase === 'prologue_respond' ||
+        snap.phase === 'boss_respond';
+      const isVoidInLead = isResponding && snap.statement && !snap.hand.some(c => c.suit === snap.statement.suit);
+      const n = snap.hand.length;
+      const mid = (n - 1) / 2;
+      const maxAngle = Math.min(18, n * 2.15);
+      const overlap = n <= 6 ? -10 : n <= 8 ? -20 : n <= 10 ? -34 : -46;
+
+      dock.innerHTML = '';
+      dock.scrollLeft = 0;
+      snap.hand.forEach((card, i) => {
+        const norm = mid === 0 ? 0 : (i - mid) / mid;
+        const rot = (norm * maxAngle).toFixed(2);
+        const yDrop = Math.round(Math.pow(Math.abs(i - mid), 1.6) * (n > 8 ? 2.4 : 3.4));
+        const isInteractive = snap.phase === 'discard' || (isResponding && card.legal);
+        const isFav = card.suit === snap.mood;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `story-card suit-${card.suit}`;
+        if (isResponding && card.legal) btn.classList.add('legal');
+        if (isVoidInLead && isFav) btn.classList.add('trump-glow');
+        if (snap.phase === 'discard') btn.classList.add('discardable');
+        btn.disabled = !isInteractive;
+        btn.style.setProperty('--fan-rot', `${rot}deg`);
+        btn.style.setProperty('--fan-y', `${yDrop}px`);
+        btn.style.setProperty('--fan-overlap', `${overlap}px`);
+        btn.style.setProperty('--fan-z', String(i + 1));
+
+        const pips = card.tierPips || STORY_DATA.getTierPips(card.suit, card.tier);
+        const tierLabel = card.tierLabel || STORY_DATA.getTierLabel(card.suit, card.tier);
+        const shownTitle = card.displayTitle || card.title;
+        const favText = snap.isBoss ? '★ 守護主題' : '★ 今晚偏愛';
+        let tutPill = '';
+        if (snap.phase === 'prologue_respond' && !this.tutorialDismissed) {
+          const isTarget1 = snap.log.length === 0 && card.id === '荒謬_6';
+          const isTarget2 = snap.log.length >= 1 && card.id === '溫暖_5';
+          if (isTarget1) {
+            btn.classList.add('tut-card-target');
+            tutPill = '<span class="tut-card-pill">點這張 ▾</span>';
+          } else if (isTarget2) {
+            btn.classList.add('tut-card-target');
+            tutPill = '<span class="tut-card-pill">出王牌 ▾</span>';
+          } else {
+            btn.classList.add('tut-card-dimmed');
+          }
+        }
+        btn.innerHTML = `
+          ${tutPill}
+          <div class="card-head">
+            <span class="card-pips">${pips}</span>
+            <span class="card-tier-tag">${tierLabel}</span>
+          </div>
+          <div class="card-title">《${shownTitle}》</div>
+          <div class="card-line">${card.line}</div>
+          ${isFav ? `<span class="card-fav-tag">${favText}</span>` : ''}
+        `;
+
+        btn.addEventListener('mouseenter', () => {
+          if (!btn.disabled) this.audio.playCardHover();
+        });
+
+        btn.addEventListener('click', () => {
+          if (snap.phase === 'discard') {
+            this.audio.playCardPlay();
+            this.engine.pickDiscard(i);
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          } else if (isResponding) {
+            this.audio.playCardPlay();
+            const res = this.engine.playCard(i);
+            if (!res.ok) return;
+            Storage.recordStoryIds(this.engine.playedStoryIds);
+            if (res.needsSkillCheck) {
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
+              return;
+            }
+            if (res.win) this.audio.playWin(res.streak);
+            else this.audio.playLose();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          }
+        });
+
+        dock.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 序章全畫面暗幕聚光新手教學（字大簡短、只亮起該點擊的區塊與卡片）
+    // =========================================================================
+    clearTutorialSpotlights() {
+      [this.el.hudProgress, this.el.hudThemeBadge, this.el.nightCueCard, this.el.dialogueActionArea].forEach(el => {
+        if (el) el.classList.remove('tut-spotlight');
+      });
+      [this.el.nightHud, this.el.nightCueCard, this.el.dialoguePanel, this.el.handDock].forEach(el => {
+        if (el) el.classList.remove('tut-elevate');
+      });
+      if (this.el.tutorialDimmer) this.el.tutorialDimmer.classList.add('hidden');
+    }
+
+    renderPrologueTutorial(snap) {
+      this.clearTutorialSpotlights();
+      const coach = this.el.tutorialCoach;
+      if (this.tutorialDismissed || !snap.isPrologue || (snap.phase !== 'prologue_pre' && snap.phase !== 'prologue_respond')) {
+        coach.classList.add('hidden');
+        return;
+      }
+
+      this.el.tutorialDimmer.classList.remove('hidden');
+
+      let stepNum = 1;
+      let title = '';
+      let body = '';
+      let posClass = 'pos-center';
+
+      if (snap.phase === 'prologue_pre' && snap.log.length === 0) {
+        stepNum = 1;
+        posClass = 'pos-center';
+        title = '看上方：今晚滿意度 ♥';
+        body = '把上方的 <b>♥</b> 集滿就能過關，旁邊是對方今晚偏愛的主題。<br>先點下方 <b>「開始聊天 ▸」</b> 聽他開口。';
+        this.el.nightHud.classList.add('tut-elevate');
+        this.el.dialoguePanel.classList.add('tut-elevate');
+        this.el.hudProgress.classList.add('tut-spotlight');
+        this.el.hudThemeBadge.classList.add('tut-spotlight');
+        this.el.dialogueActionArea.classList.add('tut-spotlight');
+      } else if (snap.phase === 'prologue_respond' && snap.log.length === 0) {
+        stepNum = 2;
+        posClass = 'pos-center';
+        title = '順著對方的話題聊下去';
+        body = '對方現在想聽點 <b>荒謬</b> 的故事，右邊幫你記下來了。<br>點下方發光的 <b>《吃太飽的門》</b>（星星比他期待更多，就能讓他滿意）！';
+        this.el.nightCueCard.classList.add('tut-elevate', 'tut-spotlight');
+        this.el.handDock.classList.add('tut-elevate');
+      } else if (snap.phase === 'prologue_pre' && snap.log.length >= 1) {
+        stepNum = 3;
+        posClass = 'pos-center';
+        title = snap.scoreCount >= 1 ? '對方滿意了！再學最後一招' : '沒關係，再試一次！';
+        body = '上方滿意度 <b>♥</b> 已經亮起來了！<br>點下方 <b>「聽他下一句 ▸」</b>，看看手上剛好沒對應故事時怎麼辦。';
+        this.el.nightHud.classList.add('tut-elevate');
+        this.el.dialoguePanel.classList.add('tut-elevate');
+        this.el.hudProgress.classList.add('tut-spotlight');
+        this.el.dialogueActionArea.classList.add('tut-spotlight');
+      } else {
+        stepNum = 4;
+        posClass = 'pos-center';
+        title = '手上沒有？改講今晚偏愛的主題！';
+        body = '手上剛好沒 <b>浪漫</b> 故事，直接改講上方偏愛的 <b>☀ 溫暖</b> 就對了。<br>點發光的 <b>《陪妳的月亮》</b> 直接收尾吧！';
+        this.el.nightHud.classList.add('tut-elevate');
+        this.el.nightCueCard.classList.add('tut-elevate', 'tut-spotlight');
+        this.el.hudThemeBadge.classList.add('tut-spotlight');
+        this.el.handDock.classList.add('tut-elevate');
+      }
+
+      coach.className = `tutorial-coach ${posClass}`;
+      coach.classList.remove('hidden');
+      this.el.tutStepBadge.textContent = `新手教學 ${stepNum} / 4`;
+      this.el.tutTitle.textContent = title;
+      this.el.tutBody.innerHTML = body;
+    }
+
+    // =========================================================================
+    // Dead by Daylight 風格圓形指針判定環（同階交鋒決勝負）
+    // =========================================================================
+    describeCircleArc(cx, cy, r, startDeg, endDeg) {
+      const toRad = deg => ((deg - 90) * Math.PI) / 180;
+      const sx = cx + r * Math.cos(toRad(startDeg));
+      const sy = cy + r * Math.sin(toRad(startDeg));
+      const ex = cx + r * Math.cos(toRad(endDeg));
+      const ey = cy + r * Math.sin(toRad(endDeg));
+      const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+      return `M ${sx.toFixed(2)} ${sy.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${ex.toFixed(2)} ${ey.toFixed(2)}`;
+    }
+
+    cancelSkillCheckUI() {
+      if (this.skillCheckState) {
+        if (this.skillCheckState.rafId && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(this.skillCheckState.rafId);
+        }
+        if (this.skillCheckState.finishTimer) {
+          clearTimeout(this.skillCheckState.finishTimer);
+        }
+        this.skillCheckState = null;
+      }
+      this.el.overlaySkillCheck.classList.add('hidden');
+      this.el.skillCheckDial.classList.remove('hit-success', 'hit-fail');
+      this.el.skillCheckResult.classList.add('hidden');
+    }
+
+    openSkillCheckOverlay(check) {
+      this.cancelSkillCheckUI();
+      this.audio.playCheckAppear();
+
+      const startDeg = check.zoneStartDeg;
+      const endDeg = check.zoneStartDeg + check.zoneWidthDeg;
+      const corePad = Math.min(8, check.zoneWidthDeg * 0.22);
+
+      this.el.skillCheckKicker.textContent = `勢均力敵 · ${check.card.tierLabel}`;
+      this.el.scZoneArc.setAttribute('d', this.describeCircleArc(120, 120, 94, startDeg, endDeg));
+      this.el.scZoneCore.setAttribute('d', this.describeCircleArc(120, 120, 94, startDeg + corePad, endDeg - corePad));
+      this.el.scNeedleGroup.setAttribute('transform', 'rotate(0 120 120)');
+      this.el.skillCheckResult.classList.add('hidden');
+      this.el.skillCheckResult.textContent = '';
+      this.el.skillCheckDial.classList.remove('hit-success', 'hit-fail');
+      this.el.overlaySkillCheck.classList.remove('hidden');
+
+      const nowFn = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+      const state = {
+        check,
+        startTime: nowFn(),
+        holdMs: 300,
+        angle: 0,
+        locked: false,
+        rafId: null,
+        finishTimer: null
+      };
+      this.skillCheckState = state;
+
+      const step = () => {
+        if (this.skillCheckState !== state || state.locked) return;
+        const elapsed = nowFn() - state.startTime;
+        if (elapsed >= state.holdMs) {
+          state.angle = ((elapsed - state.holdMs) / 1000) * check.speedDegPerSec;
+          this.el.scNeedleGroup.setAttribute('transform', `rotate(${Math.min(360, state.angle).toFixed(2)} 120 120)`);
+          if (state.angle >= 360) {
+            this.finishSkillCheck(false, true);
+            return;
+          }
+        }
+        if (typeof requestAnimationFrame === 'function') {
+          state.rafId = requestAnimationFrame(step);
+        }
+      };
+
+      if (typeof requestAnimationFrame === 'function') {
+        state.rafId = requestAnimationFrame(step);
+      }
+    }
+
+    attemptSkillCheckHit() {
+      const state = this.skillCheckState;
+      if (!state || state.locked) return;
+      const { zoneStartDeg, zoneWidthDeg } = state.check;
+      const forgive = 3.5;
+      const passed = state.angle >= zoneStartDeg - forgive && state.angle <= zoneStartDeg + zoneWidthDeg + forgive;
+      this.finishSkillCheck(passed, false);
+    }
+
+    finishSkillCheck(passed, timedOut) {
+      const state = this.skillCheckState;
+      if (!state || state.locked) return;
+      state.locked = true;
+      if (state.rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+
+      this.el.skillCheckResult.classList.remove('hidden', 'success', 'fail');
+      if (passed) {
+        this.audio.playCheckSuccess();
+        this.el.skillCheckDial.classList.add('hit-success');
+        this.el.skillCheckResult.classList.add('success');
+        this.el.skillCheckResult.textContent = '打動了！';
+      } else {
+        this.audio.playCheckFail();
+        this.el.skillCheckDial.classList.add('hit-fail');
+        this.el.skillCheckResult.classList.add('fail');
+        this.el.skillCheckResult.textContent = timedOut ? '錯過時機……' : '差一點……';
+      }
+
+      state.finishTimer = setTimeout(() => {
+        if (this.skillCheckState !== state) return;
+        this.cancelSkillCheckUI();
+        this.engine.resolveSkillCheck(passed);
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase();
+      }, 460);
+    }
+
+    // =========================================================================
+    // 入夢系統（夢境一～六：現代創傷閃回＋互動選項）
+    // =========================================================================
+    renderDream(snap) {
+      this.hideAllScreens(this.el.screenDream);
+      const dream = snap.activeDream;
+      if (!dream) {
+        this.engine.enterDaytime();
+        this.renderCurrentPhase();
+        return;
+      }
+
+      this.audio.setAmbientMode('dream');
+      this.mountImageWithFallback(
+        this.el.dreamBackdrop,
+        `./assets/dream-0${dream.day}.webp`,
+        'dream-bg-img',
+        SVG.dreamBackdropSVG(dream.day)
+      );
+      this.renderOptionalStoryCg(
+        this.el.dreamStoryCg,
+        snap.phase === 'dream' ? snap.activeCgFile : null,
+        snap.phase === 'dream' ? snap.activeCgFallback : null
+      );
+      this.el.dreamBadge.textContent = `DREAM ${dream.day} / 6`;
+      this.el.dreamTitle.textContent = dream.title;
+      this.el.dreamSceneSub.textContent = dream.sceneSub;
+      this.applySpeakerStyle(this.el.dreamSpeaker, this.el.dreamProse, snap.currentSpeaker || '旁白');
+      this.el.dreamBeatProgress.textContent =
+        snap.phase === 'dream_choice'
+          ? ''
+          : snap.phase === 'dream_after'
+            ? `${snap.dreamAfterBeatIndex + 1} / ${snap.dreamAfterTotal || 1}`
+            : `${snap.dreamBeatIndex + 1} / ${dream.beats.length}`;
+
+      this.el.dreamActionArea.innerHTML = '';
+
+      if (snap.phase === 'dream') {
+        this.el.dreamChoiceList.classList.add('hidden');
+        this.el.dreamAfterBox.classList.add('hidden');
+        this.typeText(this.el.dreamProse, snap.currentLine);
+        const nextBeat = dream.beats[(snap.dreamBeatIndex || 0) + 1];
+        if (nextBeat && typeof nextBeat === 'object' && nextBeat.speaker === '你') {
+          this.el.dreamActionArea.appendChild(
+            this.makePlayerChoiceBtn(nextBeat.text, () => {
+              this.audio.playClick();
+              this.engine.advanceDream();
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
+            })
+          );
+        } else {
+          this.el.dreamActionArea.appendChild(
+            this.makeActionBtn('繼續 ▸', () => {
+              this.audio.playClick();
+              this.engine.advanceDream();
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
+            })
+          );
+        }
+      } else if (snap.phase === 'dream_choice') {
+        this.el.dreamAfterBox.classList.add('hidden');
+        const lastBeat = dream.beats[dream.beats.length - 1];
+        this.el.dreamProse.textContent = typeof lastBeat === 'string' ? lastBeat : lastBeat.text;
+        this.el.dreamChoiceList.classList.remove('hidden');
+        this.el.dreamChoiceList.innerHTML = '';
+
+        dream.choices.forEach(ch => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'dream-choice-btn';
+          btn.innerHTML = `<span class="dream-choice-label">${ch.label}</span>`;
+          btn.addEventListener('click', () => {
+            const res = this.engine.pickDreamChoice(ch.id);
+            if (!res.ok) return;
+            if (ch.heartDelta > 0) this.audio.playWin(2);
+            else this.audio.playDiscovery();
+            if (res.newlyDiscoveredMemory) {
+              Storage.recordMemory(res.newlyDiscoveredMemory);
+            }
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          });
+          this.el.dreamChoiceList.appendChild(btn);
+        });
+      } else if (snap.phase === 'dream_after') {
+        this.el.dreamChoiceList.classList.add('hidden');
+        this.el.dreamAfterBox.classList.add('hidden');
+        const isLastAfter = (snap.dreamAfterBeatIndex || 0) >= (snap.dreamAfterTotal || 1) - 1;
+        this.typeText(this.el.dreamProse, snap.currentLine);
+
+        if (!isLastAfter) {
+          const ch = snap.dreamSelectedChoice;
+          const nextAfter = ch && Array.isArray(ch.afterBeats) ? ch.afterBeats[(snap.dreamAfterBeatIndex || 0) + 1] : null;
+          if (nextAfter && nextAfter.speaker === '你') {
+            this.el.dreamActionArea.appendChild(
+              this.makePlayerChoiceBtn(nextAfter.text, () => {
+                this.audio.playClick();
+                this.engine.advanceDreamAfter();
+                Storage.saveAuto(this.engine);
+                this.renderCurrentPhase();
+              })
+            );
+          } else {
+            this.el.dreamActionArea.appendChild(
+              this.makeActionBtn('繼續 ▸', () => {
+                this.audio.playClick();
+                this.engine.advanceDreamAfter();
+                Storage.saveAuto(this.engine);
+                this.renderCurrentPhase();
+              })
+            );
+          }
+        } else {
+          this.el.dreamActionArea.appendChild(
+            this.makeActionBtn('醒來 ▸', () => {
+              this.audio.playClick();
+              this.engine.finishDream();
+              const day = this.engine.getCurrentDay();
+              this.playChapterTransition(
+                { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳' },
+                () => {
+                  Storage.saveAuto(this.engine);
+                  this.renderCurrentPhase();
+                }
+              );
+            })
+          );
+        }
+      }
+    }
+
+    // =========================================================================
+    // 第六夜失敗特殊互動：「離開古堡」黑暗奔跑 → 結局一：淵面黑暗
+    // =========================================================================
+    renderEscape(snap) {
+      this.hideAllScreens(this.el.screenEscape);
+      this.audio.setAmbientMode('silent');
+
+      const step = Math.max(0, snap.escapeStep);
+      const isIntro = snap.phase === 'escape_intro';
+      const scale = isIntro ? 1.16 : Math.max(0.8, 1.06 - step * 0.12);
+      const bright = isIntro ? 1.06 : Math.max(0.62, 0.94 - step * 0.14);
+
+      if (this.el.escapeBackdrop.dataset.bgMode !== 'img') {
+        this.el.escapeBackdrop.innerHTML = '';
+        const img = document.createElement('img');
+        img.className = 'escape-bg-img';
+        img.alt = '';
+        img.decoding = 'async';
+        img.addEventListener('error', () => {
+          this.el.escapeBackdrop.dataset.bgMode = 'svg';
+          this.el.escapeBackdrop.innerHTML = SVG.escapeCastleGlowSVG(step);
+        });
+        img.src = './assets/bg-escape-castle.webp';
+        const vig = document.createElement('div');
+        vig.className = 'escape-bg-vignette';
+        this.el.escapeBackdrop.appendChild(img);
+        this.el.escapeBackdrop.appendChild(vig);
+        this.el.escapeBackdrop.dataset.bgMode = 'img';
+      }
+      const escImg = this.el.escapeBackdrop.querySelector('.escape-bg-img');
+      if (escImg) {
+        escImg.style.transform = `scale(${scale.toFixed(2)})`;
+        escImg.style.filter = `brightness(${bright.toFixed(2)})`;
+      } else {
+        this.el.escapeBackdrop.innerHTML = SVG.escapeCastleGlowSVG(step);
+      }
+      this.el.escapeKicker.textContent =
+        isIntro
+          ? 'NIGHT 6 · 崩斷的門鎖'
+          : `ESCAPE · 無盡黑暗（距離古堡越來越遠 ${step + 1} / ${snap.escapeMaxStep + 1}）`;
+
+      this.typeText(this.el.escapeProse, snap.currentLine);
+      this.el.escapeActions.innerHTML = '';
+
+      if (snap.phase === 'escape_intro') {
+        this.el.escapeActions.appendChild(
+          this.makeActionBtn('繼續 ▸', () => {
+            this.audio.playClick();
+            this.engine.advanceEscapeIntro();
+            this.renderCurrentPhase();
+          })
+        );
+      } else {
+        if (snap.escapeStep < snap.escapeMaxStep) {
+          this.el.escapeActions.appendChild(
+            this.makeActionBtn('繼續找尋出路 ▸', () => {
+              this.audio.playClick();
+              this.engine.continueEscape();
+              this.renderCurrentPhase();
+            })
+          );
+        }
+        this.el.escapeActions.appendChild(
+          this.makeActionBtn('回頭望向那座微小的古堡 ▸', () => {
+            this.audio.playBadEnd();
+            this.engine.turnBackEscape();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          })
+        );
+      }
+    }
+
+    // =========================================================================
+    // 現實層真相檔案檢視器（資料一～資料五：白紙黑字藍玫瑰）
+    // =========================================================================
+    renderDossier(snap) {
+      this.hideAllScreens(this.el.screenDossier);
+      this.audio.setAmbientMode('morning');
+
+      const files = STORY_EVENTS.TRUTH_DOSSIER;
+      const idx = snap.dossierPage || 0;
+      const entry = files[idx] || files[0];
+
+      this.el.dossierCode.textContent = entry.code;
+      this.el.dossierTag.textContent = entry.tag;
+      this.el.dossierTitle.textContent = entry.title;
+      this.el.dossierBody.innerHTML = entry.paragraphs.map(p => `<p>${p}</p>`).join('');
+      this.el.dossierPageIndicator.textContent = `FILE ${idx + 1} / ${files.length}`;
+
+      this.el.dossierTabs.innerHTML = '';
+      files.forEach((f, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `dossier-tab ${i === idx ? 'active' : ''}`;
+        btn.textContent = `資料${['一', '二', '三', '四', '五'][i] || i + 1}`;
+        btn.addEventListener('click', () => {
+          this.audio.playPageFlip();
+          this.engine.setDossierPage(i);
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase();
+        });
+        this.el.dossierTabs.appendChild(btn);
+      });
+
+      this.el.dossierActions.innerHTML = '';
+      if (idx > 0) {
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'dossier-btn';
+        prevBtn.textContent = '◂ 上一份資料';
+        prevBtn.addEventListener('click', () => {
+          this.audio.playPageFlip();
+          this.engine.setDossierPage(idx - 1);
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase();
+        });
+        this.el.dossierActions.appendChild(prevBtn);
+      }
+
+      const isLast = idx >= files.length - 1;
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'dossier-btn primary';
+      nextBtn.textContent = isLast ? '睜開雙眼 ▸' : '下一份資料 ▸';
+      nextBtn.addEventListener('click', () => {
+        if (isLast) {
+          this.audio.playChapterBell();
+          this.engine.finishDossier();
+        } else {
+          this.audio.playPageFlip();
+          this.engine.advanceDossier();
+        }
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase();
+      });
+      this.el.dossierActions.appendChild(nextBtn);
+    }
+
+    // =========================================================================
+    // 真結局醒來特別演出（醫院意識連結室甦醒 → 謝謝你，說書人 → 同事帶往院長室 → 兩個世界）
+    // =========================================================================
+    renderWakeEpilogue(snap) {
+      this.hideAllScreens(this.el.screenWakeEpilogue);
+      this.audio.setAmbientMode('morning');
+
+      this.mountImageWithFallback(
+        this.el.wakeEpilogueBackdrop,
+        './assets/end-true_wake.webp',
+        'wake-bg-img',
+        SVG.endingBackdropSVG('wake')
+      );
+
+      const beats = (STORY_EVENTS.TRUE_END_CINEMA && STORY_EVENTS.TRUE_END_CINEMA.wakeEpilogueBeats) || [];
+      const idx = snap.wakeEpilogueIndex || 0;
+      const isLast = idx >= beats.length - 1;
+      const nextBeat = !isLast ? beats[idx + 1] : null;
+
+      this.applySpeakerStyle(this.el.wakeSpeaker, this.el.wakeProse, snap.currentSpeaker || '旁白');
+      this.el.wakeProgress.textContent = `${idx + 1} / ${Math.max(1, beats.length)}`;
+      this.typeText(this.el.wakeProse, snap.currentLine);
+
+      this.el.wakeActionArea.innerHTML = '';
+      if (!isLast) {
+        this.el.wakeActionArea.appendChild(
+          this.makeSecondaryBtn('略過演出 ▸', () => {
+            this.audio.playClick();
+            while (this.engine.phase === 'wake_epilogue') {
+              this.engine.advanceWakeEpilogue();
+            }
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          })
+        );
+      }
+      if (nextBeat && nextBeat.speaker === '你') {
+        this.el.wakeActionArea.appendChild(
+          this.makePlayerChoiceBtn(nextBeat.text, () => {
+            this.audio.playClick();
+            this.engine.advanceWakeEpilogue();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          })
+        );
+      } else {
+        this.el.wakeActionArea.appendChild(
+          this.makeActionBtn(isLast ? '迎向白晝片尾 ▸' : '繼續 ▸', () => {
+            this.audio.playClick();
+            this.engine.advanceWakeEpilogue();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          })
+        );
+      }
+    }
+
+    // =========================================================================
+    // 白天晨光探索畫面（講完話自動收起對話框，露出 100% 乾淨探索空間）
+    // =========================================================================
+    dismissDayDialogue() {
+      this.dayDialogueOpen = false;
+      this.el.dayDialogue.classList.add('hidden');
+      this.el.btnDayNight.classList.remove('hidden');
+    }
+
+    enterNextNightFromDaytime() {
+      this.lastDayRendered = null;
+      this.engine.finishDaytime();
+      this.prevScoreCount = 0;
+      const nn = this.engine.getCurrentNight();
+      this.playChapterTransition(
+        { isDay: false, moonPhase: nn.moonPhase, title: `NIGHT ${nn.num} — ${nn.shortTitle}`, sub: nn.sceneName },
+        () => {
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase({ immediateExpr: true });
+        }
+      );
+    }
+
+    renderDaytime(snap, { showDialogue } = {}) {
+      this.hideAllScreens(this.el.screenDay);
+
+      const day = snap.day;
+      this.audio.setAmbientMode('morning');
+
+      // 剛進入新的一天時先顯示主角晨間開場白，讀完後收起對話框進入純探索
+      if (this.lastDayRendered !== day.day) {
+        this.lastDayRendered = day.day;
+        this.dayDialogueOpen = true;
+      }
+      if (typeof showDialogue === 'boolean') {
+        this.dayDialogueOpen = showDialogue;
+      }
+
+      this.el.dayTitleName.textContent = day.title;
+      this.el.daySceneSub.textContent = `DAY ${day.day}`;
+      this.el.dayProgressPill.textContent = `已調查 ${snap.inspectedHotspots.length} / ${day.hotspots.length}`;
+
+      // 渲染顯眼高對比哥德互動標記（純中文標籤、脈動光圈）
+      this.el.dayHotspots.innerHTML = '';
+      day.hotspots.forEach(spot => {
+        const inspected = snap.inspectedHotspots.includes(spot.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `hotspot-pin ${inspected ? 'inspected' : ''}`;
+        btn.style.left = `${spot.x}%`;
+        btn.style.top = `${spot.y}%`;
+        btn.innerHTML = `
+          <span class="hotspot-beacon" aria-hidden="true">
+            <span class="hotspot-sparkle">
+              <svg width="28" height="28" viewBox="0 0 36 36">
+                <polygon points="18,2 22,14 34,18 22,22 18,34 14,22 2,18 14,14"/>
+              </svg>
+            </span>
+          </span>
+          <span class="hotspot-label">${spot.label}${inspected ? ' ✓' : ''}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          const res = this.engine.inspectHotspot(spot.id);
+          if (!res.ok) return;
+          this.audio.playDiscovery();
+          if (res.newlyDiscoveredMemory) {
+            Storage.recordMemory(res.newlyDiscoveredMemory);
+          }
+          Storage.saveAuto(this.engine);
+          this.renderDaytime(res.snapshot, { showDialogue: true });
+          if (res.newlyUnlockedSkill) {
+            this.showSkillUnlockModal(res.newlyUnlockedSkill);
+          }
+        });
+
+        this.el.dayHotspots.appendChild(btn);
+      });
+
+      // 右下獨立「迎接夜晚」浮動鈕（對話框收起時常駐顯示）
+      const nextNight = WORLD_DATA.NIGHTS[snap.nightIndex + 1];
+      this.el.btnDayNight.textContent = nextNight ? `迎接${nextNight.name.split('・')[0]} ▸` : '迎接夜晚 ▸';
+      this.el.btnDayNight.classList.toggle('hidden', this.dayDialogueOpen);
+
+      // 對話框狀態：有話要講時彈出，點完自動收起，絕不擋住探索物件
+      this.el.dayDialogue.classList.toggle('hidden', !this.dayDialogueOpen);
+      if (this.dayDialogueOpen) {
+        this.applySpeakerStyle(this.el.daySpeaker, this.el.dayText, snap.currentSpeaker || '你');
+        this.typeText(this.el.dayText, snap.currentLine);
+
+        this.el.dayActionArea.innerHTML = '';
+        const closeLabel = snap.inspectedHotspots.length === 0 ? '開始探索 ▸' : '繼續探索 ▸';
+        this.el.dayActionArea.appendChild(
+          this.makeActionBtn(closeLabel, () => {
+            this.audio.playClick();
+            this.dismissDayDialogue();
+          })
+        );
+      }
+    }
+
+    showSkillUnlockModal(skill) {
+      this.el.skillUnlockIcon.innerHTML = SVG.skillIconSVG(skill.icon, 48);
+      this.el.skillUnlockTitle.textContent = skill.name;
+      this.el.skillUnlockDesc.textContent = skill.desc;
+      this.el.skillUnlockFlavor.textContent = skill.flavor;
+      this.el.overlaySkillUnlock.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 真結局分歧選擇覆蓋層（唯一真結局 ≥ 44；背德共沉淪需更高心動值 ≥ 54 方解鎖）
+    // =========================================================================
+    renderTrueChoiceOverlay() {
+      const heart = this.engine.heart;
+      this.el.choiceHeading.textContent = `HEART ${heart} · FINAL CHOICE`;
+      this.el.choiceList.innerHTML = '';
+
+      WORLD_DATA.TRUE_END_CHOICES.forEach(ch => {
+        const minHeart = ch.minHeart || 44;
+        const locked = ch.id === 'true_stay' && heart < minHeart;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ribbon-btn choice-ribbon${locked ? ' locked-choice' : ch.risky ? ' forbidden-choice' : ''}`;
+        btn.disabled = locked;
+        const shownLabel = locked ? '……' : ch.label;
+        const shownSub = locked
+          ? ch.lockedSub || '此刻的你，仍想帶她迎向天亮'
+          : ch.sub;
+        btn.innerHTML = `
+          <div class="choice-ribbon-top">
+            ${SVG.roseSVG(locked ? 'withered' : ch.id === 'true_wake' ? 'blue' : 'red', 24)}
+            <span>${shownLabel}</span>
+          </div>
+          <div class="choice-ribbon-sub">${shownSub}</div>
+        `;
+        if (!locked) {
+          btn.addEventListener('click', () => {
+            this.audio.playChapterBell();
+            const res = this.engine.chooseTrueEnding(ch.id);
+            if (!res || !res.ok) return;
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          });
+        }
+        this.el.choiceList.appendChild(btn);
+      });
+
+      this.el.overlayChoice.classList.remove('hidden');
+      const dlgPanel = document.getElementById('dialogue-panel');
+      if (dlgPanel) dlgPanel.classList.add('choice-active');
+    }
+
+    // =========================================================================
+    // 結局畫面（壞結局 / 特殊結局一二三 / 一般結局 / 真結局一二）
+    // =========================================================================
+    renderBadEnd(snap) {
+      this.hideAllScreens(this.el.screenEnding);
+      const bad = snap.activeBadEnd || snap.night.badEnd;
+      Storage.recordEnding(bad.id, snap.heart);
+      this.audio.setAmbientMode('silent');
+
+      const theme = bad.theme || 'bad';
+      this.el.screenEnding.className = `screen theme-${theme}`;
+      this.el.endingBackdrop.innerHTML = theme === 'stay' ? SVG.endingBackdropSVG('stay') : '';
+      this.renderEndingArtwork(
+        bad.id,
+        bad.rose ? SVG.roseSVG(bad.rose, 76) : SVG.badEndEmblemSVG()
+      );
+      this.el.endingBadge.textContent = bad.badge || (snap.isPrologue ? 'BAD END' : 'BAD END');
+      this.el.endingTitle.textContent = bad.title;
+      this.el.endingSubtitle.textContent = bad.subtitle;
+      this.el.endingProse.innerHTML = bad.lines.map(l => `<p>${l}</p>`).join('');
+      this.el.endingStats.textContent = '';
+
+      this.spawnEndingPetals(bad.petals || 16);
+
+      const retryLabel = snap.isPrologue
+        ? '重返地牢 ▸'
+        : bad.id === 'end_wings'
+          ? '再次直面心魔 ▸'
+          : '重返今夜 ▸';
+
+      this.el.endingActions.innerHTML = '';
+      this.el.endingActions.appendChild(
+        this.makeActionBtn(retryLabel, () => {
+          this.audio.playClick();
+          this.engine.retryNight();
+          this.prevScoreCount = 0;
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase({ immediateExpr: true });
+        })
+      );
+      this.el.endingActions.appendChild(
+        this.makeActionBtn('GALLERY · 查看結局圖鑑', () => {
+          this.audio.playClick();
+          this.openModal('gallery');
+        })
+      );
+      if (this.config.devMode) {
+        this.el.endingActions.appendChild(
+          this.makeSecondaryBtn('DEV · 開發者總控台', () => {
+            this.audio.playClick();
+            this.openModal('dev');
+          })
+        );
+      }
+      this.el.endingActions.appendChild(
+        this.makeActionBtn('TITLE · 回到標題', () => {
+          this.audio.playClick();
+          this.showTitle();
+        })
+      );
+    }
+
+    renderEnding(snap) {
+      this.hideAllScreens(this.el.screenEnding);
+      let end = WORLD_DATA.ENDINGS[snap.activeEndingId];
+      if (!end && snap.activeEndingId === 'end_darkness') {
+        end = STORY_EVENTS.ESCAPE_SEQUENCE.darknessEnd;
+      }
+      if (!end) end = WORLD_DATA.ENDINGS.normal;
+
+      Storage.recordEnding(end.id, snap.heart);
+      this.audio.setAmbientMode(end.theme === 'wake' ? 'morning' : 'silent');
+
+      this.el.screenEnding.className = `screen theme-${end.theme}`;
+      this.el.endingBackdrop.innerHTML = SVG.endingBackdropSVG(end.theme);
+      this.el.endingPetals.innerHTML = '';
+      if (end.petals) {
+        this.spawnEndingPetals(end.petals);
+      }
+      this.renderEndingArtwork(end.id, SVG.roseSVG(end.rose, 76));
+      this.el.endingBadge.textContent = end.badge;
+      this.el.endingTitle.textContent = end.title;
+      this.el.endingSubtitle.textContent = end.subtitle;
+      this.el.endingProse.innerHTML = end.lines.map(l => `<p>${l}</p>`).join('');
+      this.el.endingStats.textContent =
+        end.id === 'end_darkness'
+          ? ''
+          : `總心動值：${snap.heart} · 記憶碎片：${snap.discoveredMemories.length} / 16`;
+
+      this.el.endingActions.innerHTML = '';
+      if (end.id === 'end_darkness' && snap.triggersFakeCredits) {
+        this.el.endingActions.appendChild(
+          this.makeActionBtn('繼續 ▸', () => {
+            this.audio.playClick();
+            this.engine.enterFakeCredits();
+            Storage.saveAuto(this.engine);
+            this.renderFakeCredits(this.engine.getSnapshot(), { startRoll: true });
+          })
+        );
+        return;
+      }
+      if (end.id === 'end_darkness') {
+        this.el.endingActions.appendChild(
+          this.makeActionBtn('RETRY NIGHT 6 · 重新講第六夜 ▸', () => {
+            this.audio.playClick();
+            this.engine.retryNight();
+            this.prevScoreCount = 0;
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase({ immediateExpr: true });
+          })
+        );
+      } else if (end.id === 'normal') {
+        this.el.endingActions.appendChild(
+          this.makeActionBtn('RETRY NIGHT 8 · 重講第八夜', () => {
+            this.audio.playClick();
+            this.engine.retryNight();
+            this.prevScoreCount = 0;
+            this.renderCurrentPhase({ immediateExpr: true });
+          })
+        );
+      }
+      this.el.endingActions.appendChild(
+        this.makeActionBtn('GALLERY · 查看結局圖鑑', () => {
+          this.audio.playClick();
+          this.openModal('gallery');
+        })
+      );
+      if (this.config.devMode) {
+        this.el.endingActions.appendChild(
+          this.makeSecondaryBtn('DEV · 開發者總控台', () => {
+            this.audio.playClick();
+            this.openModal('dev');
+          })
+        );
+      }
+      this.el.endingActions.appendChild(
+        this.makeActionBtn('TITLE · 回到標題', () => {
+          this.audio.playClick();
+          this.showTitle();
+        })
+      );
+    }
+
+    // =========================================================================
+    // 第六夜元敘事：假製作名單 → 停在「謝謝遊玩」→ 點擊 5 下碎屏 → 舞會邀請函「救救我……」
+    // =========================================================================
+    skipFakeCreditsRoll() {
+      if (!this.el.creditsRollStage || this.el.creditsRollStage.classList.contains('hidden')) return;
+      if (this.creditsRollTimer) {
+        clearTimeout(this.creditsRollTimer);
+        this.creditsRollTimer = null;
+      }
+      this.audio.playClick();
+      this.renderFakeCredits(this.engine.getSnapshot(), { startRoll: false });
+    }
+
+    renderFakeCredits(snap, opts = {}) {
+      this.hideAllScreens(this.el.screenFakeCredits);
+      this.audio.setAmbientMode('silent');
+
+      const ev = STORY_EVENTS.FAKE_CREDITS_EVENT;
+      this.el.creditsThankyouTitle.textContent = ev.thankYouTitle;
+      this.el.creditsThankyouSub.textContent = ev.thankYouSub;
+
+      if (opts.startRoll) {
+        this.el.creditsRollStage.classList.remove('hidden');
+        if (this.el.btnSkipFakeCredits) this.el.btnSkipFakeCredits.classList.remove('hidden');
+        this.el.creditsThankyouStage.classList.add('hidden');
+        this.el.creditsDialogueBox.classList.add('hidden');
+        this.el.screenFakeCredits.classList.remove('crack-ready');
+        this.el.creditsRollList.innerHTML = ev.staffRoll
+          .map(
+            item => `
+            <div>
+              <div class="credits-role">${item.role}</div>
+              <div class="credits-name">${item.name}</div>
+            </div>`
+          )
+          .join('');
+        this.creditsRollTimer = setTimeout(() => {
+          this.creditsRollTimer = null;
+          this.renderFakeCredits(this.engine.getSnapshot(), { startRoll: false });
+        }, 5600);
+        return;
+      }
+
+      // 製作名單結束：停在「謝謝遊玩」不動，跳出主角質疑對話與點擊裂痕提示
+      this.el.creditsRollStage.classList.add('hidden');
+      if (this.el.btnSkipFakeCredits) this.el.btnSkipFakeCredits.classList.add('hidden');
+      this.el.creditsThankyouStage.classList.remove('hidden');
+      this.el.creditsDialogueBox.classList.remove('hidden');
+
+      const cracks = snap.fakeCreditsCrackCount || 0;
+      this.el.creditsCrackLayer.innerHTML = SVG.creditsCrackSVG(cracks);
+      this.el.creditsThankyouTitle.classList.toggle('glitch-hint', cracks >= 3);
+      if (cracks >= 4) {
+        this.el.creditsThankyouTitle.textContent = '救 救 我 ……';
+      }
+
+      this.applySpeakerStyle(this.el.creditsSpeaker, this.el.creditsDialogueText, snap.currentSpeaker || '你');
+      this.typeText(this.el.creditsDialogueText, snap.currentLine);
+
+      this.el.creditsActionArea.innerHTML = '';
+      if (!snap.fakeCreditsReadyToCrack) {
+        this.el.screenFakeCredits.classList.remove('crack-ready');
+        this.el.creditsCrackCounter.classList.add('hidden');
+        this.el.creditsActionArea.appendChild(
+          this.makeActionBtn('繼續 ▸', () => {
+            this.audio.playClick();
+            this.engine.advanceFakeCreditsDialogue();
+            Storage.saveAuto(this.engine);
+            this.renderFakeCredits(this.engine.getSnapshot());
+          })
+        );
+      } else {
+        this.el.screenFakeCredits.classList.add('crack-ready');
+        this.el.creditsCrackCounter.classList.remove('hidden');
+        this.el.creditsCrackCounter.textContent = `點擊畫面打破「謝謝遊玩」（${cracks} / 5）`;
+        this.el.creditsActionArea.appendChild(
+          this.makeActionBtn(`點擊畫面（${cracks} / 5）▸`, () => {
+            this.handleFakeCreditsCrackClick();
+          })
+        );
+      }
+    }
+
+    handleFakeCreditsCrackClick() {
+      const res = this.engine.clickCrackFakeCredits();
+      if (!res.ok) return;
+
+      if (!res.shattered) {
+        this.audio.playGlassCrack(res.crackCount);
+        this.el.creditsThankyouStage.classList.remove('shake');
+        void this.el.creditsThankyouStage.offsetWidth;
+        this.el.creditsThankyouStage.classList.add('shake');
+        Storage.saveAuto(this.engine);
+        this.renderFakeCredits(res.snapshot);
+        return;
+      }
+
+      // 第 5 下：畫面徹底碎裂閃白 → 掉回主畫面並彈出《被撕碎的舞會邀請函》
+      this.audio.playGlassShatter();
+      this.el.creditsShatterFlash.classList.remove('hidden');
+      Storage.saveAuto(this.engine);
+      setTimeout(() => {
+        this.el.creditsShatterFlash.classList.add('hidden');
+        this.renderCurrentPhase({ showRewardPopup: true });
+      }, 420);
+    }
+
+    showMetaInvitationRewardModal() {
+      const rew = STORY_EVENTS.FAKE_CREDITS_EVENT.invitationReward;
+      this.el.metaRewardKicker.textContent = rew.kicker;
+      this.el.metaRewardIcon.innerHTML = SVG.skillIconSVG('invitation', 52);
+      this.el.metaRewardTitle.textContent = rew.title;
+      this.el.metaRewardAbility.textContent = rew.ability;
+      this.el.metaRewardDesc.textContent = rew.sealedDesc;
+      this.el.metaLetterPanel.classList.add('hidden');
+      this.el.metaLetterArt.classList.add('hidden');
+      this.el.metaLetterArt.innerHTML = '';
+      this.el.metaLetterQuote.textContent = rew.letterText;
+      this.el.metaLetterSub.textContent = rew.letterSub;
+
+      this.el.metaRewardActions.innerHTML = '';
+      this.el.metaRewardActions.appendChild(
+        this.makeActionBtn('打開信封 ▸', () => {
+          this.audio.playPageFlip();
+          this.el.metaLetterArt.innerHTML = '';
+          const propImg = document.createElement('img');
+          propImg.className = 'meta-letter-img';
+          propImg.alt = rew.title;
+          propImg.decoding = 'async';
+          propImg.addEventListener('error', () => {
+            this.el.metaLetterArt.classList.add('hidden');
+            this.el.metaLetterArt.innerHTML = '';
+          });
+          propImg.src = './assets/prop-torn-invitation-letter.png';
+          this.el.metaLetterArt.appendChild(propImg);
+          this.el.metaLetterArt.classList.remove('hidden');
+          this.el.metaLetterPanel.classList.remove('hidden');
+          this.el.metaRewardActions.innerHTML = '';
+          this.el.metaRewardActions.appendChild(
+            this.makeActionBtn('收下《被撕碎的舞會邀請函》並關閉 ▸', () => {
+              this.audio.playDiscovery();
+              this.el.overlayMetaReward.classList.add('hidden');
+            })
+          );
+        })
+      );
+      this.el.metaRewardActions.appendChild(
+        this.makeSecondaryBtn('先直接收下', () => {
+          this.audio.playClick();
+          this.el.overlayMetaReward.classList.add('hidden');
+        })
+      );
+      this.el.overlayMetaReward.classList.remove('hidden');
+    }
+
+    // 雙槽位靜態雙緩衝 CG 切換器（永不銷毀 <img>、永不雙重觸發、解碼完成後才疊入，徹底零閃爍零黑屏）
+    ensureCgSlots(containerEl) {
+      if (containerEl._cgSlots) return containerEl._cgSlots;
+      containerEl.innerHTML = '';
+      const s0 = document.createElement('img');
+      const s1 = document.createElement('img');
+      [s0, s1].forEach(img => {
+        img.className = 'story-cg-img';
+        img.alt = '';
+        img.decoding = 'sync';
+        img.style.opacity = '0';
+        img.style.zIndex = '1';
+        containerEl.appendChild(img);
+      });
+      containerEl._cgSlots = [s0, s1];
+      containerEl._cgFront = 0;
+      containerEl._cgCurrent = '';
+      return containerEl._cgSlots;
+    }
+
+    renderOptionalStoryCg(containerEl, cgFile, fallbackCgFile = null) {
+      const slots = this.ensureCgSlots(containerEl);
+      const reqId = (containerEl._cgReqId || 0) + 1;
+      containerEl._cgReqId = reqId;
+
+      if (!cgFile) {
+        containerEl._cgCurrent = '';
+        slots[0].style.transition = 'none';
+        slots[1].style.transition = 'none';
+        slots[0].style.opacity = '0';
+        slots[1].style.opacity = '0';
+        containerEl.classList.add('hidden');
+        return;
+      }
+
+      let targetFile = cgFile;
+      if (this.missingCgFiles.has(targetFile)) {
+        if (fallbackCgFile && !this.missingCgFiles.has(fallbackCgFile)) {
+          targetFile = fallbackCgFile;
+        } else {
+          containerEl._cgCurrent = '';
+          containerEl.classList.add('hidden');
+          if (containerEl === this.el.nightStoryCg) {
+            this.el.nightStageWrap.classList.remove('has-story-cg');
+          }
+          return;
+        }
+      }
+
+      if (containerEl._cgCurrent === targetFile && !containerEl.classList.contains('hidden')) {
+        return;
+      }
+
+      const PROLOGUE_V5_CGS = new Set([
+        'cg-prologue-beakmask.webp',
+        'cg-prologue-maskoff.webp',
+        'cg-prologue-shy.webp'
+      ]);
+      const TRIM_BOTTOM_CGS = new Set([
+        'clue-01-window.webp',
+        'clue-04-doctor.webp',
+        'clue-08-waltz.webp'
+      ]);
+      const PIXEL_ALIGNED_PAIRS = new Set([
+        'cg-prologue-beakmask.webp|cg-prologue-maskoff.webp',
+        'cg-prologue-maskoff.webp|cg-prologue-beakmask.webp',
+        'cg-prologue-maskoff.webp|cg-prologue-shy.webp',
+        'cg-prologue-shy.webp|cg-prologue-maskoff.webp'
+      ]);
+
+      const loadIntoBackSlot = (fileName, allowFb) => {
+        const frontIdx = containerEl._cgFront || 0;
+        const backIdx = 1 - frontIdx;
+        const frontImg = slots[frontIdx];
+        const backImg = slots[backIdx];
+
+        const frameMod = PROLOGUE_V5_CGS.has(fileName)
+          ? ' prologue-v5-frame'
+          : TRIM_BOTTOM_CGS.has(fileName)
+            ? ' trim-bottom-bar'
+            : '';
+        backImg.className = 'story-cg-img' + frameMod;
+        backImg.dataset.cg = fileName;
+        backImg.style.transition = 'none';
+        backImg.style.opacity = '0';
+        backImg.style.zIndex = '2';
+        frontImg.style.zIndex = '1';
+        containerEl.classList.remove('hidden');
+
+        let settled = false;
+        const reveal = () => {
+          if (settled || containerEl._cgReqId !== reqId) return;
+          settled = true;
+
+          const prevFile = containerEl._cgCurrent || '';
+          const instantSwap = PIXEL_ALIGNED_PAIRS.has(`${prevFile}|${fileName}`);
+          containerEl._cgCurrent = fileName;
+          containerEl._cgFront = backIdx;
+          containerEl.classList.remove('hidden');
+
+          if (instantSwap || typeof requestAnimationFrame !== 'function') {
+            backImg.style.transition = 'none';
+            backImg.style.opacity = '1';
+            frontImg.style.transition = 'none';
+            frontImg.style.opacity = '0';
+          } else {
+            requestAnimationFrame(() => {
+              if (containerEl._cgReqId !== reqId) return;
+              backImg.style.transition = 'opacity 0.24s ease-out';
+              backImg.style.opacity = '1';
+            });
+            setTimeout(() => {
+              if (containerEl._cgReqId !== reqId) return;
+              frontImg.style.transition = 'none';
+              frontImg.style.opacity = '0';
+            }, 270);
+          }
+        };
+
+        const onLoadOrDecode = () => {
+          if (settled || containerEl._cgReqId !== reqId) return;
+          if (typeof backImg.decode === 'function') {
+            backImg.decode().then(reveal, reveal);
+          } else {
+            reveal();
+          }
+        };
+
+        backImg.onload = onLoadOrDecode;
+        backImg.onerror = () => {
+          if (settled || containerEl._cgReqId !== reqId) return;
+          settled = true;
+          this.missingCgFiles.add(fileName);
+          if (allowFb && fallbackCgFile && fallbackCgFile !== fileName && !this.missingCgFiles.has(fallbackCgFile)) {
+            loadIntoBackSlot(fallbackCgFile, false);
+            return;
+          }
+          containerEl._cgCurrent = '';
+          containerEl.classList.add('hidden');
+          if (containerEl === this.el.nightStoryCg) {
+            this.el.nightStageWrap.classList.remove('has-story-cg');
+          }
+        };
+
+        backImg.src = `./assets/${fileName}`;
+        if (backImg.complete && backImg.naturalWidth > 0) {
+          onLoadOrDecode();
+        }
+      };
+
+      loadIntoBackSlot(targetFile, Boolean(fallbackCgFile && fallbackCgFile !== targetFile));
+    }
+
+    // =========================================================================
+    // 遊戲鋼琴預告片播放（#overlay-trailer）
+    // =========================================================================
+    openTrailerOverlay() {
+      this.audio.setAmbientMode('silent');
+      const v = this.el.trailerVideo;
+      if (!v.getAttribute('src')) {
+        v.setAttribute('src', './assets/lilith-trailer.mp4');
+      }
+      v.currentTime = 0;
+      this.el.overlayTrailer.classList.remove('hidden');
+      const p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+
+    closeTrailerOverlay() {
+      const v = this.el.trailerVideo;
+      v.pause();
+      this.el.overlayTrailer.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 真結局二 15 秒 POV 電影過場（true-end2-pov.mp4 ＋ 時間軸字幕）
+    // =========================================================================
+    stopStayVideoPlayback() {
+      const v = this.el.stayCinemaVideo;
+      if (v) v.pause();
+      this.el.stayCinemaSubtitle.classList.add('hidden');
+      this.el.stayCinemaSubtitle.textContent = '';
+    }
+
+    renderStayVideo() {
+      this.hideAllScreens(this.el.screenStayVideo);
+      this.audio.setAmbientMode('fireplace');
+
+      const v = this.el.stayCinemaVideo;
+      if (!v.getAttribute('src')) {
+        v.setAttribute('src', './assets/true-end2-pov.mp4');
+      }
+      v.muted = false;
+      v.currentTime = 0;
+      this.syncStayVideoSubtitle();
+      const p = v.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // 手機自動播放權限限制時改以靜音自動起播，避免黑畫面卡住
+          v.muted = true;
+          const p2 = v.play();
+          if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+        });
+      }
+    }
+
+    syncStayVideoSubtitle() {
+      const cinema = STORY_EVENTS.TRUE_END_CINEMA;
+      const cues = (cinema && cinema.stayVideoCues) || [];
+      const t = this.el.stayCinemaVideo ? this.el.stayCinemaVideo.currentTime || 0 : 0;
+      const hit = cues.find(c => t >= c.start && t <= c.end);
+      if (hit) {
+        this.el.stayCinemaSubtitle.textContent = hit.text;
+        this.el.stayCinemaSubtitle.classList.remove('hidden');
+      } else {
+        this.el.stayCinemaSubtitle.classList.add('hidden');
+      }
+    }
+
+    completeStayVideo() {
+      if (this.engine.phase !== 'stay_video') return;
+      this.stopStayVideoPlayback();
+      this.engine.finishStayVideo();
+      Storage.saveAuto(this.engine);
+      this.renderCurrentPhase();
+    }
+
+    // =========================================================================
+    // 雙真結局正式片尾 Staff Roll（白晝藍玫瑰／月夜雙紅玫瑰）
+    // =========================================================================
+    renderTrueCredits(snap) {
+      this.hideAllScreens(this.el.screenTrueCredits);
+      const isWake = snap.activeEndingId === 'true_wake';
+      this.el.screenTrueCredits.className = `screen ${isWake ? 'theme-wake' : 'theme-stay'}`;
+      this.audio.setAmbientMode(isWake ? 'morning' : 'fireplace');
+
+      // 飄落花瓣（白晝為藍瓣，月夜為紅瓣）
+      this.el.trueCreditsPetals.innerHTML = '';
+      for (let i = 0; i < 18; i++) {
+        const p = document.createElement('div');
+        p.className = 'fall-petal';
+        p.style.left = `${Math.random() * 100}%`;
+        p.style.animationDuration = `${5 + Math.random() * 5.5}s`;
+        p.style.animationDelay = `${(-Math.random() * 6).toFixed(2)}s`;
+        this.el.trueCreditsPetals.appendChild(p);
+      }
+
+      const cinema = STORY_EVENTS.TRUE_END_CINEMA;
+      this.el.trueCreditsRollStage.classList.remove('hidden');
+      this.el.trueCreditsClosing.classList.add('hidden');
+      this.el.btnSkipTrueCredits.classList.remove('hidden');
+      this.el.trueCreditsRollList.innerHTML = cinema.staffRoll
+        .map(item => `<div><div class="credits-role">${item.role}</div><div class="credits-name">${item.name}</div></div>`)
+        .join('');
+
+      if (this.trueCreditsTimer) clearTimeout(this.trueCreditsTimer);
+      this.trueCreditsTimer = setTimeout(() => {
+        this.trueCreditsTimer = null;
+        this.showTrueCreditsClosing();
+      }, 9500);
+    }
+
+    showTrueCreditsClosing() {
+      if (this.trueCreditsTimer) {
+        clearTimeout(this.trueCreditsTimer);
+        this.trueCreditsTimer = null;
+      }
+      const snap = this.engine.getSnapshot();
+      const isWake = snap.activeEndingId === 'true_wake';
+      const cinema = STORY_EVENTS.TRUE_END_CINEMA;
+      const meta = isWake ? cinema.trueWakeClosing : cinema.trueStayClosing;
+
+      this.el.trueCreditsRollStage.classList.add('hidden');
+      this.el.btnSkipTrueCredits.classList.add('hidden');
+      this.el.trueCreditsClosing.classList.remove('hidden');
+      this.el.trueCreditsRose.innerHTML = SVG.roseSVG(isWake ? 'blue' : 'twin', 64);
+      this.el.trueCreditsKicker.textContent = meta.kicker;
+      this.el.trueCreditsTitle.textContent = meta.title;
+      this.el.trueCreditsSub.textContent = meta.sub;
+
+      if (!isWake && cinema.stayPostStinger && cinema.stayPostStinger.length) {
+        this.el.trueCreditsStinger.classList.remove('hidden');
+        this.el.trueCreditsStinger.innerHTML = cinema.stayPostStinger
+          .map(b => `<p><b>${b.speaker}：</b>${b.text}</p>`)
+          .join('');
+      } else {
+        this.el.trueCreditsStinger.classList.add('hidden');
+        this.el.trueCreditsStinger.innerHTML = '';
+      }
+
+      this.el.trueCreditsActions.innerHTML = '';
+      this.el.trueCreditsActions.appendChild(
+        this.makeActionBtn('前往結局終章 ▸', () => {
+          this.audio.playChapterBell();
+          this.engine.finishTrueCredits();
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase();
+        })
+      );
+    }
+
+    spawnEndingPetals(count) {
+      this.el.endingPetals.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'fall-petal';
+        p.style.left = `${Math.random() * 100}%`;
+        p.style.animationDuration = `${4.5 + Math.random() * 5.5}s`;
+        p.style.animationDelay = `${(-Math.random() * 6).toFixed(2)}s`;
+        p.style.transform = `scale(${(0.75 + Math.random() * 0.7).toFixed(2)})`;
+        this.el.endingPetals.appendChild(p);
+      }
+    }
+
+    // =========================================================================
+    // 系統彈窗：SAVE / LOAD / GALLERY / CONFIG
+    // =========================================================================
+    openModal(kind) {
+      this.activeModal = kind;
+      this.el.modalBackdrop.classList.remove('hidden');
+
+      if (kind === 'save' || kind === 'load') {
+        this.el.modalTitle.innerHTML = `${SVG.roseSVG('red', 24)} <span>${kind === 'save' ? 'SAVE · 儲存進度' : 'LOAD · 讀取進度'}</span>`;
+        this.renderSaveLoadModalBody(kind);
+      } else if (kind === 'gallery') {
+        this.el.modalTitle.innerHTML = `${SVG.roseSVG('red', 24)} <span>GALLERY · 玫瑰圖鑑與記憶</span>`;
+        this.renderGalleryModalBody();
+      } else if (kind === 'config') {
+        this.el.modalTitle.innerHTML = `${SVG.roseSVG('red', 24)} <span>CONFIG · 系統設定</span>`;
+        this.renderConfigModalBody();
+      } else if (kind === 'dev') {
+        this.el.modalTitle.innerHTML = `${SVG.roseSVG('blue', 24)} <span>DEV · 開發者全劇情與結局總控台</span>`;
+        this.renderDevModalBody();
+      }
+    }
+
+    closeModal() {
+      this.activeModal = null;
+      this.el.modalBackdrop.classList.add('hidden');
+    }
+
+    renderSaveLoadModalBody(mode) {
+      const slots = Storage.getSlots();
+      const auto = Storage.getAuto();
+      const body = this.el.modalBody;
+      body.innerHTML = '';
+
+      if (mode === 'load' && auto) {
+        const autoRow = document.createElement('div');
+        autoRow.className = 'save-slot-card filled';
+        autoRow.innerHTML = `
+          <div class="slot-top">
+            ${auto.isDay ? SVG.sunBadgeSVG(36) : SVG.moonBadgeSVG(auto.moonPhase || 1, 36)}
+            <div>
+              <b>AUTO SAVE · 自動存檔</b>
+              <div class="slot-meta">${auto.nightName} · 心動值 ${auto.heart} · ${auto.savedAt}</div>
+            </div>
+          </div>
+          <div class="slot-actions">
+            <button type="button" class="mini-btn" id="btn-load-auto">讀取自動存檔</button>
+          </div>
+        `;
+        autoRow.querySelector('#btn-load-auto').addEventListener('click', () => {
+          this.audio.playClick();
+          this.loadSerializedState(auto.state);
+        });
+        body.appendChild(autoRow);
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'slots-grid';
+      slots.forEach((slot, idx) => {
+        const card = document.createElement('div');
+        card.className = `save-slot-card ${slot ? 'filled' : ''}`;
+        if (slot) {
+          card.innerHTML = `
+            <div class="slot-top">
+              ${SVG.roseSVG('red', 28)}
+              ${slot.isDay ? SVG.sunBadgeSVG(30) : SVG.moonBadgeSVG(slot.moonPhase || 1, 30)}
+              <b>SLOT ${idx + 1}</b>
+            </div>
+            <div class="slot-meta">
+              <div>${slot.nightName}</div>
+              <div>總心動值：${slot.heart}</div>
+              <div>${slot.savedAt}</div>
+            </div>
+            <div class="slot-actions">
+              <button type="button" class="mini-btn" data-act="main">${mode === 'save' ? '覆寫存檔' : '讀取'}</button>
+              <button type="button" class="mini-btn" data-act="del">清除</button>
+            </div>
+          `;
+        } else {
+          card.innerHTML = `
+            <div class="slot-top">
+              ${SVG.roseSVG('withered', 28)}
+              <b>SLOT ${idx + 1} · 空欄位</b>
+            </div>
+            <div class="slot-meta">尚未寫入進度（枯萎玫瑰）</div>
+            <div class="slot-actions">
+              ${mode === 'save' ? '<button type="button" class="mini-btn" data-act="main">儲存至此</button>' : '<span class="slot-meta">—</span>'}
+            </div>
+          `;
+        }
+
+        const mainBtn = card.querySelector('[data-act="main"]');
+        if (mainBtn) {
+          mainBtn.addEventListener('click', () => {
+            this.audio.playClick();
+            if (mode === 'save') {
+              Storage.saveSlot(idx, this.engine);
+              this.renderSaveLoadModalBody('save');
+            } else if (slot && slot.state) {
+              this.loadSerializedState(slot.state);
+            }
+          });
+        }
+        const delBtn = card.querySelector('[data-act="del"]');
+        if (delBtn) {
+          delBtn.addEventListener('click', () => {
+            this.audio.playClick();
+            Storage.deleteSlot(idx);
+            this.renderSaveLoadModalBody(mode);
+            if (!this.el.screenTitle.classList.contains('hidden')) {
+              this.refreshTitleCover();
+              const autoNow = Storage.getAuto();
+              const hasSaveNow = Storage.hasAnySave();
+              this.el.btnContinue.disabled = Boolean(this.engine.metaTitleLockNight6) || !hasSaveNow;
+              this.el.continueSub.textContent = autoNow
+                ? `${autoNow.nightName} · 心動 ${autoNow.heart}`
+                : hasSaveNow
+                  ? '讀取存檔欄位'
+                  : '尚無存檔';
+            }
+          });
+        }
+        grid.appendChild(card);
+      });
+
+      body.appendChild(grid);
+    }
+
+    renderGalleryModalBody() {
+      const meta = this.getEffectiveMeta();
+      const isDev = Boolean(this.config.devMode);
+      const body = this.el.modalBody;
+      body.innerHTML = `
+        <div class="tabs-row">
+          <button type="button" class="tab-btn ${this.galleryTab === 'endings' ? 'active' : ''}" data-tab="endings">結局花苞 (${meta.unlockedEndings.length}/${WORLD_DATA.GALLERY_ENDINGS.length})</button>
+          <button type="button" class="tab-btn ${this.galleryTab === 'memories' ? 'active' : ''}" data-tab="memories">記憶與夢境側寫 (${meta.discoveredMemories.length}/16)</button>
+          <button type="button" class="tab-btn ${this.galleryTab === 'stories' ? 'active' : ''}" data-tab="stories">故事牌圖鑑 (${meta.playedStoryIds.length}/32)</button>
+        </div>
+        <div id="gallery-content"></div>
+      `;
+
+      body.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.audio.playClick();
+          this.galleryTab = btn.dataset.tab;
+          this.renderGalleryModalBody();
+        });
+      });
+
+      const box = body.querySelector('#gallery-content');
+      const grid = document.createElement('div');
+      grid.className = 'gallery-grid';
+
+      if (this.galleryTab === 'endings') {
+        WORLD_DATA.GALLERY_ENDINGS.forEach(item => {
+          const unlocked = meta.unlockedEndings.includes(item.id);
+          const roseType =
+            item.kind === 'true_wake' ? 'blue' : item.kind === 'true_stay' ? 'twin' : item.kind === 'normal' ? 'white' : 'red';
+          const el = document.createElement('div');
+          el.className = `gallery-item ${unlocked ? 'unlocked' : 'locked'}`;
+          if (unlocked) {
+            const thumbWrap = document.createElement('div');
+            thumbWrap.className = 'gallery-thumb-wrap';
+            const thumbImg = document.createElement('img');
+            thumbImg.className = 'gallery-thumb-img';
+            thumbImg.alt = item.title;
+            thumbImg.decoding = 'async';
+            thumbImg.addEventListener('error', () => {
+              if (thumbWrap.parentNode) thumbWrap.parentNode.removeChild(thumbWrap);
+            });
+            thumbImg.src = `./assets/end-${item.id}.webp`;
+            thumbWrap.appendChild(thumbImg);
+            el.appendChild(thumbWrap);
+          }
+          const infoRow = document.createElement('div');
+          infoRow.className = 'slot-top';
+          infoRow.innerHTML = `
+            ${SVG.roseBudSVG(unlocked, roseType, 32)}
+            <div>
+              <b>${unlocked ? item.title : '未盛開的花苞'}</b>
+              <div class="slot-meta">${unlocked ? item.subtitle : item.hint}</div>
+            </div>
+          `;
+          el.appendChild(infoRow);
+          if (isDev && unlocked) {
+            const playBtn = document.createElement('button');
+            playBtn.type = 'button';
+            playBtn.className = 'gallery-play-btn';
+            playBtn.textContent = '▶ 立即檢視演出';
+            playBtn.addEventListener('click', () => {
+              this.audio.playClick();
+              this.devJumpToEnding(item.id, { fullSequence: true });
+            });
+            el.appendChild(playBtn);
+          }
+          grid.appendChild(el);
+        });
+      } else if (this.galleryTab === 'memories') {
+        if (!meta.discoveredMemories.length) {
+          box.innerHTML = '<p class="slot-meta">尚無記憶碎片與夢境側寫。通過第一夜後，於入夢片段與白天晨光探索中即可收集。</p>';
+          return;
+        }
+        meta.discoveredMemories.forEach(mem => {
+          const el = document.createElement('div');
+          el.className = 'gallery-item unlocked';
+          const tag = mem.isDream ? `DREAM ${mem.day}` : `DAY ${mem.day}`;
+          el.innerHTML = `
+            <b>${tag} · ${mem.title}</b>
+            <div class="slot-meta">${mem.text}</div>
+          `;
+          grid.appendChild(el);
+        });
+      } else {
+        for (const suit of STORY_DATA.SUITS) {
+          STORY_DATA.STORIES[suit].forEach(st => {
+            const id = `${suit}_${st.v}`;
+            const seen = meta.playedStoryIds.includes(id);
+            const tLabel = STORY_DATA.getTierLabel(suit, st.tier || STORY_DATA.getTierFromValue(st.v));
+            const tPips = STORY_DATA.getTierPips(suit, st.tier || STORY_DATA.getTierFromValue(st.v));
+            const el = document.createElement('div');
+            el.className = `gallery-item ${seen ? 'unlocked' : 'locked'}`;
+            el.innerHTML = `
+              <b>${tPips} ${tLabel} · ${seen ? `《${st.title}》` : '？？？'}</b>
+              <div class="slot-meta">${seen ? `${st.line}<br>${st.note}` : '在夜晚交談中講過此故事後收錄'}</div>
+            `;
+            grid.appendChild(el);
+          });
+        }
+      }
+
+      box.appendChild(grid);
+    }
+
+    renderConfigModalBody() {
+      const cfg = this.config;
+      const body = this.el.modalBody;
+      const slots = this.videoMgr ? this.videoMgr.getSlotStatuses() : [];
+
+      body.innerHTML = `
+        <div class="config-row">
+          <label for="cfg-bgm">爐火與環境音音量（${Math.round(cfg.bgmVolume * 100)}%）</label>
+          <input id="cfg-bgm" type="range" min="0" max="100" value="${Math.round(cfg.bgmVolume * 100)}">
+        </div>
+        <div class="config-row">
+          <label for="cfg-sfx">介面與翻牌音效音量（${Math.round(cfg.sfxVolume * 100)}%）</label>
+          <input id="cfg-sfx" type="range" min="0" max="100" value="${Math.round(cfg.sfxVolume * 100)}">
+        </div>
+        <div class="config-row">
+          <label for="cfg-speed">對話打字速度（${cfg.typeSpeed === 0 ? '瞬間' : cfg.typeSpeed + 'ms/字'}）</label>
+          <input id="cfg-speed" type="range" min="0" max="55" value="${cfg.typeSpeed}">
+        </div>
+        <div class="config-row">
+          <label for="cfg-video">啟用 2K 原畫快眨眼與動態壁爐（待機永遠為 2048×1152 真原畫）</label>
+          <input id="cfg-video" type="checkbox" ${cfg.videoBgEnabled ? 'checked' : ''}>
+        </div>
+        <div class="config-row">
+          <label for="cfg-trans">表情切換時播放過渡動畫（關閉則改為純 2K 原畫逐格瞬切）</label>
+          <input id="cfg-trans" type="checkbox" ${cfg.transitionsEnabled !== false ? 'checked' : ''}>
+        </div>
+        <div class="config-row">
+          <label for="cfg-bgsync">2K 銳化壁爐火焰持續動態層（全表情背景皆保持連貫動態）</label>
+          <input id="cfg-bgsync" type="checkbox" ${cfg.bgSyncEnabled !== false ? 'checked' : ''}>
+        </div>
+        <div class="config-row">
+          <label for="cfg-crisp">額外線條微銳化（已升級真 2K 超分，通常保持關閉即可）</label>
+          <input id="cfg-crisp" type="checkbox" ${cfg.crispSharpen ? 'checked' : ''}>
+        </div>
+        <div class="config-row">
+          <label for="cfg-allskills">新遊戲預設四件遺留物全解鎖</label>
+          <input id="cfg-allskills" type="checkbox" ${cfg.allSkillsMode ? 'checked' : ''}>
+        </div>
+        <div class="config-row">
+          <label for="cfg-devmode">開發者模式（解鎖全圖鑑、開啟各結局與劇情一鍵跳轉）</label>
+          <input id="cfg-devmode" type="checkbox" ${cfg.devMode ? 'checked' : ''}>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <b>2K 原畫與無損逐格動畫狀態（目前：${this.videoMgr && this.videoMgr.getOutfit() === 'cloak' ? '斗篷裝 1–2夜' : this.videoMgr && this.videoMgr.getOutfit() === 'wedding' ? '婚紗裝 7–8夜' : '經典裝 3–6夜'}）</b>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="mini-btn" data-preview-outfit="cloak">切斗篷裝</button>
+              <button type="button" class="mini-btn" data-preview-outfit="classic">切經典裝</button>
+              <button type="button" class="mini-btn" data-preview-outfit="wedding">切婚紗裝</button>
+              <button type="button" class="mini-btn" data-preview-expr="neutral">預覽安靜</button>
+              <button type="button" class="mini-btn" data-preview-expr="moved">預覽動容</button>
+              <button type="button" class="mini-btn" data-preview-expr="happy">預覽微笑</button>
+              <button type="button" class="mini-btn" data-preview-expr="bored">預覽冷淡</button>
+              <button type="button" class="mini-btn" id="btn-reprobe">重新偵測</button>
+            </div>
+          </div>
+          <div class="video-slots-table">
+            ${slots
+              .map(
+                s => `
+              <div class="vslot-pill ${s.ready ? 'ready' : ''}">
+                <b>${s.label}</b>
+                <div style="opacity:.75;word-break:break-all">${s.file}</div>
+                <span class="vslot-state">${s.ready ? (s.active ? '播放中' : '已載入就緒') : '載入中 / 缺檔'}</span>
+              </div>`
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+
+      body.querySelector('#cfg-bgm').addEventListener('input', e => {
+        this.config = Storage.saveConfig({ ...this.config, bgmVolume: Number(e.target.value) / 100 });
+        this.audio.setVolumes({ bgmVolume: this.config.bgmVolume });
+        body.querySelector('label[for="cfg-bgm"]').textContent = `爐火與環境音音量（${e.target.value}%）`;
+      });
+      body.querySelector('#cfg-sfx').addEventListener('input', e => {
+        this.config = Storage.saveConfig({ ...this.config, sfxVolume: Number(e.target.value) / 100 });
+        this.audio.setVolumes({ sfxVolume: this.config.sfxVolume });
+        body.querySelector('label[for="cfg-sfx"]').textContent = `介面與翻牌音效音量（${e.target.value}%）`;
+      });
+      body.querySelector('#cfg-speed').addEventListener('input', e => {
+        const ms = Number(e.target.value);
+        this.config = Storage.saveConfig({ ...this.config, typeSpeed: ms });
+        body.querySelector('label[for="cfg-speed"]').textContent = `對話打字速度（${ms === 0 ? '瞬間' : ms + 'ms/字'}）`;
+      });
+      body.querySelector('#cfg-video').addEventListener('change', e => {
+        this.config = Storage.saveConfig({ ...this.config, videoBgEnabled: e.target.checked });
+        if (this.videoMgr) this.videoMgr.setEnabled(e.target.checked);
+      });
+      body.querySelector('#cfg-trans').addEventListener('change', e => {
+        this.config = Storage.saveConfig({ ...this.config, transitionsEnabled: e.target.checked });
+        if (this.videoMgr) this.videoMgr.setTransitionsEnabled(e.target.checked);
+      });
+      body.querySelector('#cfg-bgsync').addEventListener('change', e => {
+        this.config = Storage.saveConfig({ ...this.config, bgSyncEnabled: e.target.checked });
+        if (this.videoMgr) this.videoMgr.setBgSyncEnabled(e.target.checked);
+      });
+      body.querySelector('#cfg-crisp').addEventListener('change', e => {
+        this.config = Storage.saveConfig({ ...this.config, crispSharpen: e.target.checked });
+        if (this.videoMgr) this.videoMgr.setCrispSharpen(e.target.checked);
+      });
+      body.querySelector('#cfg-allskills').addEventListener('change', e => {
+        this.config = Storage.saveConfig({ ...this.config, allSkillsMode: e.target.checked });
+      });
+      body.querySelector('#cfg-devmode').addEventListener('change', e => {
+        this.toggleDevMode(e.target.checked);
+      });
+      body.querySelectorAll('[data-preview-outfit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.audio.playClick();
+          if (this.videoMgr) {
+            this.videoMgr.setOutfit(btn.dataset.previewOutfit);
+            this.renderConfigModalBody();
+          }
+        });
+      });
+      body.querySelectorAll('[data-preview-expr]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.audio.playClick();
+          if (this.videoMgr) {
+            this.videoMgr.setExpression(btn.dataset.previewExpr);
+            this.renderConfigModalBody();
+          }
+        });
+      });
+      body.querySelector('#btn-reprobe').addEventListener('click', () => {
+        this.audio.playClick();
+        if (this.videoMgr) this.videoMgr.reprobeMissingSlots();
+      });
+    }
+
+    // =========================================================================
+    // 開發者模式總控台（全圖鑑解鎖＋全結局／全劇情／影片／判定小遊戲一鍵直達）
+    // =========================================================================
+    renderDevModalBody() {
+      const body = this.el.modalBody;
+      body.innerHTML = `
+        <div class="dev-banner">
+          <span><b>開發者模式已啟用</b> — 全圖鑑已解鎖，可從圖鑑或下方直接跳轉任意結局與劇情。</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="mini-btn" id="dev-open-gallery">開全解鎖圖鑑</button>
+            <button type="button" class="mini-btn" id="dev-turn-off">關閉開發者模式</button>
+          </div>
+        </div>
+        <div class="tabs-row">
+          <button type="button" class="tab-btn ${this.devTab === 'endings' ? 'active' : ''}" data-dtab="endings">全 12 結局與影片</button>
+          <button type="button" class="tab-btn ${this.devTab === 'scenes' ? 'active' : ''}" data-dtab="scenes">劇情演出全目錄</button>
+          <button type="button" class="tab-btn ${this.devTab === 'nights' ? 'active' : ''}" data-dtab="nights">序章・八夜・BOSS</button>
+          <button type="button" class="tab-btn ${this.devTab === 'tools' ? 'active' : ''}" data-dtab="tools">數值與測試工具</button>
+        </div>
+        <div id="dev-content" style="display:flex;flex-direction:column;gap:12px;"></div>
+      `;
+
+      body.querySelector('#dev-open-gallery').addEventListener('click', () => {
+        this.audio.playClick();
+        this.openModal('gallery');
+      });
+      body.querySelector('#dev-turn-off').addEventListener('click', () => {
+        this.audio.playClick();
+        this.toggleDevMode(false);
+        this.closeModal();
+      });
+      body.querySelectorAll('[data-dtab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.audio.playClick();
+          this.devTab = btn.dataset.dtab;
+          this.renderDevModalBody();
+        });
+      });
+
+      const box = body.querySelector('#dev-content');
+      const addSection = (title, items) => {
+        const h = document.createElement('div');
+        h.className = 'dev-section-title';
+        h.textContent = title;
+        box.appendChild(h);
+        const grid = document.createElement('div');
+        grid.className = 'dev-btn-grid';
+        items.forEach(item => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `dev-jump-btn ${item.accent ? 'accent' : ''}`;
+          b.innerHTML = `${item.label}<span>${item.sub || ''}</span>`;
+          b.addEventListener('click', () => {
+            this.audio.playClick();
+            item.onClick();
+          });
+          grid.appendChild(b);
+        });
+        box.appendChild(grid);
+      };
+
+      if (this.devTab === 'endings') {
+        addSection('真結局與隱藏背德結局演出', [
+          {
+            label: '唯一真結局：完整流程',
+            sub: '5 份真相檔案 → 醫院甦醒揭曉 → 白晝片尾',
+            accent: true,
+            onClick: () => this.devJumpToEnding('true_wake', { fullSequence: true })
+          },
+          {
+            label: '唯一真結局：醫院甦醒揭曉',
+            sub: '揭曉夢中人即莉莉絲 → 謝謝你說書人 → 不同世界',
+            accent: true,
+            onClick: () => this.devJumpToWakeEpilogue()
+          },
+          {
+            label: '隱藏・背德結局：完整流程（心動≥54）',
+            sub: '自私共沉淪對話 → 15 秒 POV 影片 → 永夜片尾',
+            accent: true,
+            onClick: () => this.devJumpToEnding('true_stay', { fullSequence: true })
+          },
+          {
+            label: '隱藏・背德結局：直播 15 秒 POV 影片',
+            sub: 'true-end2-pov.mp4 ＋ 共沉淪字幕',
+            accent: true,
+            onClick: () => this.devJumpToStayVideoOnly()
+          },
+          {
+            label: '第六夜：離開古堡＋5 擊碎屏',
+            sub: '黑暗奔跑 → 假名單 → 破鏡邀請函',
+            accent: true,
+            onClick: () => this.devJumpToEscapeAndMeta()
+          },
+          {
+            label: '第八夜：真結局最終二選一',
+            sub: '直接跳至最後一頁分歧抉擇',
+            onClick: () => this.devJumpToTrueChoice()
+          },
+          {
+            label: '播放 15 秒鋼琴預告片',
+            sub: 'lilith-trailer.mp4',
+            onClick: () => {
+              this.closeModal();
+              this.openTrailerOverlay();
+            }
+          }
+        ]);
+
+        addSection(
+          '全 12 結局單獨畫面直看',
+          WORLD_DATA.GALLERY_ENDINGS.map(e => ({
+            label: e.title,
+            sub: e.subtitle,
+            onClick: () => this.devJumpToEnding(e.id, { fullSequence: false })
+          }))
+        );
+      } else if (this.devTab === 'nights') {
+        addSection('序章、八夜牌局與 BOSS 戰（自動補滿 4 遺留物＆心動 50）', [
+          {
+            label: '序章・監牢審判',
+            sub: '鳥嘴面具登場與揭面',
+            onClick: () => {
+              this.closeModal();
+              this.engine.startNewGame({ allSkillsMode: false, skipPrologue: false });
+              this.renderCurrentPhase({ immediateExpr: true });
+            }
+          },
+          {
+            label: '序章・揭下面具與害羞演出',
+            sub: '直看揭面 CG → 害羞 CG 切換',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              this.engine.startNewGame({ allSkillsMode: false, skipPrologue: false });
+              this.engine.scorePile = [{ suit: '溫暖', v: 5, tier: 3 }];
+              this.engine.endPrologue();
+              this.engine.advancePrologueUnmask();
+              this.renderCurrentPhase({ immediateExpr: true });
+            }
+          },
+          ...WORLD_DATA.NIGHTS.map((n, idx) => {
+            const outfitTag =
+              n.outfit === 'cloak'
+                ? '斗篷裝・淡定'
+                : n.outfit === 'wedding'
+                  ? '婚紗裝・依賴喜歡'
+                  : idx >= 4
+                    ? '經典裝・滿分實裝微笑'
+                    : '經典裝・未解鎖微笑';
+            return {
+              label: n.name,
+              sub: `${n.sceneName} · ${outfitTag}`,
+              onClick: () => this.devJumpToNight(idx)
+            };
+          }),
+          {
+            label: '第六夜（初見 5 張牌強制碎屏）',
+            sub: '重溫未拿邀請函的必敗元敘事',
+            accent: true,
+            onClick: () => this.devJumpToNight(5, { forceFirstAttempt: true })
+          },
+          {
+            label: 'BOSS 戰・心魔德古拉',
+            sub: '崩裂的織夢室 · 透明壓迫疊層',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              this.engine.nightIndex = 6;
+              this.engine.heart = Math.max(this.engine.heart, 42);
+              this.engine.unlockedSkillIds = STORY_DATA.SKILLS.map(s => s.id);
+              this.engine.startBossBattle({ skipIntro: false });
+              this.renderCurrentPhase({ immediateExpr: true });
+            }
+          }
+        ]);
+      } else if (this.devTab === 'scenes') {
+        addSection('序章演出分段檢視（進畫面後可用上方 DEV 條上下句切換）', [
+          {
+            label: '序章・鳥嘴面具開場',
+            sub: 'cg-prologue-beakmask.webp（4 句）',
+            onClick: () => {
+              this.closeModal();
+              this.tutorialDismissed = false;
+              this.engine.startNewGame({ allSkillsMode: false, skipPrologue: false });
+              this.renderCurrentPhase({ immediateExpr: true });
+            }
+          },
+          {
+            label: '序章・揭下面具',
+            sub: 'cg-prologue-maskoff.webp（第 2–4 句）',
+            accent: true,
+            onClick: () => this.devJumpToPrologueUnmask(1)
+          },
+          {
+            label: '序章・揭面害羞',
+            sub: 'cg-prologue-shy.webp（第 5–7 句）',
+            accent: true,
+            onClick: () => this.devJumpToPrologueUnmask(4)
+          },
+          {
+            label: '序章・亮指爪與出牢門',
+            sub: '第 8–12 句（切回活體舞台）',
+            onClick: () => this.devJumpToPrologueUnmask(7)
+          }
+        ]);
+        addSection(
+          '第 1–8 夜開場對話（直檢各夜氣氛與進場演出）',
+          WORLD_DATA.NIGHTS.map((n, idx) => ({
+            label: `${n.name} 開場`,
+            sub: `${n.sceneName} · ${n.intro.length} 句`,
+            onClick: () => this.devJumpToNight(idx)
+          }))
+        );
+        addSection(
+          '深夜線索獨白（線索一～八，全句逐格檢視）',
+          Object.keys(STORY_EVENTS.CLUES).map(k => {
+            const num = Number(k);
+            const c = STORY_EVENTS.CLUES[num];
+            return {
+              label: c.title,
+              sub: `${c.sceneLabel} · ${c.beats.length} 句`,
+              accent: [1, 4, 5, 7, 8].includes(num),
+              onClick: () => this.devJumpToClue(num)
+            };
+          })
+        );
+        addSection(
+          '入夢現代閃回（夢境一～六：正篇與選項後 QA）',
+          Object.keys(STORY_EVENTS.DREAMS).flatMap(k => {
+            const num = Number(k);
+            const d = STORY_EVENTS.DREAMS[num];
+            return [
+              {
+                label: d.title,
+                sub: `${d.sceneSub} · ${d.beats.length} 句`,
+                onClick: () => this.devJumpToDream(num)
+              },
+              {
+                label: `${d.title}（直跳選項）`,
+                sub: '測試 3 個選項與多句 QA 回饋',
+                onClick: () => this.devJumpToDreamChoice(num)
+              }
+            ];
+          })
+        );
+        addSection(
+          '白天晨光探索（Day 1–7）',
+          WORLD_DATA.DAYS.map((d, idx) => ({
+            label: d.title,
+            sub: d.hotspots.map(h => h.label).join(' · '),
+            onClick: () => this.devJumpToDay(idx)
+          }))
+        );
+        addSection('關鍵高潮、破鏡與真結局分段演出', [
+          {
+            label: '第六夜・離開古堡虛空',
+            sub: 'bg-escape-castle.webp 漸遠縮放',
+            accent: true,
+            onClick: () => this.devJumpToEscapeAndMeta()
+          },
+          {
+            label: '第六夜・假製作名單 5 擊碎屏',
+            sub: '直跳停住的「謝謝遊玩」與破鏡',
+            accent: true,
+            onClick: () => this.devJumpToFakeCredits()
+          },
+          {
+            label: '第六夜・打開撕碎邀請函特寫',
+            sub: '直看 prop-torn-invitation-letter.png',
+            accent: true,
+            onClick: () => this.devJumpToMetaReward()
+          },
+          {
+            label: '心魔德古拉 BOSS 戰開場',
+            sub: 'overlay-boss-dracula.png 透明壓迫層',
+            onClick: () => {
+              this.closeModal();
+              this.engine.nightIndex = 6;
+              this.engine.heart = 50;
+              this.engine.unlockedSkillIds = STORY_DATA.SKILLS.map(s => s.id);
+              this.engine.startBossBattle({ skipIntro: false });
+              this.renderCurrentPhase({ immediateExpr: true });
+            }
+          },
+          {
+            label: '第八夜・最終二選一',
+            sub: '真結局一 / 真結局二分歧點',
+            onClick: () => this.devJumpToTrueChoice()
+          },
+          {
+            label: '真結局一・5 份真相檔案',
+            sub: '資料一～五 → 醫院甦醒演出 → 白晝片尾',
+            onClick: () => this.devJumpToEnding('true_wake', { fullSequence: true })
+          },
+          {
+            label: '真結局一・醫院甦醒特別演出',
+            sub: '實習醫師醒來・謝謝你說書人・不同世界（14 句）',
+            accent: true,
+            onClick: () => this.devJumpToWakeEpilogue()
+          },
+          {
+            label: '真結局二・闔書對話＋POV 影片',
+            sub: '7 句對話 → 15 秒影片 → 月夜片尾',
+            accent: true,
+            onClick: () => this.devJumpToEnding('true_stay', { fullSequence: true })
+          }
+        ]);
+      } else {
+        const activeCoverInfo = TITLE_COVERS[this.activeTitleCoverStage || 'empty'];
+        const coverModeText = this.titleCoverOverride
+          ? `手動鎖定：${activeCoverInfo.label}`
+          : `依進度自動：${activeCoverInfo.label}`;
+        addSection(`主畫面四階段封面預覽（目前：${coverModeText}）`, [
+          {
+            label: '依進度自動切換',
+            sub: '恢復跟隨存檔階段自動變化',
+            accent: !this.titleCoverOverride,
+            onClick: () => {
+              this.titleCoverOverride = null;
+              this.closeModal();
+              this.showTitle();
+            }
+          },
+          {
+            label: '尚未開始（空階梯）',
+            sub: 'cg-homepage-empty.webp',
+            accent: this.titleCoverOverride === 'empty',
+            onClick: () => {
+              this.titleCoverOverride = 'empty';
+              this.closeModal();
+              this.showTitle();
+            }
+          },
+          {
+            label: '第 1–2 日（斗篷裝）',
+            sub: 'cg-homepage-cloak.webp',
+            accent: this.titleCoverOverride === 'cloak',
+            onClick: () => {
+              this.titleCoverOverride = 'cloak';
+              this.closeModal();
+              this.showTitle();
+            }
+          },
+          {
+            label: '第 3–6 日（經典裝）',
+            sub: 'cg-homepage-keyvisual.webp',
+            accent: this.titleCoverOverride === 'classic',
+            onClick: () => {
+              this.titleCoverOverride = 'classic';
+              this.closeModal();
+              this.showTitle();
+            }
+          },
+          {
+            label: '第 7–8 日（婚紗裝）',
+            sub: 'cg-homepage-gown.webp',
+            accent: this.titleCoverOverride === 'gown',
+            onClick: () => {
+              this.titleCoverOverride = 'gown';
+              this.closeModal();
+              this.showTitle();
+            }
+          }
+        ]);
+
+        addSection('即時測試與數值工具', [
+          {
+            label: '本場直接達標過關',
+            sub: '立即滿足今夜／BOSS 需求進下一幕',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              const snap = this.engine.getSnapshot();
+              if (snap.isPrologue) {
+                this.engine.scorePile = [{ suit: '溫暖', v: 5, tier: 3 }];
+                this.engine.endPrologue();
+              } else if (snap.isBoss) {
+                this.engine.scorePile = new Array(5).fill({ suit: '溫暖', v: 8, tier: 4 });
+                this.engine.endBossBattle();
+              } else {
+                const req = this.engine.getCurrentNight().req;
+                this.engine.scorePile = new Array(req).fill({ suit: '溫暖', v: 8, tier: 4 });
+                this.engine.endNight();
+              }
+              this.renderCurrentPhase({ immediateExpr: true });
+            }
+          },
+          {
+            label: '測試圓形指針判定環',
+            sub: '立即觸發一次 Dead by Daylight 同階判定',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              if (this.engine.phase === 'title') {
+                this.engine.startNight(0, { skipIntro: true });
+              }
+              this.engine.hand = [
+                this.engine.hydrateCard({ id: '黑暗_3', suit: '黑暗', v: 3, tier: 2, title: '開窗的人', line: '那就開窗，讓風進來。', note: '' }),
+                ...this.engine.hand.slice(0, 7)
+              ];
+              this.engine.statement = this.engine.hydrateCard({ id: '黑暗_4', suit: '黑暗', v: 4, tier: 2, title: '怪物的名字', line: '', note: '' });
+              this.engine.phase = 'respond';
+              this.engine.playCard(0);
+              this.renderCurrentPhase({ immediateExpr: true });
+            }
+          },
+          {
+            label: '解鎖 4 件遺留物＆心動值 58',
+            sub: '隨時可觸發唯一真結局與背德隱藏分歧（≥54）',
+            onClick: () => {
+              this.engine.unlockedSkillIds = STORY_DATA.SKILLS.map(s => s.id);
+              this.engine.metaInvitationUnlocked = true;
+              this.engine.heart = 58;
+              this.engine.skills = STORY_DATA.SKILLS.map(s => ({ ...s, used: false }));
+              this.closeModal();
+              this.renderCurrentPhase();
+            }
+          },
+          {
+            label: '永久寫入全解鎖圖鑑存檔',
+            sub: '關閉開發者模式後圖鑑依然保持 100%',
+            onClick: () => {
+              Storage.unlockAllGallery({
+                storyData: STORY_DATA,
+                worldData: WORLD_DATA,
+                storyEvents: STORY_EVENTS
+              });
+              this.audio.playDiscovery();
+              this.renderDevModalBody();
+            }
+          },
+          {
+            label: '清除全部存檔與圖鑑',
+            sub: '恢復全新未遊玩狀態（保留開發者開關）',
+            onClick: () => {
+              Storage.clearAllData();
+              this.titleCoverOverride = null;
+              this.engine.resetState();
+              this.closeModal();
+              this.showTitle();
+            }
+          }
+        ]);
+      }
+    }
+
+    devJumpToNight(nightIndex, { forceFirstAttempt = false } = {}) {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.heart = 50;
+      if (forceFirstAttempt) {
+        this.engine.metaInvitationUnlocked = false;
+        this.engine.unlockedSkillIds = ['draw2discard2', 'discardMood', 'swapMood'];
+      } else {
+        this.engine.metaInvitationUnlocked = true;
+        this.engine.unlockedSkillIds = STORY_DATA.SKILLS.map(s => s.id);
+      }
+      this.prevScoreCount = 0;
+      this.engine.startNight(nightIndex, { skipIntro: false });
+      this.renderCurrentPhase({ immediateExpr: true });
+    }
+
+    devJumpToClue(clueNum) {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = Math.min(7, Math.max(0, clueNum - 1));
+      this.engine.heart = 50;
+      this.engine.unlockedSkillIds = STORY_DATA.SKILLS.map(s => s.id);
+      this.engine.enterClue(clueNum);
+      this.renderCurrentPhase({ immediateExpr: true });
+    }
+
+    devJumpToDream(dreamNum) {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = Math.min(5, Math.max(0, dreamNum - 1));
+      this.engine.heart = 30;
+      this.engine.enterDream(dreamNum);
+      this.playDreamFadeTransition(() => {
+        this.renderCurrentPhase();
+      });
+    }
+
+    devJumpToDreamChoice(dreamNum) {
+      this.clearDreamFadeTimers();
+      if (this.el.dreamFadeCurtain) this.el.dreamFadeCurtain.classList.add('hidden');
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = Math.min(5, Math.max(0, dreamNum - 1));
+      this.engine.heart = 30;
+      this.engine.enterDream(dreamNum);
+      this.engine.skipDreamToChoice();
+      this.renderCurrentPhase();
+    }
+
+    devJumpToWakeEpilogue() {
+      this.clearDreamFadeTimers();
+      if (this.el.dreamFadeCurtain) this.el.dreamFadeCurtain.classList.add('hidden');
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = 7;
+      this.engine.heart = 52;
+      this.engine.activeEndingId = 'true_wake';
+      this.engine.phase = 'truth_dossier';
+      this.engine.finishDossier();
+      this.renderCurrentPhase();
+    }
+
+    devJumpToPrologueUnmask(beatIndex = 1) {
+      this.closeModal();
+      this.engine.startNewGame({ allSkillsMode: false, skipPrologue: false });
+      this.engine.scorePile = [{ suit: '溫暖', v: 5, tier: 3 }];
+      this.engine.endPrologue();
+      const target = Math.max(0, Math.min(STORY_EVENTS.PROLOGUE.unmaskBeats.length - 1, beatIndex));
+      while (this.engine.prologueUnmaskIndex < target && this.engine.phase === 'prologue_unmask') {
+        this.engine.advancePrologueUnmask();
+      }
+      this.renderCurrentPhase({ immediateExpr: true });
+    }
+
+    devJumpToFakeCredits() {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = 5;
+      this.engine.heart = 34;
+      this.engine.metaInvitationUnlocked = false;
+      this.engine.activeEndingId = 'end_darkness';
+      this.engine.enterFakeCredits();
+      this.renderFakeCredits(this.engine.getSnapshot(), { startRoll: false });
+    }
+
+    devJumpToMetaReward() {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.metaInvitationUnlocked = true;
+      this.engine.metaTitleLockNight6 = true;
+      this.engine.phase = 'meta_title_locked';
+      this.showTitle({ metaLocked: true, showRewardPopup: true });
+    }
+
+    devJumpToDay(dayIndex) {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = dayIndex;
+      this.lastDayRendered = null;
+      this.engine.enterDaytime();
+      this.renderCurrentPhase();
+    }
+
+    devJumpToTrueChoice() {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = 7;
+      this.engine.heart = 58;
+      this.engine.unlockedSkillIds = STORY_DATA.SKILLS.map(s => s.id);
+      this.engine.phase = 'true_choice';
+      this.engine.expr = 'moved';
+      this.engine.currentSpeaker = '莉莉絲';
+      this.engine.currentLine = '……最後一頁了。王子正要替公主戴上戒指——說書人，你打算怎麼寫下去？';
+      this.renderCurrentPhase({ immediateExpr: true });
+    }
+
+    devJumpToStayVideoOnly() {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = 7;
+      this.engine.heart = 58;
+      this.engine.activeEndingId = 'true_stay';
+      this.engine.phase = 'stay_video';
+      this.renderCurrentPhase();
+    }
+
+    devJumpToEscapeAndMeta() {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.nightIndex = 5;
+      this.engine.heart = 32;
+      this.engine.metaInvitationUnlocked = false;
+      this.engine.startNight(5, { skipIntro: true });
+      this.engine.scorePile = [];
+      this.engine.endNight();
+      this.renderCurrentPhase();
+    }
+
+    devJumpToEnding(endingId, { fullSequence = false } = {}) {
+      this.closeModal();
+      this.engine.resetState();
+      this.engine.heart = 58;
+      this.engine.metaInvitationUnlocked = true;
+
+      if (endingId === 'true_wake') {
+        this.engine.nightIndex = 7;
+        this.engine.activeEndingId = 'true_wake';
+        if (fullSequence) {
+          this.engine.phase = 'truth_dossier';
+          this.engine.dossierPage = 0;
+        } else {
+          this.engine.phase = 'ending';
+        }
+        this.renderCurrentPhase();
+        return;
+      }
+
+      if (endingId === 'true_stay') {
+        this.engine.nightIndex = 7;
+        this.engine.activeEndingId = 'true_stay';
+        if (fullSequence) {
+          this.engine.phase = 'true_choice';
+          this.engine.chooseTrueEnding('true_stay');
+        } else {
+          this.engine.phase = 'ending';
+        }
+        this.renderCurrentPhase({ immediateExpr: true });
+        return;
+      }
+
+      if (endingId === 'normal') {
+        this.engine.nightIndex = 7;
+        this.engine.heart = 38;
+        this.engine.activeEndingId = 'normal';
+        this.engine.phase = 'ending';
+        this.renderCurrentPhase();
+        return;
+      }
+
+      if (endingId === 'end_darkness') {
+        if (fullSequence) {
+          this.devJumpToEscapeAndMeta();
+          return;
+        }
+        this.engine.nightIndex = 5;
+        this.engine.activeEndingId = 'end_darkness';
+        this.engine.phase = 'ending';
+        this.renderCurrentPhase();
+        return;
+      }
+
+      if (endingId === 'bad_1') {
+        this.engine.isPrologue = true;
+        this.engine.activeBadEnd = STORY_EVENTS.PROLOGUE.badEnd;
+        this.engine.phase = 'failed';
+        this.renderBadEnd(this.engine.getSnapshot());
+        return;
+      }
+
+      if (endingId === 'end_wings') {
+        this.engine.nightIndex = 6;
+        this.engine.isBoss = true;
+        this.engine.activeBadEnd = STORY_EVENTS.BOSS_DRACULA.defeatEnd;
+        this.engine.phase = 'boss_failed';
+        this.renderBadEnd(this.engine.getSnapshot());
+        return;
+      }
+
+      const nightMatch = WORLD_DATA.NIGHTS.find(n => n.badEnd && n.badEnd.id === endingId);
+      if (nightMatch) {
+        this.engine.nightIndex = nightMatch.index;
+        this.engine.activeBadEnd = nightMatch.badEnd;
+        this.engine.phase = 'failed';
+        this.renderBadEnd(this.engine.getSnapshot());
+      }
+    }
+
+    // =========================================================================
+    // 打字機、AUTO、SKIP 輔助
+    // =========================================================================
+    typeText(targetEl, fullText, onDone) {
+      if (this.typingTimer) {
+        clearInterval(this.typingTimer);
+        this.typingTimer = null;
+      }
+      this.clearAutoTimer();
+      this.typingTargetEl = targetEl;
+      this.typingFullText = fullText || '';
+
+      if (this.config.typeSpeed <= 0) {
+        targetEl.textContent = this.typingFullText;
+        if (onDone) onDone();
+        return;
+      }
+
+      let idx = 0;
+      targetEl.textContent = '';
+      this.typingTimer = setInterval(() => {
+        idx++;
+        targetEl.textContent = this.typingFullText.slice(0, idx);
+        if (idx % 3 === 0) this.audio.playTypeTick();
+        if (idx >= this.typingFullText.length) {
+          clearInterval(this.typingTimer);
+          this.typingTimer = null;
+          if (onDone) onDone();
+        }
+      }, this.config.typeSpeed);
+    }
+
+    finishTypingNow() {
+      if (!this.typingTimer) return;
+      clearInterval(this.typingTimer);
+      this.typingTimer = null;
+      if (this.typingTargetEl) this.typingTargetEl.textContent = this.typingFullText;
+      this.scheduleAutoIfNeeded(this.engine.getSnapshot());
+    }
+
+    toggleAuto() {
+      this.autoMode = !this.autoMode;
+      this.el.btnAuto.classList.toggle('active', this.autoMode);
+      if (this.autoMode && !this.typingTimer) {
+        this.scheduleAutoIfNeeded(this.engine.getSnapshot());
+      } else if (!this.autoMode) {
+        this.clearAutoTimer();
+      }
+    }
+
+    clearAutoTimer() {
+      if (this.autoTimer) {
+        clearTimeout(this.autoTimer);
+        this.autoTimer = null;
+      }
+    }
+
+    scheduleAutoIfNeeded(snap) {
+      this.clearAutoTimer();
+      if (!this.autoMode || this.activeModal) return;
+
+      if (snap.phase === 'intro') {
+        this.autoTimer = setTimeout(() => {
+          this.engine.advanceIntro();
+          this.renderCurrentPhase();
+        }, this.config.autoDelay);
+      } else if (snap.phase === 'prologue_intro') {
+        this.autoTimer = setTimeout(() => {
+          this.engine.advancePrologueIntro();
+          this.renderCurrentPhase();
+        }, this.config.autoDelay);
+      } else if (snap.phase === 'prologue_unmask') {
+        this.autoTimer = setTimeout(() => {
+          const p = STORY_EVENTS.PROLOGUE;
+          if (this.engine.prologueUnmaskIndex >= p.unmaskBeats.length - 1) {
+            this.transitionToNight1FromPrologue();
+          } else {
+            this.engine.advancePrologueUnmask();
+            this.renderCurrentPhase({ immediateExpr: true });
+          }
+        }, this.config.autoDelay);
+      } else if (snap.phase === 'clue') {
+        this.autoTimer = setTimeout(() => {
+          const clue = snap.activeClue;
+          if (!clue || snap.clueBeatIndex < clue.beats.length - 1) {
+            this.engine.advanceClue();
+            this.renderCurrentPhase();
+          }
+        }, this.config.autoDelay);
+      } else if (snap.phase === 'boss_intro') {
+        this.autoTimer = setTimeout(() => {
+          this.engine.advanceBossIntro();
+          this.renderCurrentPhase();
+        }, this.config.autoDelay);
+      } else if ((snap.phase === 'pre' || snap.phase === 'boss_pre') && !snap.skills.some(s => s.canUse)) {
+        this.autoTimer = setTimeout(() => {
+          this.engine.revealMood();
+          this.renderCurrentPhase();
+        }, this.config.autoDelay);
+      }
+    }
+
+    handleSkip() {
+      if (this.typingTimer) this.finishTypingNow();
+      const snap = this.engine.getSnapshot();
+      if (snap.phase === 'intro' || snap.phase === 'prologue_intro' || snap.phase === 'boss_intro') {
+        this.engine.skipIntro();
+        this.renderCurrentPhase();
+      } else if (snap.phase === 'prologue_unmask') {
+        this.transitionToNight1FromPrologue();
+      } else if (snap.phase === 'clue') {
+        const clueNum = snap.clueNum;
+        this.engine.skipClue();
+        if (clueNum === 7) {
+          this.prevScoreCount = 0;
+        }
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase({ immediateExpr: true });
+      } else if (snap.phase === 'dream') {
+        this.engine.skipDreamToChoice();
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase();
+      } else if (snap.phase === 'dream_after') {
+        this.engine.finishDream();
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase();
+      } else if (snap.phase === 'stay_pre') {
+        while (this.engine.phase === 'stay_pre') {
+          this.engine.advanceStayPre();
+        }
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase();
+      } else if (snap.phase === 'wake_epilogue') {
+        while (this.engine.phase === 'wake_epilogue') {
+          this.engine.advanceWakeEpilogue();
+        }
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase();
+      }
+    }
+
+    makeEarlySettleBtn(snap) {
+      const req = snap.activeReq || (snap.night && snap.night.req) || 1;
+      const satisfied = snap.scoreCount >= req;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `early-settle-btn${satisfied ? ' satisfied' : ''}`;
+      btn.textContent = satisfied ? '滿意度已滿・直接結算 ▸' : '結束講述（直接結算）';
+      btn.title = satisfied
+        ? '今晚滿意度已經夠了，可提前結束聊天直接過關'
+        : '提前結束今晚講述並直接結算（滿意度未滿將進入今晚結局）';
+      btn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.lastPlayerChoiceEcho = null;
+        this.engine.finishNightEarly();
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase({ immediateExpr: true });
+      });
+      return btn;
+    }
+
+    makeActionBtn(label, onClick) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'primary-action-btn';
+      btn.textContent = label;
+      btn.addEventListener('click', onClick);
+      return btn;
+    }
+
+    makeSecondaryBtn(label, onClick) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'secondary-action-btn';
+      btn.textContent = label;
+      btn.addEventListener('click', onClick);
+      return btn;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    global.LILITH.app = new LilithUI();
+  });
+})(typeof window !== 'undefined' ? window : globalThis);

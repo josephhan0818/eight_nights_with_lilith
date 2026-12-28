@@ -1,0 +1,15 @@
+# Netlify local link state (must never be committed)
+.netlify/
+
+# Dependencies & environment secrets
+node_modules/
+.env
+.env.*
+
+# Unused legacy H.264/WebP video drafts (63 MB; replaced by lossless 2K sprites/)
+video/
+
+# OS & editor noise
+.DS_Store
+Thumbs.db
+*.log

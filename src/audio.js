@@ -1,0 +1,321 @@
+(function (global) {
+  'use strict';
+
+  // 純 Web Audio API 程式合成爐火氛圍音、晨光靜謐聲與哥德介面音效（免外部音檔）
+  class AudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.ambientGain = null;
+      this.sfxGain = null;
+      this.bgmVolume = 0.45;
+      this.sfxVolume = 0.65;
+      this.mode = 'silent'; // silent | fireplace | morning | chamber
+      this.noiseNode = null;
+      this.filterNode = null;
+      this.popTimer = null;
+      this.monitorTimer = null;
+      this.unlocked = false;
+    }
+
+    unlock() {
+      if (this.unlocked) {
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return;
+      }
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return;
+
+      try {
+        this.ctx = new AudioCtx();
+        this.ambientGain = this.ctx.createGain();
+        this.ambientGain.gain.value = this.bgmVolume * 0.25;
+        this.ambientGain.connect(this.ctx.destination);
+
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = this.sfxVolume * 0.45;
+        this.sfxGain.connect(this.ctx.destination);
+
+        this.unlocked = true;
+        if (this.mode !== 'silent') {
+          this.startAmbient(this.mode);
+        }
+      } catch (e) {
+        // 瀏覽器不支援 Web Audio 時靜默降級
+      }
+    }
+
+    setVolumes({ bgmVolume, sfxVolume }) {
+      if (typeof bgmVolume === 'number') {
+        this.bgmVolume = Math.max(0, Math.min(1, bgmVolume));
+        if (this.ambientGain && this.ctx) {
+          this.ambientGain.gain.setTargetAtTime(this.bgmVolume * 0.25, this.ctx.currentTime, 0.08);
+        }
+      }
+      if (typeof sfxVolume === 'number') {
+        this.sfxVolume = Math.max(0, Math.min(1, sfxVolume));
+        if (this.sfxGain && this.ctx) {
+          this.sfxGain.gain.setTargetAtTime(this.sfxVolume * 0.45, this.ctx.currentTime, 0.05);
+        }
+      }
+    }
+
+    stopAmbient() {
+      if (this.popTimer) {
+        clearTimeout(this.popTimer);
+        this.popTimer = null;
+      }
+      if (this.monitorTimer) {
+        clearInterval(this.monitorTimer);
+        this.monitorTimer = null;
+      }
+      if (this.noiseNode) {
+        try {
+          this.noiseNode.stop();
+          this.noiseNode.disconnect();
+        } catch (e) {}
+        this.noiseNode = null;
+      }
+      if (this.filterNode) {
+        try {
+          this.filterNode.disconnect();
+        } catch (e) {}
+        this.filterNode = null;
+      }
+    }
+
+    setAmbientMode(mode) {
+      if (this.mode === mode && this.noiseNode) return;
+      this.mode = mode;
+      if (!this.unlocked) return;
+      this.startAmbient(mode);
+    }
+
+    startAmbient(mode) {
+      this.stopAmbient();
+      if (!this.ctx || mode === 'silent') return;
+
+      // 建立柔和棕噪聲基底（壁爐低鳴或晨風）
+      const bufferSize = this.ctx.sampleRate * 3;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = data[i];
+        data[i] *= 2.8;
+      }
+
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      if (mode === 'fireplace') {
+        filter.type = 'lowpass';
+        filter.frequency.value = 340;
+      } else if (mode === 'chamber') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 180;
+        filter.Q.value = 1.8;
+      } else if (mode === 'boss') {
+        filter.type = 'lowpass';
+        filter.frequency.value = 190;
+      } else if (mode === 'dream') {
+        filter.type = 'bandpass';
+        filter.frequency.value = 310;
+        filter.Q.value = 1.4;
+      } else {
+        // morning breeze
+        filter.type = 'bandpass';
+        filter.frequency.value = 460;
+        filter.Q.value = 0.7;
+      }
+
+      source.connect(filter);
+      filter.connect(this.ambientGain);
+      source.start();
+      this.noiseNode = source;
+      this.filterNode = filter;
+
+      if (mode === 'fireplace') {
+        const schedulePop = () => {
+          if (this.mode !== 'fireplace' || !this.ctx) return;
+          this.playEmberCrackle();
+          this.popTimer = setTimeout(schedulePop, 450 + Math.random() * 1400);
+        };
+        this.popTimer = setTimeout(schedulePop, 700);
+      } else if (mode === 'chamber') {
+        // 第七夜／織夢室極輕微的心電監測脈衝
+        this.monitorTimer = setInterval(() => {
+          if (this.mode !== 'chamber' || !this.ctx || this.bgmVolume <= 0) return;
+          this.playSoftBeep(880, 0.06, 0.045);
+        }, 2200);
+      } else if (mode === 'boss') {
+        // 心魔戰低沉心跳節拍
+        this.monitorTimer = setInterval(() => {
+          if (this.mode !== 'boss' || !this.ctx || this.bgmVolume <= 0) return;
+          this.playSoftBeep(78, 0.14, 0.16);
+        }, 1150);
+      } else if (mode === 'dream') {
+        // 現代入夢遠方微弱鐘鳴／監測音
+        this.monitorTimer = setInterval(() => {
+          if (this.mode !== 'dream' || !this.ctx || this.bgmVolume <= 0) return;
+          this.playSoftBeep(660, 0.09, 0.032);
+        }, 3200);
+      }
+    }
+
+    playEmberCrackle() {
+      if (!this.ctx || this.bgmVolume <= 0) return;
+      const now = this.ctx.currentTime;
+      const dur = 0.018 + Math.random() * 0.025;
+      const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ch.length * 0.35));
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 1800 + Math.random() * 2200;
+      const g = this.ctx.createGain();
+      g.gain.value = (0.06 + Math.random() * 0.08) * this.bgmVolume;
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(now);
+    }
+
+    playSoftBeep(freq, dur, volScale) {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(volScale * this.bgmVolume, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    playTone(freq, { type = 'triangle', duration = 0.16, gain = 0.28, slideTo = null, delay = 0 } = {}) {
+      if (!this.ctx || this.sfxVolume <= 0) return;
+      const start = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, start + duration);
+      }
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gain, start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    }
+
+    playCardHover() {
+      this.playTone(420, { type: 'sine', duration: 0.055, gain: 0.08, slideTo: 520 });
+    }
+
+    playClick() {
+      this.playTone(300, { type: 'triangle', duration: 0.065, gain: 0.14, slideTo: 220 });
+    }
+
+    playTypeTick() {
+      this.playTone(540 + Math.random() * 80, { type: 'sine', duration: 0.022, gain: 0.03 });
+    }
+
+    playCardPlay() {
+      this.playTone(190, { type: 'triangle', duration: 0.11, gain: 0.22, slideTo: 110 });
+    }
+
+    playWin(streak = 1) {
+      const base = 440 * Math.pow(1.06, Math.min(streak - 1, 5));
+      this.playTone(base, { type: 'triangle', duration: 0.26, gain: 0.22 });
+      this.playTone(base * 1.25, { type: 'sine', duration: 0.32, gain: 0.18, delay: 0.07 });
+      if (streak >= 2) {
+        this.playTone(base * 1.5, { type: 'sine', duration: 0.42, gain: 0.2, delay: 0.14 });
+      }
+    }
+
+    playLose() {
+      this.playTone(230, { type: 'sawtooth', duration: 0.18, gain: 0.11, slideTo: 175 });
+      this.playTone(165, { type: 'triangle', duration: 0.26, gain: 0.14, delay: 0.09, slideTo: 135 });
+    }
+
+    playSkill() {
+      this.playTone(330, { type: 'triangle', duration: 0.22, gain: 0.18, slideTo: 660 });
+      this.playTone(495, { type: 'sine', duration: 0.28, gain: 0.15, delay: 0.08 });
+    }
+
+    playDiscovery() {
+      this.playTone(587.33, { type: 'sine', duration: 0.24, gain: 0.18 });
+      this.playTone(880, { type: 'sine', duration: 0.36, gain: 0.2, delay: 0.09 });
+      this.playTone(1174.66, { type: 'triangle', duration: 0.45, gain: 0.16, delay: 0.18 });
+    }
+
+    playChapterBell() {
+      this.playTone(146.83, { type: 'triangle', duration: 0.9, gain: 0.26 });
+      this.playTone(293.66, { type: 'sine', duration: 0.75, gain: 0.14, delay: 0.04 });
+    }
+
+    playBadEnd() {
+      this.playTone(130.81, { type: 'sawtooth', duration: 0.95, gain: 0.14, slideTo: 98 });
+      this.playTone(155.56, { type: 'triangle', duration: 1.1, gain: 0.18, delay: 0.15, slideTo: 116.54 });
+    }
+
+    playPageFlip() {
+      this.playTone(360, { type: 'triangle', duration: 0.08, gain: 0.12, slideTo: 580 });
+      this.playTone(260, { type: 'sine', duration: 0.09, gain: 0.08, delay: 0.04, slideTo: 210 });
+    }
+
+    playGlassCrack(stage = 1) {
+      const pitch = 920 + stage * 190;
+      this.playTone(pitch, { type: 'sawtooth', duration: 0.06, gain: 0.18, slideTo: pitch * 0.45 });
+      this.playTone(pitch * 1.65, { type: 'square', duration: 0.04, gain: 0.12, delay: 0.02, slideTo: 420 });
+    }
+
+    playGlassShatter() {
+      const freqs = [1800, 1420, 1120, 860, 620, 290, 140];
+      freqs.forEach((f, idx) => {
+        this.playTone(f, {
+          type: idx % 2 === 0 ? 'sawtooth' : 'triangle',
+          duration: 0.22 + idx * 0.05,
+          gain: 0.18,
+          delay: idx * 0.025,
+          slideTo: Math.max(65, f * 0.35)
+        });
+      });
+    }
+
+    // Dead by Daylight 風格圓形指針判定音效
+    playCheckAppear() {
+      this.playTone(698.46, { type: 'sine', duration: 0.09, gain: 0.22 });
+      this.playTone(1046.5, { type: 'triangle', duration: 0.14, gain: 0.2, delay: 0.065 });
+    }
+
+    playCheckSuccess() {
+      this.playTone(587.33, { type: 'triangle', duration: 0.18, gain: 0.26 });
+      this.playTone(880, { type: 'sine', duration: 0.28, gain: 0.24, delay: 0.05 });
+      this.playTone(1174.66, { type: 'sine', duration: 0.36, gain: 0.22, delay: 0.1 });
+    }
+
+    playCheckFail() {
+      this.playTone(210, { type: 'sawtooth', duration: 0.16, gain: 0.18, slideTo: 120 });
+      this.playTone(135, { type: 'triangle', duration: 0.28, gain: 0.2, delay: 0.07, slideTo: 85 });
+    }
+  }
+
+  global.LILITH = global.LILITH || {};
+  global.LILITH.AudioEngine = AudioEngine;
+})(typeof window !== 'undefined' ? window : globalThis);
