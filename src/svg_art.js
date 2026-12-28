@@ -166,48 +166,81 @@
       </svg>`;
   }
 
-  // 夜晚場景特殊前景（第 6 夜鐵欄剪影、第 7 夜織夢室管線與青色脈衝、第 8 夜舞會拱門）
+  // 夜晚場景特殊前景（Studio TRIGGER 銳利極簡剪影向量：第 6 夜監牢尖槍鐵欄、第 7 夜織夢室稜角管線與碎鏡脈衝、第 8 夜舞會尖拱與落瓣）
   function nightOverlaySVG(sceneKey) {
     if (sceneKey === 'cell') {
       return `
         <svg class="scene-arch-svg cell-bars" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
           <g fill="#0a080c">
-            <rect x="46" y="0" width="22" height="900"/>
-            <rect x="164" y="0" width="20" height="900"/>
-            <rect x="282" y="0" width="16" height="900" opacity="0.88"/>
-            <rect x="1302" y="0" width="16" height="900" opacity="0.88"/>
-            <rect x="1416" y="0" width="20" height="900"/>
-            <rect x="1532" y="0" width="22" height="900"/>
-            <rect x="0" y="96" width="330" height="16"/>
-            <rect x="1270" y="96" width="330" height="16"/>
+            <!-- 左右不對稱透視粗鐵欄與哥德尖槍飾 -->
+            <polygon points="32,0 64,0 58,900 24,900"/>
+            <polygon points="148,0 174,0 168,900 142,900"/>
+            <polygon points="260,0 278,0 274,900 256,900" opacity="0.86"/>
+            <polygon points="1322,0 1340,0 1344,900 1326,900" opacity="0.86"/>
+            <polygon points="1426,0 1452,0 1458,900 1432,900"/>
+            <polygon points="1536,0 1568,0 1576,900 1542,900"/>
+            <!-- 橫向斷裂鎖鏈剪影橫樑 -->
+            <polygon points="0,84 316,96 308,116 0,108"/>
+            <polygon points="1600,84 1284,96 1292,116 1600,108"/>
+            <!-- 尖槍菱形槍頭剪影 -->
+            <polygon points="48,136 30,104 48,72 66,104"/>
+            <polygon points="161,134 146,104 161,76 176,104"/>
+            <polygon points="1439,134 1424,104 1439,76 1454,104"/>
+            <polygon points="1552,136 1534,104 1552,72 1570,104"/>
+          </g>
+          <!-- 極細緋紅銳邊反光（呼應 TRIGGER 高反差） -->
+          <g fill="#d91e18" opacity="0.72">
+            <polygon points="62,0 66,0 60,900 57,900"/>
+            <polygon points="1534,0 1538,0 1543,900 1540,900"/>
+            <polygon points="0,108 308,116 306,120 0,112"/>
+            <polygon points="1600,108 1292,116 1294,120 1600,112"/>
           </g>
         </svg>`;
     }
     if (sceneKey === 'chamber') {
       return `
         <svg class="scene-arch-svg chamber-pipes" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
-          <g fill="none" stroke="#0a080c" stroke-width="14">
-            <path d="M0 110 C130 140, 210 70, 310 0"/>
-            <path d="M0 175 C160 220, 260 120, 380 0"/>
-            <path d="M1600 120 C1460 160, 1370 80, 1260 0"/>
-            <path d="M1600 220 C1480 260, 1410 190, 1340 0"/>
+          <!-- 銳利幾何切角意識管線剪影（去圓滑曲線，統一 TRIGGER 俐落折線語言） -->
+          <g fill="#0a080c">
+            <polygon points="0,0 320,0 245,96 112,132 0,118"/>
+            <polygon points="0,152 138,166 268,122 365,0 392,0 282,140 142,188 0,176"/>
+            <polygon points="1600,0 1280,0 1355,96 1488,132 1600,118"/>
+            <polygon points="1600,152 1462,166 1332,122 1235,0 1208,0 1318,140 1458,188 1600,176"/>
           </g>
-          <g stroke="#38e8ff" stroke-width="3" fill="none" opacity="0.85">
-            <polyline class="cyan-wave" points="1310,180 1350,180 1368,144 1384,212 1402,166 1420,180 1545,180"/>
-            <circle cx="1490" cy="126" r="5" fill="#38e8ff"/>
-            <circle cx="1515" cy="126" r="5" fill="#38e8ff" opacity="0.5"/>
-            <line x1="22" y1="210" x2="112" y2="210"/>
-            <circle cx="122" cy="210" r="4" fill="#38e8ff"/>
+          <!-- 精神世界電光青碎鏡折線與心電脈衝 -->
+          <g fill="none" stroke="#38e8ff" stroke-width="3" opacity="0.88">
+            <polyline class="cyan-wave" points="1318,214 1364,214 1382,174 1398,248 1418,196 1434,214 1564,214"/>
+            <polyline points="0,148 136,162 266,118 360,0"/>
+            <polyline points="1600,148 1464,162 1334,118 1240,0"/>
+          </g>
+          <g fill="#38e8ff" opacity="0.9">
+            <polygon points="1496,154 1506,164 1496,174 1486,164"/>
+            <polygon points="1528,158 1534,164 1528,170 1522,164" opacity="0.55"/>
+            <polygon points="96,214 106,224 96,234 86,224"/>
+          </g>
+          <g fill="#f2efe9" opacity="0.85">
+            <polygon points="1248,58 1272,44 1262,74"/>
+            <polygon points="348,62 326,48 336,78"/>
           </g>
         </svg>`;
     }
     if (sceneKey === 'ballroom') {
       return `
         <svg class="scene-arch-svg ballroom-arch" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0 L280 0 C170 190, 140 360, 0 520 Z" fill="#0a080c" opacity="0.82"/>
-          <path d="M1600 0 L1320 0 C1430 190, 1460 360, 1600 520 Z" fill="#0a080c" opacity="0.82"/>
-          <path d="M0 0 L240 0 C145 170, 118 330, 0 470 Z" fill="none" stroke="#f2efe9" stroke-width="3" opacity="0.45"/>
-          <path d="M1600 0 L1360 0 C1455 170, 1482 330, 1600 470 Z" fill="none" stroke="#f2efe9" stroke-width="3" opacity="0.45"/>
+          <!-- 哥德尖拱剪紙大剪影（俐落幾何切面＋緋紅銳線＋極簡浮瓣剪影） -->
+          <path d="M0 0 L330 0 L240 124 L152 276 L72 440 L0 548 Z" fill="#0a080c" opacity="0.9"/>
+          <path d="M1600 0 L1270 0 L1360 124 L1448 276 L1528 440 L1600 548 Z" fill="#0a080c" opacity="0.9"/>
+          <path d="M294 0 L212 114 L126 264 L52 420 L0 500" fill="none" stroke="#d91e18" stroke-width="4.5"/>
+          <path d="M1306 0 L1388 114 L1474 264 L1548 420 L1600 500" fill="none" stroke="#d91e18" stroke-width="4.5"/>
+          <path d="M266 0 L188 108 L104 252 L34 402 L0 458" fill="none" stroke="#f2efe9" stroke-width="2" opacity="0.55"/>
+          <path d="M1334 0 L1412 108 L1496 252 L1566 402 L1600 458" fill="none" stroke="#f2efe9" stroke-width="2" opacity="0.55"/>
+          <!-- 角落極簡剪影玫瑰瓣點綴 -->
+          <g fill="#d91e18">
+            <polygon points="172,188 194,174 202,196 180,206"/>
+            <polygon points="1428,188 1406,174 1398,196 1420,206"/>
+            <polygon points="94,358 114,348 118,366 98,372" fill="#f2efe9" opacity="0.8"/>
+            <polygon points="1506,358 1486,348 1482,366 1502,372" fill="#f2efe9" opacity="0.8"/>
+          </g>
         </svg>`;
     }
     return '';

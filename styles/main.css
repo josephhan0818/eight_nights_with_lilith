@@ -5097,19 +5097,271 @@ button:disabled {
 
 
 /* ==========================================================================
-   17. TRIGGER 平塗極簡剪影 UI 美術套件全面整合（27 項去背無損 WebP）
+   17. TRIGGER 極簡剪影統一視覺系統（零白邊・零拉伸變形・精準安全留白・全框體一致性）
    ========================================================================== */
 
-/* 17.1 主選單與真結局分歧：斜切極簡剪影緞帶（常態／懸停無縫反轉） */
+/* 17.0 全遊戲統一 TRIGGER 斜切剪影框系統（第一夜／第二夜頂欄、白天／夢境頂欄、心動值、按鈕、遺留物、彈窗） */
+.title-kicker,
+.hud-badge-cluster,
+.day-badge-cluster,
+.dream-badge-cluster,
+.hud-heart-box,
+.hud-deck-pill,
+.day-progress-pill,
+#night-clue-banner,
+.skill-rail-label,
+.skill-btn,
+.night-cue-card,
+.hud-btn,
+.primary-action-btn,
+.secondary-action-btn,
+.early-settle-btn,
+.day-night-fab,
+.dev-title-btn,
+.hotspot-label,
+.dream-choice-btn,
+.vn-choice-btn {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 夜晚頂部「第一夜／第二夜…」章節框（統一斜切墨黑剪影＋緋紅主切邊＋紫灰細邊） */
+.hud-badge-cluster {
+  position: relative;
+  padding: 6px 22px 6px 14px;
+  background: #0a080c;
+  border: 2px solid #5c1b8a;
+  border-left: 6px solid var(--crimson);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  filter: drop-shadow(4px 4px 0 #0a080c);
+}
+
+#screen-night.boss-mode .hud-badge-cluster {
+  background: #1a050b;
+  border-color: #ff2a40;
+  border-left-color: #ff2a40;
+}
+
+/* 白天頂部「第一日・晨光大廳」章節框（對齊 ui-dialogue-day 深灰紫＋俐落純白斜切） */
+.day-badge-cluster {
+  position: relative;
+  padding: 6px 22px 6px 14px;
+  background: #1b1626;
+  border: 2px solid #9b92b0;
+  border-left: 6px solid #f2efe9;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  filter: drop-shadow(4px 4px 0 #0a080c);
+}
+
+/* 入夢頂部「DREAM 1 / 6」章節框（對齊 ui-dialogue-dream 午夜藍＋電光青碎鏡切邊） */
+.dream-badge-cluster {
+  position: relative;
+  padding: 6px 22px 6px 14px;
+  background: #0e1522;
+  border: 2px solid #6b88a8;
+  border-left: 6px solid var(--cyan);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  filter: drop-shadow(4px 4px 0 #0a080c);
+}
+
+.dream-badge {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  padding: 4px 14px 4px 10px;
+  background: var(--cyan);
+  color: #0a080c;
+}
+
+/* 總心動值＆今晚滿意度斜切框 */
+.hud-heart-box {
+  padding: 7px 20px 7px 16px;
+  background: #0a080c;
+  border: 2px solid #5c1b8a;
+  border-left: 5px solid #9d4edd;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  filter: drop-shadow(4px 4px 0 #0a080c);
+}
+
+.hud-deck-pill,
+.day-progress-pill {
+  padding: 7px 16px 7px 14px;
+  background: #0a080c;
+  border: 2px solid #5c1b8a;
+  border-left: 4px solid var(--gold);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  filter: drop-shadow(3px 3px 0 #0a080c);
+}
+
+.day-progress-pill {
+  background: #1b1626;
+  border-color: #9b92b0;
+  border-left-color: var(--cyan);
+}
+
+/* 標題 Kicker、深夜橫幅、遺留物列、操作按鈕全數統一 TRIGGER 斜切語彙 */
+.title-kicker {
+  padding: 6px 20px 6px 14px;
+  background: #0a080c;
+  border: 2px solid var(--crimson);
+  border-left: 6px solid var(--crimson);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  filter: drop-shadow(4px 4px 0 #0a080c);
+}
+
+#night-clue-banner {
+  padding: 6px 24px;
+  background: #0a080c;
+  border: 2px solid var(--crimson);
+  border-left: 6px solid var(--crimson);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  filter: drop-shadow(4px 4px 0 #0a080c);
+}
+
+.hud-btn,
+.dev-title-btn {
+  padding: 7px 17px 7px 14px;
+  background: #0a080c;
+  border: 2px solid var(--crimson);
+  border-left: 5px solid var(--crimson);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  filter: drop-shadow(3px 3px 0 #0a080c);
+}
+
+.primary-action-btn,
+.day-night-fab {
+  padding: 9px 24px 9px 18px;
+  background: var(--crimson);
+  border: 2px solid #f2efe9;
+  border-left: 6px solid #0a080c;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  filter: drop-shadow(4px 4px 0 #0a080c);
+}
+
+.secondary-action-btn,
+.early-settle-btn {
+  padding: 7px 16px 7px 13px;
+  background: #0a080c;
+  border: 2px solid #725194;
+  border-left: 4px solid #9d4edd;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  filter: drop-shadow(3px 3px 0 #0a080c);
+}
+
+.early-settle-btn.satisfied {
+  background: #2f1b05;
+  border-color: var(--gold);
+  border-left-color: var(--gold);
+}
+
+.skill-rail-label {
+  padding: 4px 14px 4px 10px;
+  background: #0a080c;
+  border: 1.5px solid #5c1b8a;
+  border-left: 4px solid var(--crimson);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.skill-btn {
+  padding: 8px 16px 8px 10px;
+  background: #0a080c;
+  border: 2px solid #5c1b8a;
+  border-left: 5px solid var(--crimson);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  filter: drop-shadow(4px 4px 0 #0a080c);
+}
+
+.hotspot-label {
+  padding: 5px 16px 5px 12px;
+  background: #0a080c;
+  border: 2px solid var(--crimson);
+  border-left: 5px solid var(--crimson);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  filter: drop-shadow(3px 4px 0 #0a080c);
+}
+
+.hotspot-pin.inspected .hotspot-label {
+  border-color: var(--cyan);
+  border-left-color: var(--cyan);
+}
+
+/* 正中央主角回應選項鈕（統一 TRIGGER 純平斜切剪影，去漸層） */
+.vn-choice-btn {
+  background: #0a080c;
+  border: 2px solid var(--cyan);
+  border-left: 7px solid var(--crimson);
+  border-right: 7px solid var(--crimson);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  filter: drop-shadow(0 8px 18px rgba(4, 3, 10, 0.8));
+}
+
+.vn-choice-btn:hover,
+.vn-choice-btn:focus-visible {
+  background: #162a3d;
+  border-color: #f2efe9;
+  border-left-color: var(--cyan);
+  border-right-color: var(--cyan);
+  box-shadow: none;
+}
+
+#overlay-vn-choice.theme-wake .vn-choice-btn {
+  background: #f5f7fa;
+  border: 2px solid #228be6;
+  border-left: 7px solid #134a73;
+  border-right: 7px solid #134a73;
+  filter: drop-shadow(4px 5px 0 rgba(19, 74, 115, 0.45));
+  box-shadow: none;
+}
+
+/* 動態高度彈窗（確認框、遺留物解鎖、邀請函獎勵、規則抽屜、教學卡、結局卡）：統一 TRIGGER 切角黑框，絕不拉伸圖片 */
+.confirm-card,
+.skill-unlock-card,
+.meta-reward-card,
+#rules-drawer,
+.tutorial-coach,
+.escape-card {
+  position: relative;
+  background: #0d0814 !important;
+  border: 2.5px solid var(--crimson) !important;
+  border-left: 7px solid var(--crimson) !important;
+  box-shadow: none !important;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  filter: drop-shadow(6px 8px 0 #0a080c);
+}
+
+.confirm-card::before,
+.skill-unlock-card::before,
+.meta-reward-card::before {
+  display: none !important;
+}
+
+.skill-unlock-card {
+  border-color: var(--cyan) !important;
+  border-left-color: var(--cyan) !important;
+}
+
+.tutorial-coach {
+  border-color: var(--cyan) !important;
+  border-left-color: var(--cyan) !important;
+}
+
+/* 17.1 主選單斜切緞帶（嚴格鎖定原圖 1042×191 = 5.455:1，0% 拉伸變形，文字嚴格落在純色安全區 29.5%–91.5%） */
 .ribbon-btn {
-  min-width: 368px;
-  padding: 15px 40px 15px 112px;
-  background: url('../assets/ui/ui-menu-ribbon-idle.webp') center / 100% 100% no-repeat;
+  width: 404px;
+  min-width: 404px;
+  height: 74px;
+  gap: 10px;
+  padding: 0 38px 0 124px;
+  background: url('../assets/ui/ui-menu-ribbon-idle.webp') center / contain no-repeat;
   border: none;
   box-shadow: none;
   clip-path: none;
   filter: drop-shadow(4px 5px 0 #0a080c);
   transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.ribbon-btn .btn-sub {
+  white-space: nowrap;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
 }
 
 .ribbon-btn .btn-rose-slot {
@@ -5118,7 +5370,7 @@ button:disabled {
 
 .ribbon-btn:hover:not(:disabled),
 .ribbon-btn:focus-visible:not(:disabled) {
-  background: url('../assets/ui/ui-menu-ribbon-hover.webp') center / 100% 100% no-repeat;
+  background: url('../assets/ui/ui-menu-ribbon-hover.webp') center / contain no-repeat;
   border: none;
   transform: translateX(8px);
   filter: drop-shadow(5px 6px 0 #0a080c);
@@ -5126,10 +5378,10 @@ button:disabled {
 }
 
 .ribbon-btn.meta-night6-btn {
-  background: url('../assets/ui/ui-menu-ribbon-hover.webp') center / 100% 100% no-repeat;
+  background: url('../assets/ui/ui-menu-ribbon-hover.webp') center / contain no-repeat;
   border: none;
   animation: none;
-  filter: drop-shadow(0 0 12px rgba(217, 30, 24, 0.72)) drop-shadow(4px 5px 0 #0a080c);
+  filter: drop-shadow(0 0 10px rgba(217, 30, 24, 0.72)) drop-shadow(4px 5px 0 #0a080c);
 }
 
 .ribbon-btn:disabled {
@@ -5137,116 +5389,229 @@ button:disabled {
   filter: grayscale(0.75) brightness(0.72) drop-shadow(3px 4px 0 #0a080c);
 }
 
-.choice-ribbon {
-  min-width: min(580px, 86vw);
-  max-width: min(660px, 88vw);
-  padding: 18px 46px 18px 116px;
+/* 真結局雙行大選項改採同語彙斜切 CSS 剪影框（絕不把 5.45:1 細緞帶垂直拉壞！） */
+.ribbon-btn.choice-ribbon {
+  width: min(600px, 86vw);
+  min-width: min(520px, 86vw);
+  height: auto;
+  max-width: min(640px, 88vw);
+  padding: 16px 34px 16px 26px;
+  background: #0a080c;
+  border: 2.5px solid var(--crimson);
+  border-left: 8px solid var(--crimson);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
 }
 
-.choice-ribbon .choice-ribbon-top svg {
-  display: none;
+.ribbon-btn.choice-ribbon:hover:not(:disabled),
+.ribbon-btn.choice-ribbon:focus-visible:not(:disabled) {
+  background: #3d0918;
+  border-color: #f2efe9;
+  border-left-color: #f2efe9;
 }
 
-.choice-ribbon .choice-ribbon-sub {
-  padding-left: 0;
+.ribbon-btn.choice-ribbon .choice-ribbon-top svg {
+  display: inline-block;
 }
 
-.choice-ribbon.forbidden-choice {
-  background: url('../assets/ui/ui-menu-ribbon-hover.webp') center / 100% 100% no-repeat;
-  border: none;
+.ribbon-btn.choice-ribbon .choice-ribbon-sub {
+  padding-left: 36px;
 }
 
-.choice-ribbon.locked-choice,
-.choice-ribbon.locked-choice:hover {
-  background: url('../assets/ui/ui-menu-ribbon-idle.webp') center / 100% 100% no-repeat;
-  border: none;
-  opacity: 0.48;
-  filter: grayscale(0.95) brightness(0.6);
+.ribbon-btn.choice-ribbon.forbidden-choice {
+  background: #280612;
+  border-color: var(--crimson);
 }
 
-/* 17.2 夜晚／白天／夢境對話框（獨立 ::before 承載極簡剪影邊框，確保字距留白乾淨） */
+.ribbon-btn.choice-ribbon.locked-choice,
+.ribbon-btn.choice-ribbon.locked-choice:hover {
+  background: #120d18;
+  border-color: #4b3d59;
+  border-left-color: #4b3d59;
+  opacity: 0.5;
+  filter: grayscale(0.85);
+}
+
+/* 17.2 夜晚／白天／夢境對話框（嚴格鎖定原圖長寬比 contain，文字與按鈕 100% 留在純暗中心安全區） */
 #dialogue-panel,
 #credits-dialogue-box,
 #day-dialogue,
 .dream-stage-card {
-  background: transparent;
-  border: none;
-  box-shadow: none;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   isolation: isolate;
+  display: flex;
+  flex-direction: column;
 }
 
-#dialogue-panel {
-  padding: 24px 108px 22px 76px;
+/* 夜晚對話框：ui-dialogue-night.webp (1855×444 = 4.178:1)
+   實測安全區：top 20%, bottom 18%, left 19%, right 22% */
+#dialogue-panel,
+#credits-dialogue-box {
+  width: min(920px, 94vw);
+  aspect-ratio: 1855 / 444;
+  padding: 40px 212px 38px 180px;
+}
+
+#screen-night.has-hand #dialogue-panel {
+  bottom: 232px;
+}
+
+#screen-night:not(.has-hand) #dialogue-panel {
+  bottom: 34px;
 }
 
 #dialogue-panel::before,
 #credits-dialogue-box::before {
   content: "";
   position: absolute;
-  inset: -16px -44px -16px -44px;
+  inset: 0;
   z-index: -1;
-  background: url('../assets/ui/ui-dialogue-night.webp') center / 100% 100% no-repeat;
+  background: url('../assets/ui/ui-dialogue-night.webp') center / contain no-repeat;
   filter: drop-shadow(0 10px 22px rgba(4, 3, 10, 0.78));
   pointer-events: none;
-}
-
-#screen-night.boss-mode #dialogue-panel {
-  background: transparent;
-  border: none;
 }
 
 #screen-night.boss-mode #dialogue-panel::before {
   filter: drop-shadow(0 0 18px rgba(255, 42, 64, 0.6)) drop-shadow(0 10px 22px rgba(4, 3, 10, 0.84));
 }
 
-#credits-dialogue-box {
-  padding: 22px 104px 18px 74px;
+#dialogue-panel .dialogue-top-row,
+#credits-dialogue-box .dialogue-top-row {
+  position: absolute;
+  top: 2px;
+  left: 19.2%;
+  margin: 0;
+  z-index: 3;
 }
 
+#dialogue-panel .dialogue-text,
+#credits-dialogue-box .dialogue-text {
+  font-size: 18px;
+  line-height: 1.54;
+  min-height: 52px;
+  max-height: 92px;
+  overflow-y: auto;
+}
+
+#dialogue-panel .dialogue-bottom-row,
+#credits-dialogue-box .dialogue-bottom-row {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* 白天對話框：ui-dialogue-day.webp (1519×305 = 4.980:1)
+   實測安全區：top 16%, bottom 20%, left 14%, right 24% */
 #day-dialogue {
-  padding: 24px 118px 20px 112px;
+  width: min(920px, 94vw);
+  aspect-ratio: 1519 / 305;
+  padding: 32px 224px 36px 136px;
 }
 
 #day-dialogue::before {
   content: "";
   position: absolute;
-  inset: -14px -48px -14px -48px;
+  inset: 0;
   z-index: -1;
-  background: url('../assets/ui/ui-dialogue-day.webp') center / 100% 100% no-repeat;
+  background: url('../assets/ui/ui-dialogue-day.webp') center / contain no-repeat;
   filter: drop-shadow(0 10px 20px rgba(8, 6, 14, 0.72));
   pointer-events: none;
 }
 
+#day-dialogue .dialogue-top-row {
+  position: absolute;
+  top: -8px;
+  left: 14.5%;
+  margin: 0;
+  z-index: 3;
+}
+
+#day-dialogue .dialogue-text {
+  font-size: 18px;
+  line-height: 1.52;
+  min-height: 48px;
+  max-height: 76px;
+  overflow-y: auto;
+}
+
+#day-dialogue .dialogue-bottom-row {
+  margin-top: auto;
+}
+
+/* 夢境對話框：ui-dialogue-dream.webp (1817×447 = 4.065:1)
+   實測安全區：top 14%, bottom 16%, left 16%, right 16% */
 .dream-stage-card {
-  padding: 26px 98px 22px 108px;
+  width: min(920px, 94vw);
+  aspect-ratio: 1817 / 447;
+  padding: 32px 152px 36px 152px;
+  gap: 8px;
 }
 
 .dream-stage-card::before {
   content: "";
   position: absolute;
-  inset: -16px -46px -16px -46px;
+  inset: 0;
   z-index: -1;
-  background: url('../assets/ui/ui-dialogue-dream.webp') center / 100% 100% no-repeat;
+  background: url('../assets/ui/ui-dialogue-dream.webp') center / contain no-repeat;
   filter: drop-shadow(0 10px 22px rgba(4, 8, 16, 0.8));
   pointer-events: none;
 }
 
 .dream-card-top {
-  border-bottom-color: rgba(159, 176, 196, 0.25);
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid rgba(159, 176, 196, 0.24);
 }
 
-/* 17.3 說話者名牌底座（保留角色分色濾鏡，僅染底圖不染文字） */
+.dream-prose {
+  font-size: 17.5px;
+  line-height: 1.55;
+  min-height: 48px;
+  max-height: 82px;
+  overflow-y: auto;
+}
+
+.dream-choice-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dream-choice-btn {
+  padding: 8px 12px;
+  background: #131c2b;
+  border: 2px solid #6b88a8;
+  border-left: 4px solid var(--cyan);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  filter: drop-shadow(3px 3px 0 #0a080c);
+}
+
+.dream-choice-label {
+  font-size: 14px;
+}
+
+.dream-stage-card .dialogue-bottom-row {
+  margin-top: auto;
+}
+
+/* 17.3 說話者名牌底座（嚴格鎖定原圖 937×149 = 6.289:1，玫瑰永不壓扁！） */
 .nameplate-brush,
 .dream-speaker-tag {
   position: relative;
   z-index: 1;
   isolation: isolate;
+  width: 226px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
   clip-path: none !important;
-  padding: 7px 34px 7px 46px;
+  padding: 2px 30px 6px 56px;
+  font-size: 15px;
   color: #fff5f8;
+  white-space: nowrap;
   text-shadow: 1px 1px 0 #0a080c;
 }
 
@@ -5254,9 +5619,9 @@ button:disabled {
 .dream-speaker-tag::before {
   content: "";
   position: absolute;
-  inset: -4px -10px -4px -6px;
+  inset: 0;
   z-index: -1;
-  background: url('../assets/ui/ui-nameplate-frame.webp') center / 100% 100% no-repeat;
+  background: url('../assets/ui/ui-nameplate-frame.webp') left center / contain no-repeat;
   filter: drop-shadow(3px 3px 0 #0a080c);
   pointer-events: none;
 }
@@ -5291,7 +5656,7 @@ button:disabled {
   filter: brightness(0.62) contrast(1.25) drop-shadow(0 0 8px rgba(217, 30, 24, 0.65));
 }
 
-/* 17.4 頂部 HUD：月相框、太陽徽章、總心動玫瑰紋章、滿意度剪影愛心與今晚主題徽章 */
+/* 17.4 頂部 HUD：月相框、太陽徽章、總心動玫瑰紋章、滿意度剪影愛心與「今晚偏愛」圓章條（嚴格 3.665:1） */
 .ui-moon-badge,
 .ui-sun-badge {
   position: relative;
@@ -5357,23 +5722,42 @@ button:disabled {
   filter: drop-shadow(0 0 6px rgba(217, 30, 24, 0.55)) drop-shadow(1px 2px 0 #0a080c);
 }
 
+/* 今晚主題徽章：ui-theme-seal-frame.webp (854×233 = 3.665:1)，實測純黑安全區 left 35.1%, right 10.9% */
 .hud-theme-badge {
   position: relative;
   isolation: isolate;
+  width: 242px;
+  height: 66px;
+  padding: 12px 26px 10px 88px;
+  gap: 7px;
+  justify-content: flex-start;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
-  padding: 10px 28px 10px 96px;
+  flex-shrink: 0;
 }
 
 .hud-theme-badge::before {
   content: "";
   position: absolute;
-  inset: -6px -10px -6px -6px;
+  inset: 0;
   z-index: -1;
-  background: url('../assets/ui/ui-theme-seal-frame.webp') center / 100% 100% no-repeat;
+  background: url('../assets/ui/ui-theme-seal-frame.webp') left center / contain no-repeat;
   filter: drop-shadow(3px 4px 0 #0a080c);
   pointer-events: none;
+}
+
+.hud-theme-kicker {
+  font-size: 10px;
+  padding-right: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hud-theme-val {
+  font-size: 16.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .hud-theme-badge.suit-黑暗::before { filter: drop-shadow(0 0 8px rgba(157, 78, 221, 0.5)) drop-shadow(3px 4px 0 #0a080c); }
@@ -5381,7 +5765,7 @@ button:disabled {
 .hud-theme-badge.suit-溫暖::before { filter: drop-shadow(0 0 8px rgba(255, 143, 163, 0.5)) drop-shadow(3px 4px 0 #0a080c); }
 .hud-theme-badge.suit-荒謬::before { filter: drop-shadow(0 0 8px rgba(245, 194, 73, 0.55)) drop-shadow(3px 4px 0 #0a080c); }
 
-/* 17.5 左側遺留物剪影圖示與右側無變形哥德書籤掛飾 */
+/* 17.5 左側遺留物剪影圖示與右側無變形哥德書籤話題牌 */
 .ui-relic-icon {
   object-fit: contain;
   display: block;
@@ -5393,11 +5777,18 @@ button:disabled {
   position: fixed;
   top: 118px;
   padding: 15px 18px 16px 22px;
-  background: rgba(10, 8, 12, 0.94);
+  background: #0a080c;
   border: 2.5px solid var(--crimson);
-  box-shadow: 6px 6px 0 var(--ink);
+  border-right: 6px solid var(--crimson);
+  clip-path: none;
+  filter: drop-shadow(5px 6px 0 #0a080c);
   overflow: visible;
 }
+
+.night-cue-card.suit-黑暗 { background: #1d0934; border-color: var(--suit-dark); }
+.night-cue-card.suit-浪漫 { background: #3b0817; border-color: var(--suit-romance); }
+.night-cue-card.suit-溫暖 { background: #3a1128; border-color: var(--suit-warm); }
+.night-cue-card.suit-荒謬 { background: #332605; border-color: var(--suit-absurd); }
 
 .night-cue-card::before {
   content: "";
@@ -5412,30 +5803,59 @@ button:disabled {
   z-index: 2;
 }
 
-/* 17.6 四大花色剪影故事牌卡框、王牌金光疊層與前景開啟故事書 */
+/* 17.6 四大花色剪影故事牌卡框（嚴格鎖定原圖縱向書本比例 ~0.64:1，contain 零拉伸＋文字避開書脊與右上花色剪影） */
+#hand-dock {
+  height: 226px;
+  padding-bottom: 8px;
+}
+
 .story-card {
-  width: 170px;
-  min-height: 194px;
-  padding: 16px 36px 14px 28px;
+  width: 150px;
+  height: 228px;
+  min-height: 228px;
+  padding: 16px 13px 30px 28px;
+  gap: 5px;
   border: none !important;
   box-shadow: none !important;
   background-color: transparent !important;
-  background-position: center;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
   filter: drop-shadow(3px 5px 0 #0a080c);
   overflow: visible;
 }
 
+.story-card.suit-黑暗 { background: url('../assets/ui/ui-card-dark.webp') center / contain no-repeat !important; }
+.story-card.suit-浪漫 { background: url('../assets/ui/ui-card-romance.webp') center / contain no-repeat !important; }
+.story-card.suit-溫暖 { background: url('../assets/ui/ui-card-warm.webp') center / contain no-repeat !important; }
+.story-card.suit-荒謬 { background: url('../assets/ui/ui-card-absurd.webp') center / contain no-repeat !important; }
+
+/* 左上角僅放星數與極簡程度標籤（寬度嚴格限於左側 56%，完整讓出右上角花色剪影玫瑰／鑰匙／殘月／燭火！） */
+.story-card .card-head {
+  max-width: 58%;
+  min-height: 54px;
+  padding-bottom: 4px;
+  border-bottom: 1.5px solid rgba(242, 239, 233, 0.24);
+  gap: 2px;
+}
+
+.story-card .card-pips {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
 .story-card .card-tier-tag {
-  font-size: 11.5px;
+  font-size: 10.5px;
   line-height: 1.25;
 }
 
-.story-card.suit-黑暗 { background: url('../assets/ui/ui-card-dark.webp') center / 100% 100% no-repeat !important; }
-.story-card.suit-浪漫 { background: url('../assets/ui/ui-card-romance.webp') center / 100% 100% no-repeat !important; }
-.story-card.suit-溫暖 { background: url('../assets/ui/ui-card-warm.webp') center / 100% 100% no-repeat !important; }
-.story-card.suit-荒謬 { background: url('../assets/ui/ui-card-absurd.webp') center / 100% 100% no-repeat !important; }
+.story-card .card-title {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.28;
+}
+
+.story-card .card-line {
+  font-size: 11px;
+  line-height: 1.4;
+}
 
 .story-card.legal {
   outline: none !important;
@@ -5445,8 +5865,8 @@ button:disabled {
 .story-card.trump-glow::after {
   content: "";
   position: absolute;
-  inset: -8px;
-  background: url('../assets/ui/ui-card-trump-overlay.webp') center / 100% 100% no-repeat;
+  inset: -6px;
+  background: url('../assets/ui/ui-card-trump-overlay.webp') center / contain no-repeat;
   pointer-events: none;
   z-index: 4;
 }
@@ -5466,7 +5886,7 @@ button:disabled {
   filter: brightness(0.54) saturate(0.72) drop-shadow(2px 4px 0 #0a080c);
 }
 
-/* 原 2K 舞台底圖前景已內建故事書，舞台下方不再重複疊加遮擋；改以完整比例 100% 呈現於規則書頂部紋章 */
+/* 原 2K 舞台底圖前景已內建故事書，舞台下方不再重複疊加；改以完整比例呈現於規則書頂部紋章 */
 .stage-book-ornament {
   display: none !important;
 }
@@ -5480,7 +5900,7 @@ button:disabled {
   pointer-events: none;
 }
 
-/* 17.7 DBD 精神世界判定環（極簡剪影星環＋對準圓心軌道與 78% 樞軸指針） */
+/* 17.7 DBD 精神世界判定環（極簡剪影星環＋中央護盤＋精準樞軸指針） */
 .skill-check-dial {
   width: 268px;
   height: 268px;
@@ -5555,7 +5975,7 @@ button:disabled {
   box-shadow: 0 0 16px rgba(0, 0, 0, 0.88);
 }
 
-/* 17.8 白天探索極簡剪影星芒標記 */
+/* 17.8 白天探索極簡剪影星芒標記（1:1 零白邊） */
 .hotspot-beacon {
   width: 58px;
   height: 58px;
@@ -5591,44 +6011,51 @@ button:disabled {
   filter: hue-rotate(178deg) brightness(0.95) drop-shadow(2px 3px 0 #0a080c);
 }
 
-/* 17.9 系統彈窗極簡古書剪影框 */
-.modal-box,
-.confirm-card,
-.skill-unlock-card,
-.meta-reward-card {
+/* 17.9 系統主彈窗：嚴格鎖定 ui-modal-grimoire-frame.webp (1335×808 = 1.652:1) 零變形＋避讓右上紅書籤 */
+.modal-box {
   position: relative;
   isolation: isolate;
+  width: min(860px, 92vw);
+  aspect-ratio: 1335 / 808;
+  max-height: 86vh;
+  padding: 56px 76px 60px 76px;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
-.modal-box {
-  padding: 22px 28px 24px;
-}
-
-.modal-box::before,
-.confirm-card::before,
-.skill-unlock-card::before,
-.meta-reward-card::before {
+.modal-box::before {
   content: "";
   position: absolute;
-  inset: -14px -20px;
+  inset: 0;
   z-index: -1;
-  background: url('../assets/ui/ui-modal-grimoire-frame.webp') center / 100% 100% no-repeat;
+  background: url('../assets/ui/ui-modal-grimoire-frame.webp') center / contain no-repeat;
   filter: drop-shadow(0 14px 28px rgba(4, 3, 10, 0.86));
   pointer-events: none;
 }
 
+/* 白天對話開啟時暫時隱去場景探索標記，避免標籤被對話框切半；關閉對話框進入探索即 100% 清晰浮現 */
+#screen-day:has(#day-dialogue:not(.hidden)) #day-hotspots {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+#day-hotspots {
+  transition: opacity 0.2s ease;
+}
+
 .modal-header {
-  background: rgba(10, 8, 12, 0.72);
+  margin-right: 92px;
+  padding: 8px 12px;
+  background: transparent;
   border-bottom: 2px solid var(--crimson);
 }
 
-.confirm-card,
-.skill-unlock-card,
-.meta-reward-card {
-  padding: 28px 34px;
+.modal-body {
+  padding: 16px 14px 12px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .skill-unlock-icon {
@@ -5636,43 +6063,101 @@ button:disabled {
   border: 2px solid var(--crimson);
 }
 
-/* 17.10 手機橫式專屬：同步精修 27 項 TRIGGER 剪影素材尺寸與留白 */
+/* 17.10 手機橫式專屬：嚴格維持原圖長寬比（零壓扁）與安全留白 */
 @media (orientation: landscape) and (max-height: 540px),
        (orientation: landscape) and (max-width: 960px) and (pointer: coarse) {
   .ribbon-btn {
-    min-width: 262px;
-    padding: 8px 24px 8px 72px;
-    font-size: 13.5px;
+    width: 256px;
+    min-width: 256px;
+    height: 47px;
+    padding: 0 24px 0 80px;
+    font-size: 13px;
     filter: drop-shadow(3px 3px 0 #0a080c);
   }
-  .choice-ribbon {
-    min-width: min(480px, 84vw);
-    max-width: min(540px, 86vw);
-    padding: 10px 28px 10px 76px;
+  .ribbon-btn.choice-ribbon {
+    width: min(480px, 84vw);
+    min-width: min(440px, 84vw);
+    height: auto;
+    padding: 10px 22px 10px 18px;
   }
-  #dialogue-panel {
-    padding: 12px 62px 10px 44px;
+  #dialogue-panel,
+  #credits-dialogue-box {
+    width: min(568px, 92vw);
+    aspect-ratio: 1855 / 444;
+    padding: 25px 126px 22px 116px;
   }
-  #dialogue-panel::before,
-  #credits-dialogue-box::before {
-    inset: -10px -24px -10px -24px;
+  #screen-night.has-hand #dialogue-panel {
+    bottom: calc(122px + env(safe-area-inset-bottom));
+  }
+  #screen-night:not(.has-hand) #dialogue-panel {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  #dialogue-panel .dialogue-top-row,
+  #credits-dialogue-box .dialogue-top-row {
+    top: -4px;
+    left: 20%;
+  }
+  #dialogue-panel .dialogue-text,
+  #credits-dialogue-box .dialogue-text {
+    font-size: 12.5px;
+    line-height: 1.38;
+    min-height: 24px;
+    max-height: 44px;
+  }
+  #dialogue-panel .dialogue-bottom-row {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  #dialogue-panel .primary-action-btn,
+  #dialogue-panel .early-settle-btn {
+    padding: 3px 8px;
+    font-size: 9.5px;
+    min-height: 23px;
+    white-space: nowrap;
+  }
+  #dialogue-panel .quick-sys-bar {
+    font-size: 9px;
+    gap: 1px;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  #dialogue-panel .quick-sys-bar button {
+    padding: 2px 3px;
+    min-height: 22px;
   }
   #day-dialogue {
-    padding: 12px 68px 10px 64px;
+    width: min(600px, 92vw);
+    aspect-ratio: 1519 / 305;
+    padding: 20px 148px 22px 88px;
   }
-  #day-dialogue::before {
-    inset: -8px -26px -8px -26px;
+  #day-dialogue .dialogue-top-row {
+    top: -8px;
+    left: 14.5%;
+  }
+  #day-dialogue .dialogue-text {
+    font-size: 13px;
+    line-height: 1.4;
+    min-height: 24px;
+    max-height: 46px;
   }
   .dream-stage-card {
-    padding: 12px 58px 10px 62px;
+    width: min(580px, 92vw);
+    aspect-ratio: 1817 / 447;
+    padding: 18px 94px 20px 94px;
+    gap: 4px;
   }
-  .dream-stage-card::before {
-    inset: -10px -24px -10px -24px;
+  .dream-prose {
+    font-size: 13px;
+    line-height: 1.42;
+    min-height: 24px;
+    max-height: 48px;
   }
   .nameplate-brush,
   .dream-speaker-tag {
-    padding: 4px 20px 4px 28px;
-    font-size: 12.5px;
+    width: 170px;
+    height: 27px;
+    padding: 1px 22px 4px 42px;
+    font-size: 12px;
   }
   .ui-moon-badge {
     width: 30px !important;
@@ -5691,31 +6176,61 @@ button:disabled {
     height: 19px;
   }
   .hud-theme-badge {
-    padding: 5px 14px 5px 58px;
+    width: 154px;
+    height: 42px;
+    padding: 8px 16px 7px 56px;
+    gap: 4px;
   }
-  .hud-theme-badge::before {
-    inset: -4px -6px -4px -4px;
+  .hud-theme-kicker {
+    font-size: 9px;
+    padding-right: 4px;
+  }
+  .hud-theme-val {
+    font-size: 13px;
   }
   .night-cue-card {
-    top: calc(max(4px, env(safe-area-inset-top)) + 40px);
-    padding: 6px 9px;
+    top: calc(max(4px, env(safe-area-inset-top)) + 42px);
+    padding: 6px 10px;
   }
   .night-cue-card::before {
     display: none;
   }
+  #hand-dock.has-cards {
+    height: calc(126px + env(safe-area-inset-bottom));
+    padding-top: 10px;
+  }
   .story-card {
-    width: 112px;
-    min-height: 92px;
-    padding: 8px 22px 7px 17px;
+    width: 82px;
+    height: 120px;
+    min-height: 120px;
+    padding: 9px 7px 16px 15px;
+    gap: 2px;
+  }
+  .story-card .card-head {
+    max-width: 58%;
+    min-height: 22px;
+    padding-bottom: 2px;
+  }
+  .story-card .card-pips {
+    font-size: 8.5px;
+    letter-spacing: 0.01em;
   }
   .story-card .card-tier-tag {
-    font-size: 9px;
+    display: none;
+  }
+  .story-card .card-title {
+    margin-top: 4px;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+  .story-card .card-fav-tag {
+    white-space: nowrap;
+    font-size: 8px;
+    padding: 1px 4px;
+    letter-spacing: 0.02em;
   }
   .story-card.trump-glow::after {
-    inset: -4px;
-  }
-  .stage-book-ornament {
-    display: none !important;
+    inset: -3px;
   }
   .skill-check-dial {
     width: 200px;
@@ -5734,18 +6249,17 @@ button:disabled {
     height: 34px;
   }
   .modal-box {
-    padding: 14px 18px 16px;
+    width: min(600px, 92vw);
+    aspect-ratio: 1335 / 808;
+    max-height: calc(100dvh - 16px);
+    padding: 34px 48px 38px 48px;
   }
-  .modal-box::before,
-  .confirm-card::before,
-  .skill-unlock-card::before,
-  .meta-reward-card::before {
-    inset: -8px -12px;
+  .modal-header {
+    margin-right: 60px;
+    padding: 5px 8px;
   }
-  .confirm-card,
-  .skill-unlock-card,
-  .meta-reward-card {
-    padding: 16px 22px;
+  .modal-body {
+    padding: 8px 10px;
   }
   .skill-btn .ui-relic-icon {
     width: 18px;
@@ -5767,6 +6281,14 @@ button:disabled {
     height: 16px;
   }
   .hud-theme-badge {
-    padding: 4px 10px 4px 48px;
+    width: 132px;
+    height: 36px;
+    padding: 6px 14px 5px 48px;
+  }
+  .hud-theme-kicker {
+    display: none;
+  }
+  .hud-theme-val {
+    font-size: 12.5px;
   }
 }
