@@ -5466,22 +5466,18 @@ button:disabled {
   filter: brightness(0.54) saturate(0.72) drop-shadow(2px 4px 0 #0a080c);
 }
 
+/* 原 2K 舞台底圖前景已內建故事書，舞台下方不再重複疊加遮擋；改以完整比例 100% 呈現於規則書頂部紋章 */
 .stage-book-ornament {
-  display: none;
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 0;
-  width: min(1320px, 98vw);
-  height: 215px;
-  z-index: 15;
-  background: url('../assets/ui/ui-stage-book-ornament.webp') bottom center / contain no-repeat;
-  pointer-events: none;
-  opacity: 0.92;
+  display: none !important;
 }
 
-#screen-night.has-hand .stage-book-ornament {
-  display: block;
+.rules-book-crest {
+  width: min(260px, 86%);
+  height: 66px;
+  margin: 0 auto 10px;
+  background: url('../assets/ui/ui-stage-book-ornament.webp') center / contain no-repeat;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.72));
+  pointer-events: none;
 }
 
 /* 17.7 DBD 精神世界判定環（極簡剪影星環＋對準圓心軌道與 78% 樞軸指針） */
