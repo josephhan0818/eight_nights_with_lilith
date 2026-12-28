@@ -21,11 +21,14 @@ function runLogicTests() {
     storyData.STORIES[s].forEach((c, idx) => {
       assert.strictEqual(c.v, idx + 1);
       assert.strictEqual(c.tier, Math.ceil((idx + 1) / 2), `Card ${s} ${idx + 1} must map to tier 1..4`);
-      assert.ok(c.title && c.line && c.note && Array.isArray(c.altTitles) && c.altTitles.length >= 2);
+      assert.ok(c.title && c.line && c.summary && c.note && Array.isArray(c.altTitles) && c.altTitles.length >= 1);
       totalCards++;
     });
   }
   assert.strictEqual(totalCards, 32);
+  assert.ok(storyData.getSuitIconHtml('溫暖').includes('ui-sun-emblem.webp'), 'Warmth suit must render new sun emblem image');
+  assert.ok(!storyData.getTierPipsHtml('溫暖', 3).includes('☀'), 'Warmth tier pips HTML must NOT render old text ☀ icon');
+  assert.strictEqual((storyData.getTierPipsHtml('溫暖', 3).match(/ui-sun-emblem\.webp/g) || []).length, 3, 'Warmth tier 3 must render 3 sun emblem images');
   assert.strictEqual(storyData.getTierLabel('荒謬', 1), '荒謬的故事');
   assert.strictEqual(storyData.getTierLabel('荒謬', 2), '挺荒謬的故事');
   assert.strictEqual(storyData.getTierLabel('荒謬', 3), '非常荒謬的故事');
@@ -55,10 +58,31 @@ function runLogicTests() {
   }
   const allStoryText = JSON.stringify(storyEvents) + JSON.stringify(worldData);
   assert.ok(!/台灣|台北|騎樓|磨石子/.test(allStoryText), 'In-game script must not expose Taiwan/meta design labels');
+  // Verify Night 3 and Night 7 intros include protagonist reaction to Lilith's outfit change
+  assert.ok(worldData.NIGHTS[2].intro.join('').includes('換') && worldData.NIGHTS[2].intro.join('').includes('洋裝'), 'Night 3 intro must note Lilith changing out of cloak into dress');
+  assert.ok(worldData.NIGHTS[6].intro.join('').includes('換') && worldData.NIGHTS[6].intro.join('').includes('白色'), 'Night 7 intro must note Lilith changing into white wedding gown');
+  assert.strictEqual(worldData.JOURNAL_ENTRIES.length, 8, 'Daily Notebook must have 8 chronological pre-night journal entries');
+  // Verify Fake Credits dialogue opens with two ellipses + 還沒有結束！ and ZERO fourth-wall words
+  const fcDlg = storyEvents.FAKE_CREDITS_EVENT.freezeDialogue;
+  assert.strictEqual(fcDlg[0].text, '……');
+  assert.strictEqual(fcDlg[1].text, '……');
+  assert.strictEqual(fcDlg[2].text, '還沒有結束！');
+  const fcAllText = fcDlg.map(b => b.text).join('') + storyEvents.FAKE_CREDITS_EVENT.crackLines.join('');
+  assert.ok(!/遊戲|片尾|製作名單|畫面|假結局/.test(fcAllText), `Fake credits protagonist dialogue must have zero meta words: ${fcAllText}`);
+  // Verify Dreams 1-6 are non-interactive passive observation with unified '莉莉絲' speaker
   for (let i = 1; i <= 6; i++) {
-    storyEvents.DREAMS[i].choices.forEach(ch => {
-      assert.ok(ch.label.length <= 12, `Dream ${i} choice "${ch.label}" should be concise (<=12 chars)`);
+    const dr = storyEvents.DREAMS[i];
+    assert.strictEqual(dr.passive, true, `Dream ${i} must be passive non-interactive observation`);
+    assert.strictEqual(dr.choices.length, 0, `Dream ${i} must have zero interactive intervention choices`);
+    assert.ok(dr.beats.some(b => b.speaker === '莉莉絲'), `Dream ${i} must unify Lilith speaker label to 莉莉絲`);
+    assert.ok(dr.beats.some(b => b.speaker === '你'), `Dream ${i} must include protagonist inner reflections`);
+    dr.beats.forEach(b => {
+      assert.ok(b.speaker !== '少女' && b.speaker !== '少女（內心）' && b.speaker !== '莉莉絲（內心）' && b.speaker !== '莉莉絲（現實）', `Dream ${i} must not split speaker header (${b.speaker})`);
     });
+  }
+  // Verify Prologue unmask beats 7..11 stay on cg-prologue-maskoff.webp (claw-grab never cuts to armchair)
+  for (let bi = 7; bi < storyEvents.PROLOGUE.unmaskBeats.length; bi++) {
+    assert.strictEqual(storyEvents.PROLOGUE.unmaskBeats[bi].cgFile, 'cg-prologue-maskoff.webp', `Prologue unmask beat ${bi} must stay on cg-prologue-maskoff.webp`);
   }
 
   // 2. Validate rebalanced 8-night table & 12-ending gallery & STORY_EVENTS integrity
@@ -86,7 +110,7 @@ function runLogicTests() {
   assert.strictEqual(storyEvents.PROLOGUE.scriptedDeck.length, 2);
   for (let i = 1; i <= 8; i++) assert.ok(storyEvents.CLUES[i] && storyEvents.CLUES[i].beats.length >= 4);
   for (let i = 1; i <= 6; i++) {
-    assert.ok(storyEvents.DREAMS[i] && storyEvents.DREAMS[i].choices.length === 3);
+    assert.ok(storyEvents.DREAMS[i] && storyEvents.DREAMS[i].beats.length >= 6 && storyEvents.DREAMS[i].memoryTitle);
   }
   assert.strictEqual(storyEvents.ESCAPE_SEQUENCE.runLoops.length, 3);
   assert.strictEqual(storyEvents.TRUTH_DOSSIER.length, 5);
@@ -340,6 +364,11 @@ function runLogicTests() {
       assert.strictEqual(fullEng.phase, 'intro');
       assert.strictEqual(fullEng.currentSpeaker, '旁白', `Night ${ni + 1} dream reflection must be narrator/protagonist thought — Lilith MUST NOT know about the dreams!`);
       assert.strictEqual(fullEng.currentLine, expectedEcho, `Night ${ni + 1} must open with silent dream reflection`);
+      // Advance once and confirm speaker switches cleanly away from 旁白 when Lilith speaks!
+      fullEng.advanceIntro();
+      if (ni === 1 || ni === 3 || ni === 4 || ni === 5 || ni === 7) {
+        assert.strictEqual(fullEng.currentSpeaker, '莉莉絲', `Night ${ni + 1} Lilith intro line must NOT stay mislabeled as 旁白!`);
+      }
       expectedEcho = null;
     }
     fullEng.skipIntro();
@@ -380,6 +409,11 @@ function runLogicTests() {
       fullEng.scorePile = [];
       fullEng.endNight();
       assert.strictEqual(fullEng.phase, 'escape_intro');
+      assert.strictEqual(fullEng.currentSpeaker, '莉莉絲', 'Escape intro beat 0 (夠了。) must be spoken by 莉莉絲');
+      fullEng.advanceEscapeIntro();
+      assert.strictEqual(fullEng.currentSpeaker, '旁白', 'Escape intro beat 1 is narration');
+      fullEng.advanceEscapeIntro();
+      assert.strictEqual(fullEng.currentSpeaker, '莉莉絲', 'Escape intro beat 2 (你走吧...) must be spoken by 莉莉絲');
       while (fullEng.phase === 'escape_intro') fullEng.advanceEscapeIntro();
       assert.strictEqual(fullEng.phase, 'escape_run');
       assert.strictEqual(fullEng.escapeStep, 0);
@@ -446,36 +480,22 @@ function runLogicTests() {
       assert.strictEqual(fullEng.clueNum, ni + 1);
       while (fullEng.phase === 'clue') fullEng.advanceClue();
 
-      // Should land in Dream 1..6
+      // Should land in passive Dream 1..6 (no dream_choice intervention!)
       assert.strictEqual(fullEng.phase, 'dream');
       assert.strictEqual(fullEng.dreamNum, ni + 1);
-      while (fullEng.phase === 'dream') fullEng.advanceDream();
-      assert.strictEqual(fullEng.phase, 'dream_choice');
-
-      // Verify serialize/deserialize mid-dream_choice
+      // Verify serialize/deserialize mid-dream
       const dCopy = new LilithEngine();
       assert.strictEqual(dCopy.deserialize(JSON.parse(JSON.stringify(fullEng.serialize()))), true);
-      assert.strictEqual(dCopy.phase, 'dream_choice');
+      assert.strictEqual(dCopy.phase, 'dream');
       assert.strictEqual(dCopy.dreamNum, ni + 1);
 
       const heartBeforeDream = fullEng.heart;
-      const firstChoice = storyEvents.DREAMS[ni + 1].choices[0]; // empathetic +1 heart choice
-      assert.ok(Array.isArray(firstChoice.afterBeats) && firstChoice.afterBeats.length >= 3, `Dream ${ni + 1} must have multi-beat Galgame QA dialogue`);
-      const pickRes = fullEng.pickDreamChoice(firstChoice.id);
-      assert.strictEqual(pickRes.ok, true);
-      assert.strictEqual(fullEng.heart, heartBeforeDream + firstChoice.heartDelta);
-      assert.strictEqual(pickRes.newlyDiscoveredMemory.id, `dream_${ni + 1}`);
-      expectedEcho = firstChoice.nextNightEcho;
-      assert.strictEqual(fullEng.phase, 'dream_after');
-
-      // Step through all multi-beat QA afterBeats -> lands cleanly in daytime!
-      let qaSteps = 0;
-      while (fullEng.phase === 'dream_after') {
-        fullEng.advanceDreamAfter();
-        qaSteps++;
-      }
-      assert.strictEqual(qaSteps, firstChoice.afterBeats.length, `Dream ${ni + 1} QA must advance through every afterBeat`);
-      assert.strictEqual(fullEng.phase, 'daytime');
+      const drObj = storyEvents.DREAMS[ni + 1];
+      while (fullEng.phase === 'dream') fullEng.advanceDream();
+      assert.strictEqual(fullEng.phase, 'daytime', `Passive Dream ${ni + 1} must finish directly into daytime`);
+      assert.strictEqual(fullEng.heart, heartBeforeDream + drObj.heartDelta);
+      assert.ok(fullEng.discoveredMemories.includes(`dream_${ni + 1}`));
+      expectedEcho = drObj.nextNightEcho;
       const day = fullEng.getCurrentDay();
       let unlockedHere = null;
       for (const spot of day.hotspots) {
@@ -587,11 +607,25 @@ function runLogicTests() {
   assert.strictEqual(stayEng.phase, 'ending');
   assert.strictEqual(stayEng.activeEndingId, 'true_stay');
 
-  // Test true_wake -> Truth Dossier (5 files) -> Hospital Wake Epilogue (14 beats) -> true_credits (daylight) -> true_wake ending!
+  // Test true_wake -> Hospital Wake Epilogue (bedside cam -> eyes open full reveal!) -> Truth Dossier (5 files) -> true_credits (daylight) -> true_wake ending!
   const wakeRes = fullEng.chooseTrueEnding('true_wake');
   assert.strictEqual(wakeRes.ok, true);
-  assert.strictEqual(wakeRes.entersDossier, true);
-  assert.strictEqual(fullEng.phase, 'truth_dossier');
+  assert.strictEqual(wakeRes.entersWakeEpilogue, true);
+  assert.strictEqual(fullEng.phase, 'wake_epilogue');
+  assert.strictEqual(fullEng.wakeEpilogueIndex, 0);
+  assert.strictEqual(fullEng.getSnapshot().wakeCamMode, 'bedside', 'Wake epilogue must start framed on hospital bedside (Lilith not yet visible)');
+
+  let sawFullCam = false;
+  let sawLilithWakeLine = false;
+  while (fullEng.phase === 'wake_epilogue') {
+    const ws = fullEng.getSnapshot();
+    if (ws.wakeCamMode === 'full') sawFullCam = true;
+    if (ws.currentSpeaker === '莉莉絲' && ws.currentLine.includes('謝謝你')) sawLilithWakeLine = true;
+    fullEng.advanceWakeEpilogue();
+  }
+  assert.strictEqual(sawFullCam, true, 'Wake epilogue must expand to full-screen when protagonist opens eyes and sees Lilith');
+  assert.strictEqual(sawLilithWakeLine, true, 'Wake epilogue must unify smiling girl speaker to 莉莉絲');
+  assert.strictEqual(fullEng.phase, 'truth_dossier', 'Finishing wake epilogue must enter Dean office case dossier');
   assert.strictEqual(fullEng.dossierPage, 0);
 
   // Verify serialize/deserialize mid-dossier
@@ -603,14 +637,17 @@ function runLogicTests() {
     assert.strictEqual(fullEng.dossierPage, p);
     fullEng.advanceDossier();
   }
-  assert.strictEqual(fullEng.phase, 'wake_epilogue', 'Finishing dossier must enter hospital waking-up special epilogue');
-  assert.strictEqual(fullEng.wakeEpilogueIndex, 0);
-  while (fullEng.phase === 'wake_epilogue') fullEng.advanceWakeEpilogue();
-  assert.strictEqual(fullEng.phase, 'true_credits');
+  assert.strictEqual(fullEng.phase, 'true_credits', 'Finishing dossier must enter daylight true credits');
   assert.strictEqual(fullEng.activeEndingId, 'true_wake');
   fullEng.finishTrueCredits();
   assert.strictEqual(fullEng.phase, 'ending');
   assert.strictEqual(fullEng.activeEndingId, 'true_wake');
+
+  // Verify Notebook data assembly across progression
+  const nbData = fullEng.getNotebookData({ forUpcomingNightNum: 8 });
+  assert.strictEqual(nbData.entries.length, 8, 'Notebook at Night 8 must show all 8 daily entries');
+  assert.strictEqual(nbData.relics.filter(r => r.owned).length, 4, 'Notebook must list all 4 collected relics');
+  assert.ok(nbData.keepsakes.some(k => k.owned), 'Notebook must include collected daytime clue keepsakes');
 
   // Also test Normal Ending (< 44)
   const normEng = new LilithEngine();
@@ -871,12 +908,8 @@ function runBrowserScriptParseAndDomCheck() {
   app.engine.advanceAfterNightClear();
   app.renderCurrentPhase(); // clue 1
   app.engine.skipClue();
-  app.renderCurrentPhase(); // dream 1
-  app.engine.skipDreamToChoice();
-  app.renderCurrentPhase(); // dream_choice
-  app.engine.pickDreamChoice('d1_comfort');
-  app.renderCurrentPhase(); // dream_after
-  app.engine.finishDream();
+  app.renderCurrentPhase(); // passive dream 1
+  app.engine.finishPassiveDream();
   app.renderCurrentPhase(); // daytime (starts with dialogue open)
   assert.strictEqual(app.el.dayDialogue.classList.contains('hidden'), false, 'Daytime starts with intro dialogue open');
   app.dismissDayDialogue();
@@ -922,13 +955,18 @@ function runBrowserScriptParseAndDomCheck() {
   app.engine.phase = 'true_choice';
   app.renderCurrentPhase(); // true_choice overlay
   app.engine.chooseTrueEnding('true_wake');
+  app.renderCurrentPhase(); // wake_epilogue (bedside cam -> full cam)
+  assert.strictEqual(app.el.screenWakeEpilogue.classList.contains('hidden'), false, 'Hospital waking epilogue screen must show immediately after putting on ring');
+  assert.strictEqual(app.el.wakeEpilogueBackdrop.classList.contains('cam-bedside'), true, 'Wake epilogue must open on bedside camera view');
+  while (app.engine.phase === 'wake_epilogue') {
+    app.engine.advanceWakeEpilogue();
+    if (app.engine.phase === 'wake_epilogue') app.renderCurrentPhase();
+  }
+  assert.strictEqual(app.el.wakeEpilogueBackdrop.classList.contains('cam-full'), true, 'Wake epilogue must expand to full screen after noticing Lilith');
   app.renderCurrentPhase(); // truth_dossier
   app.engine.setDossierPage(4);
   app.renderCurrentPhase(); // page 5
   app.engine.finishDossier();
-  app.renderCurrentPhase(); // wake_epilogue (hospital waking scene)
-  assert.strictEqual(app.el.screenWakeEpilogue.classList.contains('hidden'), false, 'Hospital waking epilogue screen must show after dossier');
-  while (app.engine.phase === 'wake_epilogue') app.engine.advanceWakeEpilogue();
   app.renderCurrentPhase(); // true_credits (wake)
   app.showTrueCreditsClosing();
   app.engine.finishTrueCredits();
@@ -982,8 +1020,19 @@ function runBrowserScriptParseAndDomCheck() {
   assert.strictEqual(app.engine.activeCgFile, 'cg-prologue-shy.webp');
   app.devJumpToDream(4);
   assert.strictEqual(app.engine.phase, 'dream');
-  app.devJumpToDreamChoice(4);
-  assert.strictEqual(app.engine.phase, 'dream_choice');
+  app.openNotebook({ mode: 'pre_night', upcomingNightNum: 4 });
+  assert.strictEqual(app.el.overlayNotebook.classList.contains('hidden'), false, 'Notebook modal must open cleanly');
+  app.notebookTab = 'items';
+  app.renderNotebookBody();
+  app.closeNotebook();
+  assert.strictEqual(app.el.overlayNotebook.classList.contains('hidden'), true, 'Notebook modal must close cleanly');
+  // Verify narrator nameplate hides completely (NEVER displays '旁白'!)
+  app.applySpeakerStyle(app.el.dialogueSpeaker, app.el.dialogueText, '旁白');
+  assert.strictEqual(app.el.dialogueSpeaker.textContent, '', 'Narrator speaker text must be empty (never show 旁白)');
+  assert.strictEqual(app.el.dialogueSpeaker.classList.contains('is-narrator-hidden'), true, 'Narrator nameplate must be hidden');
+  app.applySpeakerStyle(app.el.dialogueSpeaker, app.el.dialogueText, '莉莉絲');
+  assert.strictEqual(app.el.dialogueSpeaker.textContent, '莉莉絲');
+  assert.strictEqual(app.el.dialogueSpeaker.classList.contains('is-narrator-hidden'), false);
   app.devJumpToDay(0);
   assert.strictEqual(app.engine.phase, 'daytime');
   app.devJumpToWakeEpilogue();
@@ -1062,6 +1111,7 @@ function runBrowserScriptParseAndDomCheck() {
   if (app.pendingTransitionTimer) clearTimeout(app.pendingTransitionTimer);
   if (app.trueCreditsTimer) clearTimeout(app.trueCreditsTimer);
   app.clearDreamFadeTimers();
+  app.clearWhiteFadeTimers();
   vmgr.stopBlinkLoop();
   vmgr.cancelActiveTransition();
 

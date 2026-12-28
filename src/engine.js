@@ -223,6 +223,7 @@
               title: st.title,
               displayTitle: pickRandom(titlePool, this.rng),
               line: st.line,
+              summary: st.summary || '',
               note: st.note
             })
           );
@@ -487,7 +488,9 @@
       if (this.phase !== 'intro') return this.getSnapshot();
       this.introIndex++;
       if (this.introIndex < this.introLines.length) {
-        this.currentLine = this.introLines[this.introIndex];
+        const parsed = parseTaggedSpeakerLine(this.introLines[this.introIndex], '莉莉絲');
+        this.currentSpeaker = parsed.speaker;
+        this.currentLine = parsed.text;
       } else {
         this.enterPrePhase();
       }
@@ -1103,8 +1106,9 @@
         this.escapeStep = -1;
         this.expr = 'bored';
         this.activeBadEnd = esc.darknessEnd;
-        this.currentSpeaker = '旁白';
-        this.currentLine = esc.introLines[0];
+        const firstEsc = parseTaggedSpeakerLine(esc.introLines[0], '旁白');
+        this.currentSpeaker = firstEsc.speaker;
+        this.currentLine = firstEsc.text;
         return this.getSnapshot();
       }
 
@@ -1213,7 +1217,7 @@
     }
 
     // =========================================================================
-    // 入夢系統（夢境一～六）
+    // 入夢系統（夢境一～六：純觀察與主角心境描繪，不干涉莉莉絲）
     // =========================================================================
     enterDream(dreamNum) {
       const dream = this.storyEvents.DREAMS[dreamNum];
@@ -1223,12 +1227,53 @@
       this.dreamBeatIndex = 0;
       this.dreamAfterBeatIndex = 0;
       this.dreamSelectedChoice = null;
-      const first = normalizeBeat(dream.beats[0], dream.title);
+      this.lastDiscoveredDreamMemory = null;
+      const first = normalizeBeat(dream.beats[0], '旁白');
       this.activeCgFile = first.cgFile;
       this.activeCgFallback = first.cgFallback;
       this.currentSpeaker = first.speaker;
       this.currentLine = first.text;
       return this.getSnapshot();
+    }
+
+    finishPassiveDream() {
+      const dream = this.getActiveDream();
+      if (!dream) return { ok: false, newlyDiscoveredMemory: null, snapshot: this.enterDaytime() };
+      const heartDelta = typeof dream.heartDelta === 'number' ? dream.heartDelta : 1;
+      if (heartDelta) {
+        this.heart += heartDelta;
+      }
+      this.pendingNightEcho = dream.nextNightEcho || null;
+
+      this.dreamHistory.push({
+        dreamNum: dream.day,
+        choiceId: 'passive',
+        stance: 'observe',
+        heartDelta,
+        memoryTitle: dream.memoryTitle || dream.title,
+        memoryText: dream.memoryText || ''
+      });
+
+      const memId = `dream_${dream.day}`;
+      const memObj = {
+        id: memId,
+        day: dream.day,
+        isDream: true,
+        title: dream.memoryTitle || dream.title,
+        text: dream.memoryText || ''
+      };
+      if (!this.discoveredMemories.includes(memId)) {
+        this.discoveredMemories.push(memId);
+      }
+      this.lastDiscoveredDreamMemory = memObj;
+
+      this.dreamNum = null;
+      this.dreamAfterBeatIndex = 0;
+      this.dreamSelectedChoice = null;
+      this.activeCgFile = null;
+      this.activeCgFallback = null;
+      const snap = this.enterDaytime();
+      return { ok: true, newlyDiscoveredMemory: memObj, snapshot: snap };
     }
 
     advanceDream() {
@@ -1237,11 +1282,13 @@
       if (!dream) return this.enterDaytime();
       this.dreamBeatIndex++;
       if (this.dreamBeatIndex < dream.beats.length) {
-        const beat = normalizeBeat(dream.beats[this.dreamBeatIndex], dream.title);
+        const beat = normalizeBeat(dream.beats[this.dreamBeatIndex], '旁白');
         this.activeCgFile = beat.cgFile;
         this.activeCgFallback = beat.cgFallback;
         this.currentSpeaker = beat.speaker;
         this.currentLine = beat.text;
+      } else if (dream.passive || !Array.isArray(dream.choices) || dream.choices.length === 0) {
+        return this.finishPassiveDream().snapshot;
       } else {
         this.phase = 'dream_choice';
       }
@@ -1253,10 +1300,14 @@
       const dream = this.getActiveDream();
       if (!dream) return this.enterDaytime();
       this.dreamBeatIndex = dream.beats.length - 1;
-      const beat = normalizeBeat(dream.beats[this.dreamBeatIndex], dream.title);
+      const beat = normalizeBeat(dream.beats[this.dreamBeatIndex], '旁白');
+      this.activeCgFile = beat.cgFile;
+      this.activeCgFallback = beat.cgFallback;
       this.currentSpeaker = beat.speaker;
       this.currentLine = beat.text;
-      this.phase = 'dream_choice';
+      if (!dream.passive && Array.isArray(dream.choices) && dream.choices.length > 0) {
+        this.phase = 'dream_choice';
+      }
       return this.getSnapshot();
     }
 
@@ -1343,11 +1394,13 @@
       const esc = this.storyEvents.ESCAPE_SEQUENCE;
       this.escapeIntroIndex++;
       if (this.escapeIntroIndex < esc.introLines.length) {
-        this.currentLine = esc.introLines[this.escapeIntroIndex];
+        const parsed = parseTaggedSpeakerLine(esc.introLines[this.escapeIntroIndex], '旁白');
+        this.currentSpeaker = parsed.speaker;
+        this.currentLine = parsed.text;
       } else {
         this.phase = 'escape_run';
         this.escapeStep = 0;
-        this.currentSpeaker = '離開古堡';
+        this.currentSpeaker = '旁白';
         this.currentLine = esc.runLoops[0];
       }
       return this.getSnapshot();
@@ -1502,8 +1555,76 @@
     }
 
     // =========================================================================
+    // 說書人的每日筆記本資料彙整（每日經歷回顧＋已蒐集遺留物與探索物品）
+    // =========================================================================
+    getNotebookData({ forUpcomingNightNum = null } = {}) {
+      const allEntries = (this.worldData && Array.isArray(this.worldData.JOURNAL_ENTRIES))
+        ? this.worldData.JOURNAL_ENTRIES
+        : [];
+      let unlockedNightCount = 0;
+      if (forUpcomingNightNum !== null) {
+        unlockedNightCount = Math.max(1, Math.min(8, Number(forUpcomingNightNum)));
+      } else if (this.isPrologue || String(this.phase).startsWith('prologue_')) {
+        unlockedNightCount = 0;
+      } else if (this.phase === 'daytime') {
+        unlockedNightCount = Math.min(8, this.nightIndex + 2);
+      } else {
+        unlockedNightCount = Math.min(8, this.nightIndex + 1);
+      }
+      const entries = allEntries.filter(e => e.nightNum <= unlockedNightCount);
+
+      // 1. 四件核心遺留物
+      const relics = (this.storyData && Array.isArray(this.storyData.SKILLS) ? this.storyData.SKILLS : []).map(sk => {
+        const owned =
+          this.allSkillsMode ||
+          this.unlockedSkillIds.includes(sk.id) ||
+          (sk.id === 'draw8' && this.metaInvitationUnlocked);
+        return {
+          id: sk.id,
+          category: 'relic',
+          owned,
+          name: sk.name,
+          icon: sk.icon,
+          unlockDay: sk.unlockDay,
+          ability: sk.desc,
+          flavor: sk.flavor,
+          detail: sk.notebookDetail || sk.flavor
+        };
+      });
+
+      // 2. 白天探索蒐集到的重要物件／線索紀錄
+      const keepsakes = [];
+      const days = (this.worldData && Array.isArray(this.worldData.DAYS)) ? this.worldData.DAYS : [];
+      for (const day of days) {
+        for (const h of day.hotspots || []) {
+          if (!h.memoryId) continue;
+          const owned =
+            this.discoveredMemories.includes(h.memoryId) ||
+            (this.phase === 'daytime' && this.dayIndex === day.day - 1 && this.inspectedHotspots.includes(h.id));
+          keepsakes.push({
+            id: h.id,
+            memoryId: h.memoryId,
+            category: 'keepsake',
+            owned,
+            day: day.day,
+            name: h.label,
+            subtitle: h.memoryTitle || h.label,
+            detail: h.text
+          });
+        }
+      }
+
+      return {
+        unlockedNightCount,
+        entries,
+        relics,
+        keepsakes
+      };
+    }
+
+    // =========================================================================
     // 第八夜真結局分歧：
-    //   true_wake -> 5 份真相檔案 -> 白晝正式片尾 -> 醒來結局卡
+    //   true_wake -> 白光轉場 -> 醫院甦醒演出（床前視角→睜眼全屏）-> 5 份結案檔案 -> 白晝片尾 -> 醒來結局卡
     //   true_stay -> 闔書前導對話 -> 15 秒 POV 大結局影片 -> 月夜正式片尾 -> 留下結局卡
     // =========================================================================
     chooseTrueEnding(choiceId) {
@@ -1511,9 +1632,18 @@
       if (choiceId !== 'true_wake' && choiceId !== 'true_stay') return { ok: false };
 
       if (choiceId === 'true_wake') {
+        this.activeEndingId = 'true_wake';
+        const cinema = this.storyEvents && this.storyEvents.TRUE_END_CINEMA;
+        if (cinema && Array.isArray(cinema.wakeEpilogueBeats) && cinema.wakeEpilogueBeats.length > 0) {
+          this.phase = 'wake_epilogue';
+          this.wakeEpilogueIndex = 0;
+          const first = normalizeBeat(cinema.wakeEpilogueBeats[0], '旁白');
+          this.currentSpeaker = first.speaker;
+          this.currentLine = first.text;
+          return { ok: true, entersWakeEpilogue: true, snapshot: this.getSnapshot() };
+        }
         this.phase = 'truth_dossier';
         this.dossierPage = 0;
-        this.activeEndingId = 'true_wake';
         return { ok: true, entersDossier: true, snapshot: this.getSnapshot() };
       }
 
@@ -1590,15 +1720,6 @@
     finishDossier() {
       if (this.phase !== 'truth_dossier') return this.getSnapshot();
       this.activeEndingId = 'true_wake';
-      const cinema = this.storyEvents && this.storyEvents.TRUE_END_CINEMA;
-      if (cinema && Array.isArray(cinema.wakeEpilogueBeats) && cinema.wakeEpilogueBeats.length > 0) {
-        this.phase = 'wake_epilogue';
-        this.wakeEpilogueIndex = 0;
-        const first = normalizeBeat(cinema.wakeEpilogueBeats[0], '旁白');
-        this.currentSpeaker = first.speaker;
-        this.currentLine = first.text;
-        return this.getSnapshot();
-      }
       this.phase = 'true_credits';
       return this.getSnapshot();
     }
@@ -1614,8 +1735,13 @@
         this.currentLine = beat.text;
         return this.getSnapshot();
       }
-      this.phase = 'true_credits';
       this.activeEndingId = 'true_wake';
+      if (this.storyEvents && Array.isArray(this.storyEvents.TRUTH_DOSSIER) && this.storyEvents.TRUTH_DOSSIER.length > 0) {
+        this.phase = 'truth_dossier';
+        this.dossierPage = 0;
+      } else {
+        this.phase = 'true_credits';
+      }
       return this.getSnapshot();
     }
 
@@ -1689,6 +1815,13 @@
         dossierTotal: dossier.length,
         activeDossierEntry: dossier[this.dossierPage] || null,
         wakeEpilogueIndex: this.wakeEpilogueIndex,
+        wakeCamMode:
+          this.phase === 'wake_epilogue' &&
+          this.storyEvents &&
+          this.storyEvents.TRUE_END_CINEMA &&
+          this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats[this.wakeEpilogueIndex]
+            ? this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats[this.wakeEpilogueIndex].cam || 'full'
+            : 'full',
         stayPreIndex: this.stayPreIndex,
         activeCgFile: this.activeCgFile,
         activeCgFallback: this.activeCgFallback,
@@ -1753,6 +1886,13 @@
         fakeCreditsDialogueIndex: this.fakeCreditsDialogueIndex,
         dossierPage: this.dossierPage,
         wakeEpilogueIndex: this.wakeEpilogueIndex,
+        wakeCamMode:
+          this.phase === 'wake_epilogue' &&
+          this.storyEvents &&
+          this.storyEvents.TRUE_END_CINEMA &&
+          this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats[this.wakeEpilogueIndex]
+            ? this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats[this.wakeEpilogueIndex].cam || 'full'
+            : 'full',
         stayPreIndex: this.stayPreIndex,
         activeCgFile: this.activeCgFile,
         activeCgFallback: this.activeCgFallback,

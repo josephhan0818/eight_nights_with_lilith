@@ -65,6 +65,13 @@
       this.lastPlayerChoiceEcho = null;
       this.dreamFadeTimer = null;
       this.dreamFadeTimer2 = null;
+      this.whiteFadeTimer = null;
+      this.whiteFadeTimer2 = null;
+      this.notebookTab = 'journal';
+      this.notebookSelectedItemId = null;
+      this.notebookMode = 'browse';
+      this.notebookUpcomingNight = null;
+      this.notebookContinueCallback = null;
       this.titleCoverOverride = null;
       this.activeTitleCoverStage = null;
 
@@ -111,6 +118,7 @@
         hudThemeVal: $('hud-theme-val'),
         hudDeckCount: $('hud-deck-count'),
         btnDevNight: $('btn-dev-night'),
+        btnNotebookNight: $('btn-notebook-night'),
         btnRules: $('btn-rules'),
         btnToTitle: $('btn-to-title'),
         rulesDrawer: $('rules-drawer'),
@@ -144,6 +152,7 @@
         daySceneSub: $('day-scene-sub'),
         dayProgressPill: $('day-progress-pill'),
         btnDevDay: $('btn-dev-day'),
+        btnNotebookDay: $('btn-notebook-day'),
         btnDaySave: $('btn-day-save'),
         btnDayTitle: $('btn-day-title'),
         dayHotspots: $('day-hotspots'),
@@ -276,6 +285,16 @@
         wakeActionArea: $('wake-action-area'),
 
         dreamFadeCurtain: $('dream-fade-curtain'),
+        whiteFadeCurtain: $('white-fade-curtain'),
+
+        overlayNotebook: $('overlay-notebook'),
+        notebookKicker: $('notebook-kicker'),
+        notebookTitle: $('notebook-title'),
+        notebookTabJournal: $('notebook-tab-journal'),
+        notebookTabItems: $('notebook-tab-items'),
+        notebookBody: $('notebook-body'),
+        notebookFooter: $('notebook-footer'),
+        btnNotebookClose: $('btn-notebook-close'),
 
         screenTrueCredits: $('screen-true-credits'),
         trueCreditsPetals: $('true-credits-petals'),
@@ -430,10 +449,13 @@
     }
 
     applySpeakerStyle(speakerEl, textEl, speakerName) {
-      const role = this.getSpeakerRole(speakerName);
+      const raw = String(speakerName || '').trim();
+      const isNarrator = !raw || raw === '旁白';
+      const role = isNarrator ? 'narrator' : this.getSpeakerRole(raw);
       if (speakerEl) {
-        speakerEl.textContent = speakerName || '旁白';
+        speakerEl.textContent = isNarrator ? '' : raw;
         speakerEl.dataset.speakerRole = role;
+        speakerEl.classList.toggle('is-narrator-hidden', isNarrator);
       }
       if (textEl) {
         textEl.dataset.speakerRole = role;
@@ -664,6 +686,46 @@
       });
 
       // HUD 按鈕
+      if (this.el.btnNotebookNight) {
+        this.el.btnNotebookNight.addEventListener('click', () => {
+          this.audio.playPageFlip();
+          this.openNotebook({ mode: 'browse' });
+        });
+      }
+      if (this.el.btnNotebookDay) {
+        this.el.btnNotebookDay.addEventListener('click', () => {
+          this.audio.playPageFlip();
+          this.openNotebook({ mode: 'browse' });
+        });
+      }
+      if (this.el.btnNotebookClose) {
+        this.el.btnNotebookClose.addEventListener('click', () => {
+          this.audio.playClick();
+          this.closeNotebook();
+        });
+      }
+      if (this.el.notebookTabJournal) {
+        this.el.notebookTabJournal.addEventListener('click', () => {
+          this.audio.playPageFlip();
+          this.notebookTab = 'journal';
+          this.renderNotebookBody();
+        });
+      }
+      if (this.el.notebookTabItems) {
+        this.el.notebookTabItems.addEventListener('click', () => {
+          this.audio.playPageFlip();
+          this.notebookTab = 'items';
+          this.renderNotebookBody();
+        });
+      }
+      if (this.el.overlayNotebook) {
+        this.el.overlayNotebook.addEventListener('click', e => {
+          if (e.target === this.el.overlayNotebook && this.notebookMode === 'browse') {
+            this.audio.playClick();
+            this.closeNotebook();
+          }
+        });
+      }
       this.el.btnRules.addEventListener('click', () => {
         this.audio.playClick();
         this.el.rulesDrawer.classList.toggle('hidden');
@@ -797,7 +859,9 @@
           return;
         }
         if (e.key === 'Escape') {
-          if (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden')) {
+          if (this.el.overlayNotebook && !this.el.overlayNotebook.classList.contains('hidden')) {
+            if (this.notebookMode === 'browse') this.closeNotebook();
+          } else if (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden')) {
             this.closeConfirmDialog();
           } else if (!this.el.overlayTrailer.classList.contains('hidden')) {
             this.closeTrailerOverlay();
@@ -812,7 +876,7 @@
           }
           return;
         }
-        if (this.activeModal || !this.el.overlaySkillUnlock.classList.contains('hidden') || (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden'))) return;
+        if (this.activeModal || (this.el.overlayNotebook && !this.el.overlayNotebook.classList.contains('hidden')) || !this.el.overlaySkillUnlock.classList.contains('hidden') || (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden'))) return;
         if (!this.el.overlayTransition.classList.contains('hidden')) return;
 
         const snap = this.engine.getSnapshot();
@@ -893,6 +957,7 @@
 
       this.el.overlayMetaReward.classList.add('hidden');
       this.el.overlayChoice.classList.add('hidden');
+      this.closeNotebook();
       this.clearCenterPlayerChoice();
       this.closeConfirmDialog();
       if (keepScreen !== this.el.screenStayVideo) this.stopStayVideoPlayback();
@@ -1117,7 +1182,9 @@
 
     showTitle({ metaLocked = false, showRewardPopup = false } = {}) {
       this.clearDreamFadeTimers();
+      this.clearWhiteFadeTimers();
       if (this.el.dreamFadeCurtain) this.el.dreamFadeCurtain.classList.add('hidden');
+      if (this.el.whiteFadeCurtain) this.el.whiteFadeCurtain.classList.add('hidden');
       this.hideAllScreens(this.el.screenTitle);
       this.el.devSceneBar.classList.add('hidden');
       this.audio.setAmbientMode('silent');
@@ -1251,6 +1318,44 @@
         clearTimeout(this.dreamFadeTimer2);
         this.dreamFadeTimer2 = null;
       }
+    }
+
+    clearWhiteFadeTimers() {
+      if (this.whiteFadeTimer) {
+        clearTimeout(this.whiteFadeTimer);
+        this.whiteFadeTimer = null;
+      }
+      if (this.whiteFadeTimer2) {
+        clearTimeout(this.whiteFadeTimer2);
+        this.whiteFadeTimer2 = null;
+      }
+    }
+
+    // 真結局一戴上戒指後的緩慢白光轉場：全畫面柔和泛白 → 於白光中切至病房床前視角 → 緩緩褪去
+    playWhiteFadeTransition(onMidWhite) {
+      this.clearWhiteFadeTimers();
+      const curtain = this.el.whiteFadeCurtain;
+      if (!curtain) {
+        if (onMidWhite) onMidWhite();
+        return;
+      }
+      curtain.classList.remove('hidden', 'is-bright', 'is-revealing');
+      void curtain.offsetWidth;
+      curtain.classList.add('is-bright');
+
+      this.whiteFadeTimer = setTimeout(() => {
+        this.whiteFadeTimer = null;
+        if (onMidWhite) onMidWhite();
+        this.whiteFadeTimer2 = setTimeout(() => {
+          curtain.classList.remove('is-bright');
+          curtain.classList.add('is-revealing');
+          this.whiteFadeTimer2 = setTimeout(() => {
+            this.whiteFadeTimer2 = null;
+            curtain.classList.remove('is-revealing');
+            curtain.classList.add('hidden');
+          }, 1500);
+        }, 320);
+      }, 1050);
     }
 
     // 入夢轉場：畫面先緩緩暗成黑幕，於黑暗中切入夢境再緩緩亮起
@@ -1455,12 +1560,14 @@
       this.el.hudDeckCount.textContent = String(snap.deckCount);
 
       // 常駐大型「今晚主題」焦點徽章（深夜線索時隱藏，其餘整晚常駐）
+      if (this.el.btnNotebookNight) {
+        this.el.btnNotebookNight.classList.toggle('hidden', Boolean(isPrologue));
+      }
       const showThemeBadge = !isClue && snap.phase !== 'prologue_unmask' && snap.phase !== 'true_choice';
       if (showThemeBadge && snap.mood) {
-        const meta = STORY_DATA.SUIT_META[snap.mood] || { symbol: '✦' };
         this.el.hudThemeBadge.className = `hud-theme-badge suit-${snap.mood}`;
         this.el.hudThemeKicker.textContent = isBoss ? '守護主題' : '今晚偏愛';
-        this.el.hudThemeVal.textContent = `${meta.symbol} ${snap.mood}`;
+        this.el.hudThemeVal.innerHTML = `${STORY_DATA.getSuitIconHtml(snap.mood, 'hud-sun')}<span>${snap.mood}</span>`;
       } else {
         this.el.hudThemeBadge.className = 'hud-theme-badge hidden';
       }
@@ -1562,13 +1669,12 @@
       const hasFollow = snap.hand.some(c => c.suit === stmt.suit);
       this.el.nightCueCard.className = `night-cue-card suit-${stmt.suit}`;
       this.el.cueCardKicker.textContent = snap.isBoss ? '心魔低語' : snap.isPrologue ? '對方的話' : '她此刻想聽';
-      this.el.cueCardPips.textContent = stmt.tierPips || STORY_DATA.getTierPips(stmt.suit, stmt.tier);
+      this.el.cueCardPips.innerHTML = STORY_DATA.getTierPipsHtml(stmt.suit, stmt.tier, 'cue-sun');
       this.el.cueCardLabel.textContent = stmt.tierLabel || STORY_DATA.getTierLabel(stmt.suit, stmt.tier);
 
       if (!hasFollow && snap.phase !== 'skill_check') {
-        const moodSym = (STORY_DATA.SUIT_META[snap.mood] && STORY_DATA.SUIT_META[snap.mood].symbol) || '✦';
         this.el.cueCardSub.classList.remove('hidden');
-        this.el.cueCardSub.textContent = `無同主題 · 可出 ${moodSym} ${snap.mood}`;
+        this.el.cueCardSub.innerHTML = `無同主題 · 可出 ${STORY_DATA.getSuitIconHtml(snap.mood, 'inline-sun')} ${snap.mood}`;
       } else {
         this.el.cueCardSub.classList.add('hidden');
         this.el.cueCardSub.textContent = '';
@@ -1895,22 +2001,34 @@
       }
     }
 
-    transitionToNight1FromPrologue() {
-      this.engine.skipPrologueToNight1();
-      this.prevScoreCount = 0;
-      const n = this.engine.getCurrentNight();
-      this.playChapterTransition(
-        {
-          isDay: false,
-          moonPhase: n.moonPhase,
-          title: `NIGHT ${n.num} — ${n.shortTitle}`,
-          sub: n.sceneName
-        },
-        () => {
-          Storage.saveAuto(this.engine);
-          this.renderCurrentPhase({ immediateExpr: true });
-        }
-      );
+    transitionToNight1FromPrologue({ skipNotebook = false } = {}) {
+      const proceedToNight1 = () => {
+        this.engine.skipPrologueToNight1();
+        this.prevScoreCount = 0;
+        const n = this.engine.getCurrentNight();
+        this.playChapterTransition(
+          {
+            isDay: false,
+            moonPhase: n.moonPhase,
+            title: `NIGHT ${n.num} — ${n.shortTitle}`,
+            sub: n.sceneName
+          },
+          () => {
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase({ immediateExpr: true });
+          }
+        );
+      };
+      if (skipNotebook) {
+        proceedToNight1();
+        return;
+      }
+      this.audio.playPageFlip();
+      this.openNotebook({
+        mode: 'pre_night',
+        upcomingNightNum: 1,
+        onContinue: proceedToNight1
+      });
     }
 
     renderHand(snap) {
@@ -1962,9 +2080,12 @@
         btn.style.setProperty('--fan-overlap', `${overlap}px`);
         btn.style.setProperty('--fan-z', String(i + 1));
 
-        const pips = card.tierPips || STORY_DATA.getTierPips(card.suit, card.tier);
+        const pipsHtml = STORY_DATA.getTierPipsHtml(card.suit, card.tier, 'card-sun');
         const tierLabel = card.tierLabel || STORY_DATA.getTierLabel(card.suit, card.tier);
         const shownTitle = card.displayTitle || card.title;
+        if (card.summary) {
+          btn.title = `《${shownTitle}》\n${card.summary}`;
+        }
         const favText = snap.isBoss ? '★ 守護主題' : '★ 今晚偏愛';
         let tutPill = '';
         if (snap.phase === 'prologue_respond' && !this.tutorialDismissed) {
@@ -1983,7 +2104,7 @@
         btn.innerHTML = `
           ${tutPill}
           <div class="card-head">
-            <span class="card-pips">${pips}</span>
+            <span class="card-pips">${pipsHtml}</span>
             <span class="card-tier-tag">${tierLabel}</span>
           </div>
           <div class="card-title">《${shownTitle}》</div>
@@ -2085,7 +2206,7 @@
         } else {
           stepNum = 4;
           title = '選星數更多的同主題牌';
-          body = '點下方發光的 <b>《吃太飽的門》</b> 打動他。';
+          body = '點下方發光的 <b>《吞了太多秘密打嗝的橡木大門》</b> 打動他。';
           this.el.nightCueCard.classList.add('tut-elevate');
           this.el.handDock.classList.add('tut-elevate');
         }
@@ -2108,7 +2229,7 @@
         } else {
           stepNum = 7;
           title = '打出王牌過關';
-          body = '點下方發光的 <b>《陪妳的月亮》</b> 完成審判！';
+          body = '點下方發光的 <b>《準時赴約的高窗月光》</b> 完成審判！';
           this.el.nightCueCard.classList.add('tut-elevate');
           this.el.handDock.classList.add('tut-elevate');
         }
@@ -2262,7 +2383,7 @@
     }
 
     // =========================================================================
-    // 入夢系統（夢境一～六：現代創傷閃回＋互動選項）
+    // 入夢系統（夢境一～六：純觀察與主角心境描繪，不干涉莉莉絲）
     // =========================================================================
     renderDream(snap) {
       this.hideAllScreens(this.el.screenDream);
@@ -2289,105 +2410,43 @@
       this.el.dreamTitle.textContent = dream.title;
       this.el.dreamSceneSub.textContent = dream.sceneSub;
       this.applySpeakerStyle(this.el.dreamSpeaker, this.el.dreamProse, snap.currentSpeaker || '旁白');
-      this.el.dreamBeatProgress.textContent =
-        snap.phase === 'dream_choice'
-          ? ''
-          : snap.phase === 'dream_after'
-            ? `${snap.dreamAfterBeatIndex + 1} / ${snap.dreamAfterTotal || 1}`
-            : `${snap.dreamBeatIndex + 1} / ${dream.beats.length}`;
+      this.el.dreamBeatProgress.textContent = `${Math.min(dream.beats.length, (snap.dreamBeatIndex || 0) + 1)} / ${dream.beats.length}`;
 
       this.el.dreamActionArea.innerHTML = '';
       this.clearCenterPlayerChoice();
+      this.el.dreamChoiceList.classList.add('hidden');
+      this.el.dreamAfterBox.classList.add('hidden');
 
-      if (snap.phase === 'dream') {
-        this.el.dreamChoiceList.classList.add('hidden');
-        this.el.dreamAfterBox.classList.add('hidden');
-        this.typeText(this.el.dreamProse, snap.currentLine);
-        const nextBeat = dream.beats[(snap.dreamBeatIndex || 0) + 1];
-        if (nextBeat && typeof nextBeat === 'object' && nextBeat.speaker === '你') {
-          this.showCenterPlayerChoice(nextBeat.text, () => {
+      const isLast = (snap.dreamBeatIndex || 0) >= dream.beats.length - 1;
+      this.typeText(this.el.dreamProse, snap.currentLine);
+
+      if (!isLast) {
+        this.el.dreamActionArea.appendChild(
+          this.makeActionBtn('繼續 ▸', () => {
             this.audio.playClick();
             this.engine.advanceDream();
             Storage.saveAuto(this.engine);
             this.renderCurrentPhase();
-          });
-        } else {
-          this.el.dreamActionArea.appendChild(
-            this.makeActionBtn('繼續 ▸', () => {
-              this.audio.playClick();
-              this.engine.advanceDream();
-              Storage.saveAuto(this.engine);
-              this.renderCurrentPhase();
-            })
-          );
-        }
-      } else if (snap.phase === 'dream_choice') {
-        this.el.dreamAfterBox.classList.add('hidden');
-        const lastBeat = dream.beats[dream.beats.length - 1];
-        this.el.dreamProse.textContent = typeof lastBeat === 'string' ? lastBeat : lastBeat.text;
-        this.el.dreamChoiceList.classList.remove('hidden');
-        this.el.dreamChoiceList.innerHTML = '';
-
-        dream.choices.forEach(ch => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'dream-choice-btn';
-          btn.innerHTML = `<span class="dream-choice-label">${ch.label}</span>`;
-          btn.addEventListener('click', () => {
-            const res = this.engine.pickDreamChoice(ch.id);
-            if (!res.ok) return;
-            if (ch.heartDelta > 0) this.audio.playWin(2);
-            else this.audio.playDiscovery();
-            if (res.newlyDiscoveredMemory) {
+          })
+        );
+      } else {
+        this.el.dreamActionArea.appendChild(
+          this.makeActionBtn('醒來・迎來清晨 ▸', () => {
+            this.audio.playClick();
+            const res = this.engine.finishPassiveDream();
+            if (res && res.newlyDiscoveredMemory) {
               Storage.recordMemory(res.newlyDiscoveredMemory);
             }
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase();
-          });
-          this.el.dreamChoiceList.appendChild(btn);
-        });
-      } else if (snap.phase === 'dream_after') {
-        this.el.dreamChoiceList.classList.add('hidden');
-        this.el.dreamAfterBox.classList.add('hidden');
-        const isLastAfter = (snap.dreamAfterBeatIndex || 0) >= (snap.dreamAfterTotal || 1) - 1;
-        this.typeText(this.el.dreamProse, snap.currentLine);
-
-        if (!isLastAfter) {
-          const ch = snap.dreamSelectedChoice;
-          const nextAfter = ch && Array.isArray(ch.afterBeats) ? ch.afterBeats[(snap.dreamAfterBeatIndex || 0) + 1] : null;
-          if (nextAfter && nextAfter.speaker === '你') {
-            this.showCenterPlayerChoice(nextAfter.text, () => {
-              this.audio.playClick();
-              this.engine.advanceDreamAfter();
-              Storage.saveAuto(this.engine);
-              this.renderCurrentPhase();
-            });
-          } else {
-            this.el.dreamActionArea.appendChild(
-              this.makeActionBtn('繼續 ▸', () => {
-                this.audio.playClick();
-                this.engine.advanceDreamAfter();
+            const day = this.engine.getCurrentDay();
+            this.playChapterTransition(
+              { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳' },
+              () => {
                 Storage.saveAuto(this.engine);
                 this.renderCurrentPhase();
-              })
+              }
             );
-          }
-        } else {
-          this.el.dreamActionArea.appendChild(
-            this.makeActionBtn('醒來 ▸', () => {
-              this.audio.playClick();
-              this.engine.finishDream();
-              const day = this.engine.getCurrentDay();
-              this.playChapterTransition(
-                { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳' },
-                () => {
-                  Storage.saveAuto(this.engine);
-                  this.renderCurrentPhase();
-                }
-              );
-            })
-          );
-        }
+          })
+        );
       }
     }
 
@@ -2429,8 +2488,11 @@
       }
       this.el.escapeKicker.textContent =
         isIntro
-          ? 'NIGHT 6 · 崩斷的門鎖'
+          ? snap.currentSpeaker && snap.currentSpeaker !== '旁白'
+            ? `NIGHT 6 · ${snap.currentSpeaker}`
+            : 'NIGHT 6 · 崩斷的門鎖'
           : `ESCAPE · 無盡黑暗（距離古堡越來越遠 ${step + 1} / ${snap.escapeMaxStep + 1}）`;
+      this.el.escapeProse.dataset.speakerRole = this.getSpeakerRole(snap.currentSpeaker || '旁白');
 
       this.typeText(this.el.escapeProse, snap.currentLine);
       this.el.escapeActions.innerHTML = '';
@@ -2515,7 +2577,7 @@
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'dossier-btn primary';
-      nextBtn.textContent = isLast ? '睜開雙眼 ▸' : '下一份資料 ▸';
+      nextBtn.textContent = isLast ? '迎向白晝片尾 ▸' : '下一份資料 ▸';
       nextBtn.addEventListener('click', () => {
         if (isLast) {
           this.audio.playChapterBell();
@@ -2531,7 +2593,7 @@
     }
 
     // =========================================================================
-    // 真結局醒來特別演出（醫院意識連結室甦醒 → 謝謝你，說書人 → 同事帶往院長室 → 兩個世界）
+    // 真結局醒來特別演出（戴上戒指白光轉場 → 病床床前視角 → 睜眼注意莉莉絲展開全屏 → 兩個世界）
     // =========================================================================
     renderWakeEpilogue(snap) {
       this.hideAllScreens(this.el.screenWakeEpilogue);
@@ -2543,6 +2605,11 @@
         'wake-bg-img',
         SVG.endingBackdropSVG('wake')
       );
+
+      // 鏡頭演出：甦醒初段聚焦病房床前窗光與藍玫瑰（不顯示莉莉絲）；主角睜眼注意到她時平滑拉遠展開全屏
+      const isBedside = snap.wakeCamMode === 'bedside';
+      this.el.wakeEpilogueBackdrop.classList.toggle('cam-bedside', isBedside);
+      this.el.wakeEpilogueBackdrop.classList.toggle('cam-full', !isBedside);
 
       const beats = (STORY_EVENTS.TRUE_END_CINEMA && STORY_EVENTS.TRUE_END_CINEMA.wakeEpilogueBeats) || [];
       const idx = snap.wakeEpilogueIndex || 0;
@@ -2580,7 +2647,7 @@
         );
       } else {
         this.el.wakeActionArea.appendChild(
-          this.makeActionBtn(isLast ? '迎向白晝片尾 ▸' : '繼續 ▸', () => {
+          this.makeActionBtn(isLast ? '前往院長室・檢視結案檔案 ▸' : '繼續 ▸', () => {
             this.audio.playClick();
             this.engine.advanceWakeEpilogue();
             Storage.saveAuto(this.engine);
@@ -2599,18 +2666,31 @@
       this.el.btnDayNight.classList.remove('hidden');
     }
 
-    enterNextNightFromDaytime() {
-      this.lastDayRendered = null;
-      this.engine.finishDaytime();
-      this.prevScoreCount = 0;
-      const nn = this.engine.getCurrentNight();
-      this.playChapterTransition(
-        { isDay: false, moonPhase: nn.moonPhase, title: `NIGHT ${nn.num} — ${nn.shortTitle}`, sub: nn.sceneName },
-        () => {
-          Storage.saveAuto(this.engine);
-          this.renderCurrentPhase({ immediateExpr: true });
-        }
-      );
+    enterNextNightFromDaytime({ skipNotebook = false } = {}) {
+      const upcomingNum = Math.min(WORLD_DATA.NIGHTS.length, this.engine.nightIndex + 2);
+      const proceed = () => {
+        this.lastDayRendered = null;
+        this.engine.finishDaytime();
+        this.prevScoreCount = 0;
+        const nn = this.engine.getCurrentNight();
+        this.playChapterTransition(
+          { isDay: false, moonPhase: nn.moonPhase, title: `NIGHT ${nn.num} — ${nn.shortTitle}`, sub: nn.sceneName },
+          () => {
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase({ immediateExpr: true });
+          }
+        );
+      };
+      if (skipNotebook) {
+        proceed();
+        return;
+      }
+      this.audio.playPageFlip();
+      this.openNotebook({
+        mode: 'pre_night',
+        upcomingNightNum: upcomingNum,
+        onContinue: proceed
+      });
     }
 
     renderDaytime(snap, { showDialogue } = {}) {
@@ -2724,6 +2804,16 @@
         if (!locked) {
           btn.addEventListener('click', () => {
             this.audio.playChapterBell();
+            if (ch.id === 'true_wake') {
+              this.el.overlayChoice.classList.add('hidden');
+              this.playWhiteFadeTransition(() => {
+                const res = this.engine.chooseTrueEnding('true_wake');
+                if (!res || !res.ok) return;
+                Storage.saveAuto(this.engine);
+                this.renderCurrentPhase();
+              });
+              return;
+            }
             const res = this.engine.chooseTrueEnding(ch.id);
             if (!res || !res.ok) return;
             Storage.saveAuto(this.engine);
@@ -2955,9 +3045,9 @@
       } else {
         this.el.screenFakeCredits.classList.add('crack-ready');
         this.el.creditsCrackCounter.classList.remove('hidden');
-        this.el.creditsCrackCounter.textContent = `點擊畫面打破「謝謝遊玩」（${cracks} / 5）`;
+        this.el.creditsCrackCounter.textContent = `點擊眼前阻礙，打破這道牆（${cracks} / 5）`;
         this.el.creditsActionArea.appendChild(
-          this.makeActionBtn(`點擊畫面（${cracks} / 5）▸`, () => {
+          this.makeActionBtn(`打破阻礙（${cracks} / 5）▸`, () => {
             this.handleFakeCreditsCrackClick();
           })
         );
@@ -3319,7 +3409,7 @@
       if (!isWake && cinema.stayPostStinger && cinema.stayPostStinger.length) {
         this.el.trueCreditsStinger.classList.remove('hidden');
         this.el.trueCreditsStinger.innerHTML = cinema.stayPostStinger
-          .map(b => `<p><b>${b.speaker}：</b>${b.text}</p>`)
+          .map(b => (!b.speaker || b.speaker === '旁白' ? `<p>${b.text}</p>` : `<p><b>${b.speaker}：</b>${b.text}</p>`))
           .join('');
       } else {
         this.el.trueCreditsStinger.classList.add('hidden');
@@ -3347,6 +3437,185 @@
         p.style.animationDelay = `${(-Math.random() * 6).toFixed(2)}s`;
         p.style.transform = `scale(${(0.75 + Math.random() * 0.7).toFixed(2)})`;
         this.el.endingPetals.appendChild(p);
+      }
+    }
+
+    // =========================================================================
+    // 說書人的每日筆記本（每夜開始前記錄經歷＋隨時回顧日誌與已蒐集遺留物／物品）
+    // =========================================================================
+    openNotebook({ mode = 'browse', upcomingNightNum = null, onContinue = null, defaultTab = 'journal' } = {}) {
+      if (!this.el.overlayNotebook) {
+        if (onContinue) onContinue();
+        return;
+      }
+      this.notebookMode = mode;
+      this.notebookUpcomingNight = upcomingNightNum;
+      this.notebookContinueCallback = onContinue;
+      this.notebookTab = defaultTab;
+      this.notebookSelectedItemId = null;
+
+      if (this.el.btnNotebookClose) {
+        this.el.btnNotebookClose.classList.toggle('hidden', mode === 'pre_night');
+      }
+      if (mode === 'pre_night' && upcomingNightNum) {
+        const nextNight = WORLD_DATA.NIGHTS[Math.max(0, Math.min(WORLD_DATA.NIGHTS.length - 1, upcomingNightNum - 1))];
+        this.el.notebookKicker.textContent = `BEFORE NIGHT ${upcomingNightNum} · 入夜前記錄`;
+        this.el.notebookTitle.textContent = `說書人的筆記本 — ${nextNight ? nextNight.name : `第 ${upcomingNightNum} 夜`}`;
+      } else {
+        this.el.notebookKicker.textContent = 'NOTEBOOK · 說書人的筆記本';
+        this.el.notebookTitle.textContent = '古堡每日經歷與拾獲物品';
+      }
+
+      this.renderNotebookBody();
+      this.el.overlayNotebook.classList.remove('hidden');
+    }
+
+    closeNotebook() {
+      this.notebookContinueCallback = null;
+      this.notebookUpcomingNight = null;
+      this.notebookMode = 'browse';
+      if (this.el.overlayNotebook) {
+        this.el.overlayNotebook.classList.add('hidden');
+      }
+    }
+
+    renderNotebookBody() {
+      if (!this.el.notebookBody) return;
+      const data = this.engine.getNotebookData({ forUpcomingNightNum: this.notebookUpcomingNight });
+      if (this.el.notebookTabJournal) {
+        this.el.notebookTabJournal.classList.toggle('active', this.notebookTab === 'journal');
+        this.el.notebookTabJournal.textContent = `每日紀錄（${data.entries.length} / 8）`;
+      }
+      const ownedRelics = data.relics.filter(r => r.owned).length;
+      const ownedKeepsakes = data.keepsakes.filter(k => k.owned).length;
+      if (this.el.notebookTabItems) {
+        this.el.notebookTabItems.classList.toggle('active', this.notebookTab === 'items');
+        this.el.notebookTabItems.textContent = `遺留物與物品（${ownedRelics + ownedKeepsakes}）`;
+      }
+
+      const body = this.el.notebookBody;
+      body.innerHTML = '';
+
+      if (this.notebookTab === 'journal') {
+        if (!data.entries.length) {
+          body.innerHTML = '<div class="notebook-empty">尚未寫下第一頁紀錄。通過地牢審判後，每夜前皆會記下古堡裡的經歷。</div>';
+        } else {
+          const list = document.createElement('div');
+          list.className = 'notebook-journal-list';
+          const reversed = data.entries.slice().reverse();
+          reversed.forEach((entry, idx) => {
+            const isNewest = idx === 0;
+            const card = document.createElement('article');
+            card.className = `notebook-entry-card ${isNewest ? 'is-latest' : ''}`;
+            card.innerHTML = `
+              <div class="notebook-entry-head">
+                <span class="notebook-entry-day">${entry.dayLabel}</span>
+                ${isNewest ? '<span class="notebook-new-badge">最新紀錄</span>' : ''}
+              </div>
+              <h3 class="notebook-entry-title">${entry.title}</h3>
+              <p class="notebook-entry-text">${entry.summary}</p>
+            `;
+            list.appendChild(card);
+          });
+          body.appendChild(list);
+        }
+      } else {
+        const layout = document.createElement('div');
+        layout.className = 'notebook-items-layout';
+
+        const allItems = [...data.relics, ...data.keepsakes];
+        const ownedItems = allItems.filter(it => it.owned);
+        if (!this.notebookSelectedItemId || !allItems.some(it => it.id === this.notebookSelectedItemId && it.owned)) {
+          this.notebookSelectedItemId = ownedItems.length ? ownedItems[0].id : null;
+        }
+
+        const listCol = document.createElement('div');
+        listCol.className = 'notebook-item-grid';
+
+        const addGroup = (groupLabel, list) => {
+          const heading = document.createElement('div');
+          heading.className = 'notebook-group-label';
+          heading.textContent = groupLabel;
+          listCol.appendChild(heading);
+
+          list.forEach(item => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `notebook-item-pill ${item.owned ? 'owned' : 'locked'} ${item.id === this.notebookSelectedItemId ? 'active' : ''}`;
+            btn.disabled = !item.owned;
+            const iconHtml =
+              item.category === 'relic'
+                ? SVG.skillIconSVG(item.icon, 26)
+                : `<span class="notebook-day-chip">DAY ${item.day}</span>`;
+            btn.innerHTML = `
+              <span class="notebook-item-icon">${item.owned ? iconHtml : '<span class="notebook-lock-glyph">？</span>'}</span>
+              <span class="notebook-item-meta">
+                <b>${item.owned ? item.name : '尚未拾獲的物件'}</b>
+                <span>${item.owned ? (item.category === 'relic' ? '遺留物 · 點擊查看詳細介紹' : item.subtitle) : (item.category === 'relic' ? `第 ${item.unlockDay} 日線索可取得` : `第 ${item.day} 日探索線索`)}</span>
+              </span>
+            `;
+            if (item.owned) {
+              btn.addEventListener('click', () => {
+                this.audio.playPageFlip();
+                this.notebookSelectedItemId = item.id;
+                this.renderNotebookBody();
+              });
+            }
+            listCol.appendChild(btn);
+          });
+        };
+
+        addGroup(`核心遺留物（${ownedRelics} / ${data.relics.length}）`, data.relics);
+        addGroup(`白天拾獲線索（${ownedKeepsakes} / ${data.keepsakes.length}）`, data.keepsakes);
+
+        const detailCol = document.createElement('aside');
+        detailCol.className = 'notebook-item-detail';
+        const selected = allItems.find(it => it.id === this.notebookSelectedItemId && it.owned);
+        if (selected) {
+          detailCol.innerHTML = `
+            <div class="notebook-detail-head">
+              ${selected.category === 'relic' ? SVG.skillIconSVG(selected.icon, 44) : `<span class="notebook-day-chip lg">DAY ${selected.day}</span>`}
+              <div>
+                <div class="notebook-detail-kicker">${selected.category === 'relic' ? 'RELIC · 遺留物詳情' : 'CLUE ITEM · 探索紀錄'}</div>
+                <h3 class="notebook-detail-title">${selected.name}</h3>
+              </div>
+            </div>
+            ${selected.ability ? `<div class="notebook-detail-ability"><b>效果：</b>${selected.ability}</div>` : ''}
+            ${selected.subtitle && selected.category !== 'relic' ? `<div class="notebook-detail-ability"><b>紀錄標題：</b>${selected.subtitle}</div>` : ''}
+            <p class="notebook-detail-body">${selected.detail}</p>
+            ${selected.flavor && selected.flavor !== selected.detail ? `<p class="notebook-detail-flavor">${selected.flavor}</p>` : ''}
+          `;
+        } else {
+          detailCol.innerHTML = '<div class="notebook-empty">尚未拾獲任何遺留物或線索物品。於白天晨光探索中調查大廳物件後，即可在此打開檢視詳細介紹。</div>';
+        }
+
+        layout.appendChild(listCol);
+        layout.appendChild(detailCol);
+        body.appendChild(layout);
+      }
+
+      if (this.el.notebookFooter) {
+        this.el.notebookFooter.innerHTML = '';
+        if (this.notebookMode === 'pre_night') {
+          const nextNum = this.notebookUpcomingNight || 1;
+          const nextNight = WORLD_DATA.NIGHTS[Math.max(0, Math.min(WORLD_DATA.NIGHTS.length - 1, nextNum - 1))];
+          const btnLabel = nextNight ? `闔上筆記本・迎接${nextNight.name.split('・')[0]} ▸` : '闔上筆記本・迎接夜晚 ▸';
+          this.el.notebookFooter.appendChild(
+            this.makeActionBtn(btnLabel, () => {
+              this.audio.playClick();
+              const cb = this.notebookContinueCallback;
+              this.closeNotebook();
+              if (cb) cb();
+            })
+          );
+        } else {
+          this.el.notebookFooter.appendChild(
+            this.makeSecondaryBtn('闔上筆記本', () => {
+              this.audio.playClick();
+              this.closeNotebook();
+            })
+          );
+        }
       }
     }
 
@@ -3566,13 +3835,14 @@
           STORY_DATA.STORIES[suit].forEach(st => {
             const id = `${suit}_${st.v}`;
             const seen = meta.playedStoryIds.includes(id);
-            const tLabel = STORY_DATA.getTierLabel(suit, st.tier || STORY_DATA.getTierFromValue(st.v));
-            const tPips = STORY_DATA.getTierPips(suit, st.tier || STORY_DATA.getTierFromValue(st.v));
+            const tier = st.tier || STORY_DATA.getTierFromValue(st.v);
+            const tLabel = STORY_DATA.getTierLabel(suit, tier);
+            const tPipsHtml = STORY_DATA.getTierPipsHtml(suit, tier, 'inline-sun');
             const el = document.createElement('div');
             el.className = `gallery-item ${seen ? 'unlocked' : 'locked'}`;
             el.innerHTML = `
-              <b>${tPips} ${tLabel} · ${seen ? `《${st.title}》` : '？？？'}</b>
-              <div class="slot-meta">${seen ? `${st.line}<br>${st.note}` : '在夜晚交談中講過此故事後收錄'}</div>
+              <b>${tPipsHtml} ${tLabel} · ${seen ? `《${st.title}》` : '？？？'}</b>
+              <div class="slot-meta">${seen ? `${st.summary ? `<b>大綱：</b>${st.summary}<br>` : ''}${st.line}<br>${st.note}` : '在夜晚交談中講過此故事後收錄'}</div>
             `;
             grid.appendChild(el);
           });
@@ -3779,13 +4049,13 @@
         addSection('真結局與隱藏背德結局演出', [
           {
             label: '唯一真結局：完整流程',
-            sub: '5 份真相檔案 → 醫院甦醒揭曉 → 白晝片尾',
+            sub: '戴上戒指白光轉場 → 醫院床前甦醒全屏 → 5 份結案檔案 → 白晝片尾',
             accent: true,
             onClick: () => this.devJumpToEnding('true_wake', { fullSequence: true })
           },
           {
             label: '唯一真結局：醫院甦醒揭曉',
-            sub: '揭曉夢中人即莉莉絲 → 謝謝你說書人 → 不同世界',
+            sub: '床前視角不見莉莉絲 → 睜眼展開全屏 → 謝謝你說書人',
             accent: true,
             onClick: () => this.devJumpToWakeEpilogue()
           },
@@ -3941,22 +4211,15 @@
           })
         );
         addSection(
-          '入夢現代閃回（夢境一～六：正篇與選項後 QA）',
-          Object.keys(STORY_EVENTS.DREAMS).flatMap(k => {
+          '入夢現代閃回（夢境一～六：純觀察與主角心境）',
+          Object.keys(STORY_EVENTS.DREAMS).map(k => {
             const num = Number(k);
             const d = STORY_EVENTS.DREAMS[num];
-            return [
-              {
-                label: d.title,
-                sub: `${d.sceneSub} · ${d.beats.length} 句`,
-                onClick: () => this.devJumpToDream(num)
-              },
-              {
-                label: `${d.title}（直跳選項）`,
-                sub: '測試 3 個選項與多句 QA 回饋',
-                onClick: () => this.devJumpToDreamChoice(num)
-              }
-            ];
+            return {
+              label: d.title,
+              sub: `${d.sceneSub} · ${d.beats.length} 句`,
+              onClick: () => this.devJumpToDream(num)
+            };
           })
         );
         addSection(
@@ -4080,6 +4343,18 @@
         ]);
 
         addSection('即時測試與數值工具', [
+          {
+            label: '預覽《說書人的筆記本》全內容',
+            sub: '檢視全部 8 篇每日經歷＋4 遺留物與白天線索物品',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              this.engine.unlockedSkillIds = STORY_DATA.SKILLS.map(s => s.id);
+              this.engine.metaInvitationUnlocked = true;
+              this.engine.discoveredMemories = WORLD_DATA.DAYS.flatMap(d => d.hotspots.filter(h => h.memoryId).map(h => h.memoryId));
+              this.openNotebook({ mode: 'browse', upcomingNightNum: 8 });
+            }
+          },
           {
             label: '本場直接達標過關',
             sub: '立即滿足今夜／BOSS 需求進下一幕',
@@ -4211,14 +4486,15 @@
 
     devJumpToWakeEpilogue() {
       this.clearDreamFadeTimers();
+      this.clearWhiteFadeTimers();
       if (this.el.dreamFadeCurtain) this.el.dreamFadeCurtain.classList.add('hidden');
+      if (this.el.whiteFadeCurtain) this.el.whiteFadeCurtain.classList.add('hidden');
       this.closeModal();
       this.engine.resetState();
       this.engine.nightIndex = 7;
       this.engine.heart = 52;
-      this.engine.activeEndingId = 'true_wake';
-      this.engine.phase = 'truth_dossier';
-      this.engine.finishDossier();
+      this.engine.phase = 'true_choice';
+      this.engine.chooseTrueEnding('true_wake');
       this.renderCurrentPhase();
     }
 
@@ -4308,11 +4584,14 @@
         this.engine.nightIndex = 7;
         this.engine.activeEndingId = 'true_wake';
         if (fullSequence) {
-          this.engine.phase = 'truth_dossier';
-          this.engine.dossierPage = 0;
-        } else {
-          this.engine.phase = 'ending';
+          this.playWhiteFadeTransition(() => {
+            this.engine.phase = 'true_choice';
+            this.engine.chooseTrueEnding('true_wake');
+            this.renderCurrentPhase();
+          });
+          return;
         }
+        this.engine.phase = 'ending';
         this.renderCurrentPhase();
         return;
       }
@@ -4496,7 +4775,10 @@
         Storage.saveAuto(this.engine);
         this.renderCurrentPhase({ immediateExpr: true });
       } else if (snap.phase === 'dream') {
-        this.engine.skipDreamToChoice();
+        const res = this.engine.finishPassiveDream();
+        if (res && res.newlyDiscoveredMemory) {
+          Storage.recordMemory(res.newlyDiscoveredMemory);
+        }
         Storage.saveAuto(this.engine);
         this.renderCurrentPhase();
       } else if (snap.phase === 'dream_after') {

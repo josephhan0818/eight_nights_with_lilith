@@ -112,6 +112,7 @@
       <div class="hud-right-tools">
         <div class="hud-deck-pill">餘書 <b id="hud-deck-count">24</b></div>
         <button id="btn-dev-night" class="hud-btn dev-hud-btn hidden" type="button">DEV</button>
+        <button id="btn-notebook-night" class="hud-btn notebook-hud-btn" type="button">筆記本</button>
         <button id="btn-rules" class="hud-btn" type="button">規則</button>
         <button id="btn-to-title" class="hud-btn" type="button">標題</button>
       </div>
@@ -200,6 +201,7 @@
       <div id="day-progress-pill" class="day-progress-pill">已調查 0 / 3</div>
       <div class="hud-right-tools">
         <button id="btn-dev-day" class="hud-btn dev-hud-btn hidden" type="button">DEV</button>
+        <button id="btn-notebook-day" class="hud-btn notebook-hud-btn" type="button">筆記本</button>
         <button id="btn-day-save" class="hud-btn" type="button">SAVE</button>
         <button id="btn-day-title" class="hud-btn" type="button">標題</button>
       </div>
@@ -402,7 +404,7 @@
       <div class="credits-thankyou-center">
         <div id="credits-thankyou-title" class="credits-thankyou-title">謝謝遊玩</div>
         <div id="credits-thankyou-sub" class="credits-thankyou-sub">THANK YOU FOR PLAYING</div>
-        <div id="credits-crack-counter" class="credits-crack-counter hidden">點擊畫面打破虛假結局（0 / 5）</div>
+        <div id="credits-crack-counter" class="credits-crack-counter hidden">點擊眼前阻礙，打破這道牆（0 / 5）</div>
       </div>
     </div>
 
@@ -444,8 +446,8 @@
     <div class="wake-epilogue-wash" aria-hidden="true"></div>
     <div class="wake-stage-card">
       <div class="wake-card-top">
-        <span id="wake-speaker" class="wake-speaker-tag">旁白</span>
-        <span id="wake-progress" class="wake-progress">1 / 14</span>
+        <span id="wake-speaker" class="wake-speaker-tag is-narrator-hidden"></span>
+        <span id="wake-progress" class="wake-progress">1 / 15</span>
       </div>
       <div id="wake-prose" class="wake-prose"></div>
       <div id="wake-action-area" class="wake-action-area"></div>
@@ -484,8 +486,28 @@
     <button id="btn-close-trailer" class="cinema-skip-btn" type="button">關閉預告 ✕</button>
   </div>
 
-  <!-- 7. 章節轉場覆蓋層與入夢暗轉柔亮幕布 -->
+  <!-- 6G. 說書人的每日筆記本（每夜開始前回顧經歷＋隨時翻閱已蒐集遺留物與探索物品） -->
+  <div id="overlay-notebook" class="hidden" role="dialog" aria-modal="true" aria-labelledby="notebook-title">
+    <div class="notebook-shell">
+      <header class="notebook-header">
+        <div class="notebook-head-left">
+          <div id="notebook-kicker" class="notebook-kicker">NOTEBOOK · 說書人的筆記本</div>
+          <h2 id="notebook-title" class="notebook-title">古堡日誌與拾獲物品</h2>
+        </div>
+        <button id="btn-notebook-close" class="hud-btn" type="button">關閉 ✕</button>
+      </header>
+      <nav class="notebook-tabs" aria-label="筆記本分頁">
+        <button id="notebook-tab-journal" class="tab-btn active" type="button" data-nbtab="journal">每日紀錄</button>
+        <button id="notebook-tab-items" class="tab-btn" type="button" data-nbtab="items">遺留物與物品</button>
+      </nav>
+      <div id="notebook-body" class="notebook-body"></div>
+      <footer id="notebook-footer" class="notebook-footer"></footer>
+    </div>
+  </div>
+
+  <!-- 7. 章節轉場覆蓋層、入夢暗轉柔亮幕布與真結局白光轉場幕布 -->
   <div id="dream-fade-curtain" class="dream-fade-curtain hidden" aria-hidden="true"></div>
+  <div id="white-fade-curtain" class="white-fade-curtain hidden" aria-hidden="true"></div>
   <div id="overlay-transition" class="hidden">
     <div class="trans-petal-sweep" id="trans-petals"></div>
     <div id="trans-badge"></div>

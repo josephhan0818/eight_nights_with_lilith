@@ -284,14 +284,14 @@
       }
       for (let d = 1; d <= 6; d++) {
         const dr = storyEvents.DREAMS[d];
-        const ch = dr && dr.choices && dr.choices[0];
-        if (ch) {
+        const src = dr && dr.memoryTitle ? dr : dr && dr.choices && dr.choices[0];
+        if (src) {
           discoveredMemories.push({
             id: `dream_${d}`,
             day: d,
             isDream: true,
-            title: ch.memoryTitle,
-            text: ch.memoryText
+            title: src.memoryTitle,
+            text: src.memoryText
           });
         }
       }
