@@ -117,16 +117,16 @@
       </div>
     </header>
 
-    <!-- 規則抽屜（白話口語說明，不塞數字公式） -->
+    <!-- 規則抽屜（極簡短條列，一眼看懂） -->
     <aside id="rules-drawer" class="hidden" aria-label="規則與紀錄">
-      <h3>怎麼陪莉莉絲聊天？</h3>
+      <h3>玩法速覽</h3>
       <p>
-        • 莉莉絲會在聊天時說出她此刻想聽什麼味道的故事（例如「有些抑鬱」「正統愛情」「最好笑的」）。<br>
-        • <b>順著她講</b>：手上有同主題的故事，就挑比她開口更精彩（星星更多）的那本講給她聽；剛好同星等時，按 <b>Space</b> 或點擊穩住指針就能打動她。<br>
-        • <b>手上剛好沒有？</b>那就改講她<b>今晚特別偏愛的主題</b>（上方大徽章），她照樣會聽得開心！<br>
-        • <b>上方愛心 ♥ 是她今晚的滿意度</b>：集滿就能平安度過今晚，沒集滿則會迎來該夜結局；隨時也可選擇「結束講述・直接結算」。
+        • <b>看右邊</b>：她此刻想聽的主題與星數。<br>
+        • <b>出牌打動她</b>：選同主題、星數更大的牌；同星數時點擊或按 <b>Space</b> 抓準指針。<br>
+        • <b>沒同主題？</b>直接打上方 <b>今晚偏愛</b> 的王牌。<br>
+        • <b>集滿上方 ♥</b> 就能過關，否則進入今晚結局。
       </p>
-      <h3>遺留物（每晚各用一次、聊天前點選）</h3>
+      <h3>遺留物（每晚各用一次）</h3>
       <div id="rules-skills-list"></div>
       <h3>今晚聊過的故事</h3>
       <div id="rules-log-list"></div>
@@ -146,14 +146,15 @@
     <!-- 新手引導全畫面暗幕（聚光只亮起教學目標與步驟卡） -->
     <div id="tutorial-dimmer" class="tutorial-dimmer hidden" aria-hidden="true"></div>
 
-    <!-- 新手逐步引導浮層（僅序章逐步說明玩法與介面位置，可隨時略過） -->
+    <!-- 新手逐步引導浮層（拆成多段超短單點微步驟，可隨時略過） -->
     <aside id="tutorial-coach" class="tutorial-coach hidden" role="status" aria-live="polite">
       <div class="tut-head">
-        <span id="tut-step-badge" class="tut-step-badge">步驟 1 / 4</span>
+        <span id="tut-step-badge" class="tut-step-badge">教學 1 / 7</span>
         <button id="btn-tut-dismiss" class="tut-dismiss-btn" type="button">略過教學</button>
       </div>
       <div id="tut-title" class="tut-title"></div>
       <div id="tut-body" class="tut-body"></div>
+      <div id="tut-actions" class="tut-actions hidden"></div>
     </aside>
 
     <!-- 下方對話框（極簡純淨：名字牌＋你剛說的話＋她的回應） -->
@@ -174,6 +175,9 @@
         </div>
       </div>
     </section>
+
+    <!-- 前景開啟故事書極簡剪影框（有手牌時浮現於手牌背後） -->
+    <div id="stage-book-ornament" class="stage-book-ornament" aria-hidden="true"></div>
 
     <!-- 最下方扇形手牌 -->
     <div id="hand-dock" aria-label="故事手牌"></div>
@@ -315,9 +319,10 @@
     <div class="skill-check-stage">
       <div class="skill-check-kicker" id="skill-check-kicker">勢均力敵 · 穩住語氣</div>
       <div class="skill-check-dial" id="skill-check-dial">
+        <img class="sc-dial-art" src="./assets/ui/ui-skillcheck-dial.webp" alt="" aria-hidden="true">
         <svg class="skill-check-svg" viewBox="0 0 240 240" width="240" height="240" aria-hidden="true">
-          <circle class="sc-bg-ring" cx="120" cy="120" r="94" />
-          <circle class="sc-track" cx="120" cy="120" r="94" />
+          <circle class="sc-bg-ring" cx="120" cy="120" r="80.5" />
+          <circle class="sc-track" cx="120" cy="120" r="80.5" />
           <path id="sc-zone-arc" class="sc-zone-arc" d="" />
           <path id="sc-zone-core" class="sc-zone-core" d="" />
           <g id="sc-needle-group" transform="rotate(0 120 120)">
@@ -327,6 +332,9 @@
           </g>
           <circle class="sc-hub" cx="120" cy="120" r="9" />
         </svg>
+        <div id="sc-needle-rotator" class="sc-needle-rotator" aria-hidden="true">
+          <img class="sc-needle-art" src="./assets/ui/ui-skillcheck-needle.webp" alt="">
+        </div>
         <div class="skill-check-center">
           <span class="sc-keycap" id="sc-keycap">SPACE</span>
           <span class="sc-prompt" id="sc-prompt">空白鍵 / 點擊</span>
@@ -334,6 +342,11 @@
       </div>
       <div class="skill-check-result hidden" id="skill-check-result"></div>
     </div>
+  </div>
+
+  <!-- 4C. 傳統 Galgame 畫面正中央主角回應選項層 -->
+  <div id="overlay-vn-choice" class="hidden" role="group" aria-label="你的回應">
+    <div id="vn-choice-stack" class="vn-choice-stack"></div>
   </div>
 
   <!-- 5. 遺留物取得視窗 -->
@@ -345,6 +358,19 @@
       <div id="skill-unlock-desc" class="skill-unlock-desc"></div>
       <div id="skill-unlock-flavor" class="skill-unlock-flavor"></div>
       <button id="btn-close-skill-unlock" class="primary-action-btn" type="button">收進故事書 ▸</button>
+    </div>
+  </div>
+
+  <!-- 5B. 防呆二次確認視窗（提早結束講述確認，避免誤觸） -->
+  <div id="overlay-confirm" class="hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div id="confirm-card" class="confirm-card">
+      <div id="confirm-kicker" class="confirm-kicker">CONFIRM · 確認操作</div>
+      <h2 id="confirm-title" class="confirm-title">確定要結束講述嗎？</h2>
+      <p id="confirm-desc" class="confirm-desc"></p>
+      <div class="confirm-actions">
+        <button id="btn-confirm-cancel" class="primary-action-btn" type="button">先繼續講故事</button>
+        <button id="btn-confirm-ok" class="secondary-action-btn confirm-danger-btn" type="button">確定結束結算</button>
+      </div>
     </div>
   </div>
 

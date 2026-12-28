@@ -652,12 +652,15 @@ function runBrowserScriptParseAndDomCheck() {
     const classes = new Set();
     const listeners = {};
     const children = [];
+    let _innerHTML = '';
     const el = {
       tagName: tag.toUpperCase(),
       id,
       className: '',
       textContent: '',
-      innerHTML: '',
+      get innerHTML() { return _innerHTML; },
+      set innerHTML(v) { _innerHTML = String(v || ''); if (!_innerHTML) children.length = 0; },
+      children,
       value: '50',
       checked: true,
       disabled: false,
@@ -989,16 +992,53 @@ function runBrowserScriptParseAndDomCheck() {
   app.devJumpToEnding('true_stay', { fullSequence: true });
   assert.strictEqual(app.engine.phase, 'stay_pre');
   app.devJumpToEnding('bad_3', { fullSequence: false });
-  // Exercise interactive step-by-step dimmed Prologue tutorial + speaker colors + double-buffer CG non-self-deletion
+  // Exercise interactive 7-step bite-sized Prologue tutorial + early-settle confirmation guard + speaker colors + double-buffer CG
   app.tutorialDismissed = false;
   app.engine.startNewGame({ skipPrologue: false });
   while (app.engine.phase === 'prologue_intro') app.engine.advancePrologueIntro();
   app.renderCurrentPhase({ immediateExpr: true });
-  assert.strictEqual(app.el.tutorialCoach.classList.contains('hidden'), false, 'Step 1 prologue tutorial coach must show on prologue_pre');
+  assert.strictEqual(app.el.tutorialCoach.classList.contains('hidden'), false, 'Step 1/7 prologue tutorial coach must show on prologue_pre');
+  assert.strictEqual(app.el.tutStepBadge.textContent, '新手教學 1 / 7', 'First micro-step must be 1 / 7');
   assert.strictEqual(app.el.tutorialDimmer.classList.contains('hidden'), false, 'Dimmed backdrop must show during prologue tutorial');
+  // Advance sub-step 1 -> 2
+  const tutNext1 = app.el.tutActions.children[0];
+  assert.ok(tutNext1, 'Step 1/7 must show Next button');
+  tutNext1.click();
+  assert.strictEqual(app.el.tutStepBadge.textContent, '新手教學 2 / 7', 'Clicking Next must advance to Step 2 / 7');
   app.engine.revealMood();
   app.renderCurrentPhase();
-  assert.strictEqual(app.el.tutorialCoach.classList.contains('hidden'), false, 'Step 2 prologue tutorial coach must show on prologue_respond');
+  assert.strictEqual(app.el.tutStepBadge.textContent, '新手教學 3 / 7', 'prologue_respond must open at Step 3 / 7');
+  const tutNext3 = app.el.tutActions.children[0];
+  assert.ok(tutNext3, 'Step 3/7 must show Next button');
+  tutNext3.click();
+  assert.strictEqual(app.el.tutStepBadge.textContent, '新手教學 4 / 7', 'Clicking Next must advance to Step 4 / 7');
+
+  // Verify early-settle confirmation guard prevents accidental one-click forfeit
+  app.tutorialDismissed = true;
+  app.engine.startNight(0, { skipIntro: true });
+  app.engine.scorePile = [];
+  app.renderCurrentPhase({ immediateExpr: true });
+  const settleBtn = app.makeEarlySettleBtn(app.engine.getSnapshot());
+  settleBtn.click();
+  assert.strictEqual(app.el.overlayConfirm.classList.contains('hidden'), false, 'Clicking early settle must open confirmation guard dialog');
+  assert.strictEqual(app.engine.phase, 'pre', 'Early settle must NOT immediately end night before user confirms');
+  assert.strictEqual(app.el.confirmCard.classList.contains('is-danger'), true, 'Unmet satisfaction warning must show danger style');
+  app.el.btnConfirmCancel.click();
+  assert.strictEqual(app.el.overlayConfirm.classList.contains('hidden'), true, 'Cancelling confirmation must close dialog');
+  assert.strictEqual(app.engine.phase, 'pre', 'Cancelling confirmation must keep night active');
+  settleBtn.click();
+  app.el.btnConfirmOk.click();
+  assert.strictEqual(app.el.overlayConfirm.classList.contains('hidden'), true, 'Confirming must close dialog');
+  assert.strictEqual(app.engine.phase, 'failed', 'Confirming early settle with unmet satisfaction must settle night');
+
+  // Verify traditional galgame centered protagonist response overlay appears when next beat is protagonist ('你')
+  app.engine.startNight(0, { skipIntro: false }); // Night 1 intro beat 1 -> next beat 2 is '你：我明白了...'
+  app.engine.advanceIntro();
+  app.renderCurrentPhase({ immediateExpr: true });
+  assert.strictEqual(app.el.overlayVnChoice.classList.contains('hidden'), false, 'Centered galgame choice overlay must appear when next line is protagonist');
+  assert.strictEqual(app.el.vnChoiceStack.children.length, 1, 'Centered choice stack must render protagonist option button');
+  app.el.vnChoiceStack.children[0].click();
+  assert.strictEqual(app.el.overlayVnChoice.classList.contains('hidden'), true, 'Clicking centered protagonist choice must dismiss overlay cleanly');
   // Verify double-buffer CG survives double load event without black screen
   app.renderOptionalStoryCg(app.el.nightStoryCg, 'cg-prologue-maskoff.webp');
   const cgSlots = app.el.nightStoryCg._cgSlots;
@@ -1115,7 +1155,34 @@ function runServerProbe() {
           ['/sprites/happy/f_00.webp', 200],
           ['/sprites/happy/f_29.webp', 200],
           ['/sprites/bored/f_00.webp', 200],
-          ['/sprites/bored/f_29.webp', 200]
+          ['/sprites/bored/f_29.webp', 200],
+          ['/assets/ui/ui-dialogue-night.webp', 200],
+          ['/assets/ui/ui-dialogue-day.webp', 200],
+          ['/assets/ui/ui-dialogue-dream.webp', 200],
+          ['/assets/ui/ui-nameplate-frame.webp', 200],
+          ['/assets/ui/ui-heart-empty.webp', 200],
+          ['/assets/ui/ui-heart-filled.webp', 200],
+          ['/assets/ui/ui-heart-total-pendant.webp', 200],
+          ['/assets/ui/ui-menu-ribbon-idle.webp', 200],
+          ['/assets/ui/ui-menu-ribbon-hover.webp', 200],
+          ['/assets/ui/ui-card-dark.webp', 200],
+          ['/assets/ui/ui-card-romance.webp', 200],
+          ['/assets/ui/ui-card-warm.webp', 200],
+          ['/assets/ui/ui-card-absurd.webp', 200],
+          ['/assets/ui/ui-card-trump-overlay.webp', 200],
+          ['/assets/ui/ui-cue-bookmark.webp', 200],
+          ['/assets/ui/ui-theme-seal-frame.webp', 200],
+          ['/assets/ui/ui-skillcheck-dial.webp', 200],
+          ['/assets/ui/ui-skillcheck-needle.webp', 200],
+          ['/assets/ui/ui-moon-frame.webp', 200],
+          ['/assets/ui/ui-sun-emblem.webp', 200],
+          ['/assets/ui/ui-hotspot-beacon.webp', 200],
+          ['/assets/ui/ui-modal-grimoire-frame.webp', 200],
+          ['/assets/ui/ui-stage-book-ornament.webp', 200],
+          ['/assets/ui/ui-relic-bloodbag.webp', 200],
+          ['/assets/ui/ui-relic-bookmark.webp', 200],
+          ['/assets/ui/ui-relic-beakmask.webp', 200],
+          ['/assets/ui/ui-relic-invitation.webp', 200]
         ];
         for (const [p, expectedStatus, hdrs] of checks) {
           const out = await probeUrl(p, hdrs || {});

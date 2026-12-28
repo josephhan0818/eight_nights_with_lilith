@@ -3672,6 +3672,122 @@ button:disabled {
   font-weight: 800;
 }
 
+.tut-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.tut-next-btn {
+  padding: 6px 16px;
+  background: var(--cyan);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+
+.tut-next-btn:hover {
+  background: var(--white);
+  transform: translateY(-1px);
+}
+
+/* 防呆二次確認視窗（提早結束講述防誤觸） */
+#overlay-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 52;
+  background: rgba(6, 4, 10, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.confirm-card {
+  width: min(460px, 92vw);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 22px 24px 20px;
+  background: rgba(14, 9, 22, 0.98);
+  border: 3.5px solid var(--gold);
+  box-shadow: 7px 7px 0 var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.confirm-card.is-danger {
+  border-color: var(--crimson);
+}
+
+.confirm-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: var(--gold);
+}
+
+.confirm-card.is-danger .confirm-kicker {
+  color: #ff6b86;
+}
+
+.confirm-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--white);
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+
+.confirm-desc {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: rgba(242, 239, 233, 0.9);
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.confirm-danger-btn {
+  padding: 8px 16px;
+  background: rgba(42, 10, 20, 0.94);
+  border: 2px solid var(--crimson);
+  color: #ffb8c6;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: var(--ink-shadow-sm);
+}
+
+.confirm-danger-btn:hover {
+  background: var(--crimson);
+  border-color: var(--white);
+  color: var(--white);
+}
+
+.confirm-card:not(.is-danger) .confirm-danger-btn {
+  background: #3d2407;
+  border-color: var(--gold);
+  color: #ffe799;
+}
+
+.confirm-card:not(.is-danger) .confirm-danger-btn:hover {
+  background: var(--gold);
+  border-color: var(--white);
+  color: var(--ink);
+}
+
 .tut-spotlight {
   outline: 3.5px solid var(--cyan) !important;
   outline-offset: 5px;
@@ -3803,51 +3919,127 @@ button:disabled {
   color: #9fe0ff;
 }
 
-/* Galgame 主角對話選項按鈕（即使單選項也以選項型態點選回應，提升沉浸帶入感） */
-.vn-choice-btn {
-  display: inline-flex;
+/* 傳統 Galgame 畫面正中央主角回應選項層（懸浮於舞台正中央，下方對話框與背景立繪保持可見） */
+#overlay-vn-choice {
+  position: fixed;
+  inset: 0;
+  z-index: 43;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  max-width: min(620px, 84vw);
-  padding: 9px 16px;
-  background: rgba(12, 34, 48, 0.94);
-  border: 2.5px solid #7cd4f8;
-  box-shadow: 4px 4px 0 var(--ink);
-  color: #dff5ff;
+  justify-content: center;
+  padding: 64px 24px 210px;
+  pointer-events: none;
+}
+
+.vn-choice-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(740px, 88vw);
+  pointer-events: none;
+}
+
+.vn-choice-btn {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: min(720px, 86vw);
+  padding: 15px 26px;
+  background: linear-gradient(90deg, rgba(10, 14, 24, 0.78) 0%, rgba(12, 24, 38, 0.95) 18%, rgba(12, 24, 38, 0.95) 82%, rgba(10, 14, 24, 0.78) 100%);
+  border-top: 2px solid #7cd4f8;
+  border-bottom: 2px solid #7cd4f8;
+  border-left: 4px solid var(--crimson);
+  border-right: 4px solid var(--crimson);
+  box-shadow: 0 10px 28px rgba(4, 3, 10, 0.72), 0 0 0 2px rgba(10, 8, 12, 0.85);
+  color: #edf9ff;
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-align: left;
-  transition: transform 0.1s ease, background-color 0.12s ease, border-color 0.12s ease;
+  letter-spacing: 0.08em;
+  text-align: center;
+  transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  animation: vnChoiceFadeIn 0.22s ease-out;
+}
+
+@keyframes vnChoiceFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .vn-choice-btn:hover,
 .vn-choice-btn:focus-visible {
-  background: #184e6e;
+  background: linear-gradient(90deg, rgba(20, 44, 66, 0.92) 0%, rgba(26, 68, 96, 0.98) 50%, rgba(20, 44, 66, 0.92) 100%);
   border-color: #ffffff;
   color: #ffffff;
-  transform: translateX(5px);
+  transform: scale(1.025);
+  box-shadow: 0 12px 32px rgba(4, 3, 10, 0.8), 0 0 22px rgba(124, 212, 248, 0.42);
   outline: none;
+}
+
+.vn-choice-btn:active {
+  transform: scale(0.99);
+}
+
+#overlay-vn-choice.theme-wake .vn-choice-btn {
+  background: linear-gradient(90deg, rgba(246, 250, 255, 0.9) 0%, rgba(255, 255, 255, 0.98) 50%, rgba(246, 250, 255, 0.9) 100%);
+  border-top: 2px solid #228be6;
+  border-bottom: 2px solid #228be6;
+  border-left: 4px solid #134a73;
+  border-right: 4px solid #134a73;
+  box-shadow: 0 10px 26px rgba(18, 36, 58, 0.24), 4px 4px 0 rgba(34, 139, 230, 0.45);
+  color: #102a43;
+}
+
+#overlay-vn-choice.theme-wake .vn-choice-btn:hover,
+#overlay-vn-choice.theme-wake .vn-choice-btn:focus-visible {
+  background: #e7f4ff;
+  border-color: #134a73;
+  color: #0b2540;
+  box-shadow: 0 12px 28px rgba(18, 36, 58, 0.3), 0 0 18px rgba(34, 139, 230, 0.35);
 }
 
 .vn-choice-tag {
   flex-shrink: 0;
-  padding: 2px 7px;
+  padding: 2px 8px;
   background: #7cd4f8;
   color: var(--ink);
+  font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+#overlay-vn-choice.theme-wake .vn-choice-tag {
+  background: #134a73;
+  color: #ffffff;
 }
 
 .vn-choice-text {
-  line-height: 1.4;
+  line-height: 1.45;
+  flex: 1 1 auto;
+  text-wrap: balance;
 }
 
 .vn-choice-arrow {
-  margin-left: auto;
+  flex-shrink: 0;
   color: #7cd4f8;
   font-weight: 900;
+}
+
+#overlay-vn-choice.theme-wake .vn-choice-arrow {
+  color: #228be6;
 }
 
 /* ==========================================================================
@@ -4277,8 +4469,9 @@ button:disabled {
     letter-spacing: 0.04em;
   }
   .dev-title-btn {
+    top: max(10px, env(safe-area-inset-top));
     right: max(12px, env(safe-area-inset-right));
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: auto;
     padding: 5px 10px;
     font-size: 11px;
   }
@@ -4475,8 +4668,9 @@ button:disabled {
   }
   .dialogue-bottom-row {
     margin-top: 5px;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
+    justify-content: flex-start;
   }
   #dialogue-action-area {
     gap: 6px;
@@ -4492,16 +4686,22 @@ button:disabled {
     font-size: 11px;
     min-height: 28px;
   }
+  #overlay-vn-choice {
+    padding: 44px max(16px, env(safe-area-inset-right)) 118px max(16px, env(safe-area-inset-left));
+  }
+  .vn-choice-stack {
+    width: min(560px, 84vw);
+    gap: 8px;
+  }
   .vn-choice-btn {
-    padding: 5px 11px;
-    font-size: 13px;
-    gap: 7px;
-    border-width: 2px;
-    min-height: 30px;
+    padding: 10px 16px;
+    font-size: 14.5px;
+    gap: 9px;
+    min-height: 40px;
   }
   .vn-choice-tag {
     font-size: 10.5px;
-    padding: 1px 5px;
+    padding: 2px 6px;
   }
   .dialogue-hint {
     font-size: 11px;
@@ -4509,6 +4709,7 @@ button:disabled {
   .quick-sys-bar {
     font-size: 10.5px;
     gap: 2px;
+    margin-left: 4px;
   }
   .quick-sys-bar button {
     padding: 4px 5px;
@@ -4605,6 +4806,11 @@ button:disabled {
   .tut-dismiss-btn { font-size: 11px; padding: 3px 9px; min-height: 26px; }
   .tut-title { font-size: 15px; line-height: 1.25; }
   .tut-body { font-size: 12.5px; line-height: 1.48; }
+  .tut-next-btn { font-size: 11.5px; padding: 4px 12px; min-height: 26px; }
+  .confirm-card { padding: 14px 16px; gap: 7px; border-width: 2.5px; }
+  .confirm-title { font-size: 16px; }
+  .confirm-desc { font-size: 12.5px; line-height: 1.5; }
+  .confirm-danger-btn { font-size: 12px; padding: 6px 12px; min-height: 30px; }
 
   /* 8. 白天探索畫面 */
   #day-hud {
@@ -4623,7 +4829,8 @@ button:disabled {
   .hotspot-pin.inspected .hotspot-beacon { width: 30px; height: 30px; }
   .hotspot-label { font-size: 11.5px; padding: 3px 9px; border-width: 2px; }
   .day-night-fab {
-    right: max(14px, env(safe-area-inset-right));
+    left: max(14px, env(safe-area-inset-left));
+    right: auto;
     bottom: max(10px, env(safe-area-inset-bottom));
     padding: 8px 16px;
     font-size: 13px;
@@ -4886,4 +5093,684 @@ button:disabled {
   .hud-theme-badge { padding: 3px 8px; gap: 4px; }
   .hud-theme-val { font-size: 13px; }
   .hud-btn { padding: 3px 7px; font-size: 10.5px; min-height: 26px; }
+}
+
+
+/* ==========================================================================
+   17. TRIGGER 平塗極簡剪影 UI 美術套件全面整合（27 項去背無損 WebP）
+   ========================================================================== */
+
+/* 17.1 主選單與真結局分歧：斜切極簡剪影緞帶（常態／懸停無縫反轉） */
+.ribbon-btn {
+  min-width: 368px;
+  padding: 15px 40px 15px 112px;
+  background: url('../assets/ui/ui-menu-ribbon-idle.webp') center / 100% 100% no-repeat;
+  border: none;
+  box-shadow: none;
+  clip-path: none;
+  filter: drop-shadow(4px 5px 0 #0a080c);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.ribbon-btn .btn-rose-slot {
+  display: none;
+}
+
+.ribbon-btn:hover:not(:disabled),
+.ribbon-btn:focus-visible:not(:disabled) {
+  background: url('../assets/ui/ui-menu-ribbon-hover.webp') center / 100% 100% no-repeat;
+  border: none;
+  transform: translateX(8px);
+  filter: drop-shadow(5px 6px 0 #0a080c);
+  outline: none;
+}
+
+.ribbon-btn.meta-night6-btn {
+  background: url('../assets/ui/ui-menu-ribbon-hover.webp') center / 100% 100% no-repeat;
+  border: none;
+  animation: none;
+  filter: drop-shadow(0 0 12px rgba(217, 30, 24, 0.72)) drop-shadow(4px 5px 0 #0a080c);
+}
+
+.ribbon-btn:disabled {
+  opacity: 0.56;
+  filter: grayscale(0.75) brightness(0.72) drop-shadow(3px 4px 0 #0a080c);
+}
+
+.choice-ribbon {
+  min-width: min(580px, 86vw);
+  max-width: min(660px, 88vw);
+  padding: 18px 46px 18px 116px;
+}
+
+.choice-ribbon .choice-ribbon-top svg {
+  display: none;
+}
+
+.choice-ribbon .choice-ribbon-sub {
+  padding-left: 0;
+}
+
+.choice-ribbon.forbidden-choice {
+  background: url('../assets/ui/ui-menu-ribbon-hover.webp') center / 100% 100% no-repeat;
+  border: none;
+}
+
+.choice-ribbon.locked-choice,
+.choice-ribbon.locked-choice:hover {
+  background: url('../assets/ui/ui-menu-ribbon-idle.webp') center / 100% 100% no-repeat;
+  border: none;
+  opacity: 0.48;
+  filter: grayscale(0.95) brightness(0.6);
+}
+
+/* 17.2 夜晚／白天／夢境對話框（獨立 ::before 承載極簡剪影邊框，確保字距留白乾淨） */
+#dialogue-panel,
+#credits-dialogue-box,
+#day-dialogue,
+.dream-stage-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  isolation: isolate;
+}
+
+#dialogue-panel {
+  padding: 24px 108px 22px 76px;
+}
+
+#dialogue-panel::before,
+#credits-dialogue-box::before {
+  content: "";
+  position: absolute;
+  inset: -16px -44px -16px -44px;
+  z-index: -1;
+  background: url('../assets/ui/ui-dialogue-night.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 10px 22px rgba(4, 3, 10, 0.78));
+  pointer-events: none;
+}
+
+#screen-night.boss-mode #dialogue-panel {
+  background: transparent;
+  border: none;
+}
+
+#screen-night.boss-mode #dialogue-panel::before {
+  filter: drop-shadow(0 0 18px rgba(255, 42, 64, 0.6)) drop-shadow(0 10px 22px rgba(4, 3, 10, 0.84));
+}
+
+#credits-dialogue-box {
+  padding: 22px 104px 18px 74px;
+}
+
+#day-dialogue {
+  padding: 24px 118px 20px 112px;
+}
+
+#day-dialogue::before {
+  content: "";
+  position: absolute;
+  inset: -14px -48px -14px -48px;
+  z-index: -1;
+  background: url('../assets/ui/ui-dialogue-day.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 10px 20px rgba(8, 6, 14, 0.72));
+  pointer-events: none;
+}
+
+.dream-stage-card {
+  padding: 26px 98px 22px 108px;
+}
+
+.dream-stage-card::before {
+  content: "";
+  position: absolute;
+  inset: -16px -46px -16px -46px;
+  z-index: -1;
+  background: url('../assets/ui/ui-dialogue-dream.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 10px 22px rgba(4, 8, 16, 0.8));
+  pointer-events: none;
+}
+
+.dream-card-top {
+  border-bottom-color: rgba(159, 176, 196, 0.25);
+}
+
+/* 17.3 說話者名牌底座（保留角色分色濾鏡，僅染底圖不染文字） */
+.nameplate-brush,
+.dream-speaker-tag {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  padding: 7px 34px 7px 46px;
+  color: #fff5f8;
+  text-shadow: 1px 1px 0 #0a080c;
+}
+
+.nameplate-brush::before,
+.dream-speaker-tag::before {
+  content: "";
+  position: absolute;
+  inset: -4px -10px -4px -6px;
+  z-index: -1;
+  background: url('../assets/ui/ui-nameplate-frame.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(3px 3px 0 #0a080c);
+  pointer-events: none;
+}
+
+.nameplate-brush[data-speaker-role="protagonist"]::before,
+.dream-speaker-tag[data-speaker-role="protagonist"]::before {
+  filter: hue-rotate(196deg) saturate(0.95) brightness(0.88) drop-shadow(3px 3px 0 #0a080c);
+}
+
+.nameplate-brush[data-speaker-role="narrator"]::before,
+.dream-speaker-tag[data-speaker-role="narrator"]::before {
+  filter: saturate(0.18) brightness(0.55) drop-shadow(3px 3px 0 #0a080c);
+}
+
+.nameplate-brush[data-speaker-role="girl"]::before,
+.dream-speaker-tag[data-speaker-role="girl"]::before {
+  filter: hue-rotate(-14deg) saturate(0.82) brightness(0.92) drop-shadow(3px 3px 0 #0a080c);
+}
+
+.nameplate-brush[data-speaker-role="girl_inner"]::before,
+.dream-speaker-tag[data-speaker-role="girl_inner"]::before {
+  filter: hue-rotate(272deg) saturate(0.75) brightness(0.78) drop-shadow(3px 3px 0 #0a080c);
+}
+
+.nameplate-brush[data-speaker-role="other"]::before,
+.dream-speaker-tag[data-speaker-role="other"]::before {
+  filter: hue-rotate(36deg) saturate(0.45) brightness(0.76) drop-shadow(3px 3px 0 #0a080c);
+}
+
+.nameplate-brush[data-speaker-role="shadow"]::before,
+.dream-speaker-tag[data-speaker-role="shadow"]::before {
+  filter: brightness(0.62) contrast(1.25) drop-shadow(0 0 8px rgba(217, 30, 24, 0.65));
+}
+
+/* 17.4 頂部 HUD：月相框、太陽徽章、總心動玫瑰紋章、滿意度剪影愛心與今晚主題徽章 */
+.ui-moon-badge,
+.ui-sun-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ui-moon-core {
+  width: 58%;
+  height: 58%;
+  display: block;
+}
+
+.ui-moon-frame-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(2px 3px 0 #0a080c);
+}
+
+.sun-emblem-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(2px 3px 0 #0a080c);
+}
+
+.ui-heart-pendant-img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(1px 2px 0 #0a080c);
+}
+
+.progress-pip.ui-heart-pip {
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  font-size: 0;
+}
+
+.pip-heart-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(1px 2px 0 #0a080c);
+}
+
+.progress-pip.ui-heart-pip:not(.on) .pip-heart-img {
+  filter: brightness(2.05) contrast(1.18) drop-shadow(0 0 2px rgba(205, 165, 255, 0.78));
+  opacity: 0.92;
+}
+
+.progress-pip.ui-heart-pip.on .pip-heart-img {
+  filter: drop-shadow(0 0 6px rgba(217, 30, 24, 0.55)) drop-shadow(1px 2px 0 #0a080c);
+}
+
+.hud-theme-badge {
+  position: relative;
+  isolation: isolate;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 10px 28px 10px 96px;
+}
+
+.hud-theme-badge::before {
+  content: "";
+  position: absolute;
+  inset: -6px -10px -6px -6px;
+  z-index: -1;
+  background: url('../assets/ui/ui-theme-seal-frame.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(3px 4px 0 #0a080c);
+  pointer-events: none;
+}
+
+.hud-theme-badge.suit-黑暗::before { filter: drop-shadow(0 0 8px rgba(157, 78, 221, 0.5)) drop-shadow(3px 4px 0 #0a080c); }
+.hud-theme-badge.suit-浪漫::before { filter: drop-shadow(0 0 8px rgba(230, 36, 60, 0.55)) drop-shadow(3px 4px 0 #0a080c); }
+.hud-theme-badge.suit-溫暖::before { filter: drop-shadow(0 0 8px rgba(255, 143, 163, 0.5)) drop-shadow(3px 4px 0 #0a080c); }
+.hud-theme-badge.suit-荒謬::before { filter: drop-shadow(0 0 8px rgba(245, 194, 73, 0.55)) drop-shadow(3px 4px 0 #0a080c); }
+
+/* 17.5 左側遺留物剪影圖示與右側無變形哥德書籤掛飾 */
+.ui-relic-icon {
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(1px 2px 0 #0a080c);
+}
+
+.night-cue-card {
+  position: fixed;
+  top: 118px;
+  padding: 15px 18px 16px 22px;
+  background: rgba(10, 8, 12, 0.94);
+  border: 2.5px solid var(--crimson);
+  box-shadow: 6px 6px 0 var(--ink);
+  overflow: visible;
+}
+
+.night-cue-card::before {
+  content: "";
+  position: absolute;
+  left: -46px;
+  top: -6px;
+  width: 42px;
+  height: 150px;
+  background: url('../assets/ui/ui-cue-bookmark.webp') center / contain no-repeat;
+  filter: drop-shadow(3px 4px 0 #0a080c);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 17.6 四大花色剪影故事牌卡框、王牌金光疊層與前景開啟故事書 */
+.story-card {
+  width: 170px;
+  min-height: 194px;
+  padding: 16px 36px 14px 28px;
+  border: none !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(3px 5px 0 #0a080c);
+  overflow: visible;
+}
+
+.story-card .card-tier-tag {
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.story-card.suit-黑暗 { background: url('../assets/ui/ui-card-dark.webp') center / 100% 100% no-repeat !important; }
+.story-card.suit-浪漫 { background: url('../assets/ui/ui-card-romance.webp') center / 100% 100% no-repeat !important; }
+.story-card.suit-溫暖 { background: url('../assets/ui/ui-card-warm.webp') center / 100% 100% no-repeat !important; }
+.story-card.suit-荒謬 { background: url('../assets/ui/ui-card-absurd.webp') center / 100% 100% no-repeat !important; }
+
+.story-card.legal {
+  outline: none !important;
+  filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.85)) drop-shadow(3px 5px 0 #0a080c);
+}
+
+.story-card.trump-glow::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  background: url('../assets/ui/ui-card-trump-overlay.webp') center / 100% 100% no-repeat;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.story-card.discardable {
+  outline: none !important;
+  filter: drop-shadow(0 0 9px rgba(217, 30, 24, 0.92)) drop-shadow(3px 5px 0 #0a080c);
+}
+
+.story-card.tut-card-target {
+  outline: none !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 0 14px rgba(56, 232, 255, 0.96)) drop-shadow(4px 6px 0 #0a080c) !important;
+}
+
+.story-card:disabled {
+  filter: brightness(0.54) saturate(0.72) drop-shadow(2px 4px 0 #0a080c);
+}
+
+.stage-book-ornament {
+  display: none;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: min(1320px, 98vw);
+  height: 215px;
+  z-index: 15;
+  background: url('../assets/ui/ui-stage-book-ornament.webp') bottom center / contain no-repeat;
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+#screen-night.has-hand .stage-book-ornament {
+  display: block;
+}
+
+/* 17.7 DBD 精神世界判定環（極簡剪影星環＋對準圓心軌道與 78% 樞軸指針） */
+.skill-check-dial {
+  width: 268px;
+  height: 268px;
+}
+
+.sc-dial-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.82));
+}
+
+.skill-check-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  filter: none;
+}
+
+.sc-bg-ring,
+.sc-track,
+#sc-needle-group,
+.sc-hub {
+  display: none;
+}
+
+.sc-zone-arc {
+  stroke: #f2efe9;
+  stroke-width: 14;
+  filter: drop-shadow(0 0 6px rgba(242, 239, 233, 0.72));
+}
+
+.sc-zone-core {
+  stroke: #ff2e4c;
+  stroke-width: 10;
+}
+
+.sc-needle-rotator {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  transform-origin: 50% 50%;
+  pointer-events: none;
+}
+
+.sc-needle-art {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 56%;
+  width: auto;
+  transform: translate(-50%, -78%);
+  display: block;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+}
+
+.skill-check-center {
+  z-index: 4;
+  margin-top: 0;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(14, 9, 24, 0.98) 70%, rgba(52, 14, 82, 0.96) 100%);
+  border: 2.5px solid rgba(242, 239, 233, 0.45);
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.88);
+}
+
+/* 17.8 白天探索極簡剪影星芒標記 */
+.hotspot-beacon {
+  width: 58px;
+  height: 58px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.hotspot-beacon::after {
+  display: none;
+}
+
+.hotspot-beacon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(2px 4px 0 #0a080c);
+  animation: sparkleBeat 1.8s ease-in-out infinite;
+}
+
+.hotspot-pin.inspected .hotspot-beacon {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.hotspot-pin.inspected .hotspot-beacon-img {
+  animation: none;
+  filter: hue-rotate(178deg) brightness(0.95) drop-shadow(2px 3px 0 #0a080c);
+}
+
+/* 17.9 系統彈窗極簡古書剪影框 */
+.modal-box,
+.confirm-card,
+.skill-unlock-card,
+.meta-reward-card {
+  position: relative;
+  isolation: isolate;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.modal-box {
+  padding: 22px 28px 24px;
+}
+
+.modal-box::before,
+.confirm-card::before,
+.skill-unlock-card::before,
+.meta-reward-card::before {
+  content: "";
+  position: absolute;
+  inset: -14px -20px;
+  z-index: -1;
+  background: url('../assets/ui/ui-modal-grimoire-frame.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 14px 28px rgba(4, 3, 10, 0.86));
+  pointer-events: none;
+}
+
+.modal-header {
+  background: rgba(10, 8, 12, 0.72);
+  border-bottom: 2px solid var(--crimson);
+}
+
+.confirm-card,
+.skill-unlock-card,
+.meta-reward-card {
+  padding: 28px 34px;
+}
+
+.skill-unlock-icon {
+  background: rgba(24, 10, 40, 0.85);
+  border: 2px solid var(--crimson);
+}
+
+/* 17.10 手機橫式專屬：同步精修 27 項 TRIGGER 剪影素材尺寸與留白 */
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 960px) and (pointer: coarse) {
+  .ribbon-btn {
+    min-width: 262px;
+    padding: 8px 24px 8px 72px;
+    font-size: 13.5px;
+    filter: drop-shadow(3px 3px 0 #0a080c);
+  }
+  .choice-ribbon {
+    min-width: min(480px, 84vw);
+    max-width: min(540px, 86vw);
+    padding: 10px 28px 10px 76px;
+  }
+  #dialogue-panel {
+    padding: 12px 62px 10px 44px;
+  }
+  #dialogue-panel::before,
+  #credits-dialogue-box::before {
+    inset: -10px -24px -10px -24px;
+  }
+  #day-dialogue {
+    padding: 12px 68px 10px 64px;
+  }
+  #day-dialogue::before {
+    inset: -8px -26px -8px -26px;
+  }
+  .dream-stage-card {
+    padding: 12px 58px 10px 62px;
+  }
+  .dream-stage-card::before {
+    inset: -10px -24px -10px -24px;
+  }
+  .nameplate-brush,
+  .dream-speaker-tag {
+    padding: 4px 20px 4px 28px;
+    font-size: 12.5px;
+  }
+  .ui-moon-badge {
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .ui-sun-badge {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .ui-heart-pendant-img {
+    width: 20px;
+    height: 20px;
+  }
+  .progress-pip.ui-heart-pip {
+    width: 19px;
+    height: 19px;
+  }
+  .hud-theme-badge {
+    padding: 5px 14px 5px 58px;
+  }
+  .hud-theme-badge::before {
+    inset: -4px -6px -4px -4px;
+  }
+  .night-cue-card {
+    top: calc(max(4px, env(safe-area-inset-top)) + 40px);
+    padding: 6px 9px;
+  }
+  .night-cue-card::before {
+    display: none;
+  }
+  .story-card {
+    width: 112px;
+    min-height: 92px;
+    padding: 8px 22px 7px 17px;
+  }
+  .story-card .card-tier-tag {
+    font-size: 9px;
+  }
+  .story-card.trump-glow::after {
+    inset: -4px;
+  }
+  .stage-book-ornament {
+    display: none !important;
+  }
+  .skill-check-dial {
+    width: 200px;
+    height: 200px;
+  }
+  .skill-check-center {
+    width: 88px;
+    height: 88px;
+  }
+  .hotspot-beacon {
+    width: 44px;
+    height: 44px;
+  }
+  .hotspot-pin.inspected .hotspot-beacon {
+    width: 34px;
+    height: 34px;
+  }
+  .modal-box {
+    padding: 14px 18px 16px;
+  }
+  .modal-box::before,
+  .confirm-card::before,
+  .skill-unlock-card::before,
+  .meta-reward-card::before {
+    inset: -8px -12px;
+  }
+  .confirm-card,
+  .skill-unlock-card,
+  .meta-reward-card {
+    padding: 16px 22px;
+  }
+  .skill-btn .ui-relic-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (orientation: landscape) and (max-width: 760px) {
+  .ui-moon-badge {
+    width: 25px !important;
+    height: 25px !important;
+  }
+  .ui-heart-pendant-img {
+    width: 17px;
+    height: 17px;
+  }
+  .progress-pip.ui-heart-pip {
+    width: 16px;
+    height: 16px;
+  }
+  .hud-theme-badge {
+    padding: 4px 10px 4px 48px;
+  }
 }

@@ -57,6 +57,9 @@
       this.lastDayRendered = null;
       this.skillCheckState = null;
       this.tutorialDismissed = false;
+      this.tutSubStep = 0;
+      this.tutPhaseKey = '';
+      this.confirmCallback = null;
       this.preloadedImages = new Map();
       this.missingCgFiles = new Set();
       this.lastPlayerChoiceEcho = null;
@@ -125,6 +128,7 @@
         btnTutDismiss: $('btn-tut-dismiss'),
         tutTitle: $('tut-title'),
         tutBody: $('tut-body'),
+        tutActions: $('tut-actions'),
         nightHud: $('night-hud'),
         dialoguePanel: $('dialogue-panel'),
         dialogueSpeaker: $('dialogue-speaker'),
@@ -186,6 +190,8 @@
         overlayChoice: $('overlay-choice'),
         choiceHeading: $('choice-heading'),
         choiceList: $('choice-list'),
+        overlayVnChoice: $('overlay-vn-choice'),
+        vnChoiceStack: $('vn-choice-stack'),
 
         overlaySkillCheck: $('overlay-skill-check'),
         skillCheckKicker: $('skill-check-kicker'),
@@ -193,6 +199,7 @@
         scZoneArc: $('sc-zone-arc'),
         scZoneCore: $('sc-zone-core'),
         scNeedleGroup: $('sc-needle-group'),
+        scNeedleRotator: $('sc-needle-rotator'),
         scKeycap: $('sc-keycap'),
         scPrompt: $('sc-prompt'),
         skillCheckResult: $('skill-check-result'),
@@ -203,6 +210,14 @@
         skillUnlockDesc: $('skill-unlock-desc'),
         skillUnlockFlavor: $('skill-unlock-flavor'),
         btnCloseSkillUnlock: $('btn-close-skill-unlock'),
+
+        overlayConfirm: $('overlay-confirm'),
+        confirmCard: $('confirm-card'),
+        confirmKicker: $('confirm-kicker'),
+        confirmTitle: $('confirm-title'),
+        confirmDesc: $('confirm-desc'),
+        btnConfirmCancel: $('btn-confirm-cancel'),
+        btnConfirmOk: $('btn-confirm-ok'),
 
         screenEnding: $('screen-ending'),
         endingBackdrop: $('ending-backdrop'),
@@ -296,7 +311,8 @@
       this.updateTitleCover(this.resolveTitleCoverStage({ metaLocked: false }), { immediate: true });
       this.initTitleAmbient();
       this.el.titleKickerRose.innerHTML = SVG.roseSVG('red', 18);
-      this.el.hudTotalRose.innerHTML = SVG.roseSVG('red', 20);
+      this.el.hudTotalRose.innerHTML =
+        '<img class="ui-heart-pendant-img" src="./assets/ui/ui-heart-total-pendant.webp" width="28" height="28" alt="" aria-hidden="true">';
       this.el.daySunSlot.innerHTML = SVG.sunBadgeSVG(48);
       this.el.dossierRoseSeal.innerHTML = SVG.roseSVG('blue', 42);
       this.mountImageWithFallback(
@@ -339,7 +355,34 @@
         './assets/dream-05.webp',
         './assets/dream-06.webp',
         './assets/bg-escape-castle.webp',
-        './assets/prop-torn-invitation-letter.png'
+        './assets/prop-torn-invitation-letter.png',
+        './assets/ui/ui-dialogue-night.webp',
+        './assets/ui/ui-dialogue-day.webp',
+        './assets/ui/ui-dialogue-dream.webp',
+        './assets/ui/ui-nameplate-frame.webp',
+        './assets/ui/ui-heart-empty.webp',
+        './assets/ui/ui-heart-filled.webp',
+        './assets/ui/ui-heart-total-pendant.webp',
+        './assets/ui/ui-menu-ribbon-idle.webp',
+        './assets/ui/ui-menu-ribbon-hover.webp',
+        './assets/ui/ui-card-dark.webp',
+        './assets/ui/ui-card-romance.webp',
+        './assets/ui/ui-card-warm.webp',
+        './assets/ui/ui-card-absurd.webp',
+        './assets/ui/ui-card-trump-overlay.webp',
+        './assets/ui/ui-cue-bookmark.webp',
+        './assets/ui/ui-theme-seal-frame.webp',
+        './assets/ui/ui-skillcheck-dial.webp',
+        './assets/ui/ui-skillcheck-needle.webp',
+        './assets/ui/ui-moon-frame.webp',
+        './assets/ui/ui-sun-emblem.webp',
+        './assets/ui/ui-hotspot-beacon.webp',
+        './assets/ui/ui-modal-grimoire-frame.webp',
+        './assets/ui/ui-stage-book-ornament.webp',
+        './assets/ui/ui-relic-bloodbag.webp',
+        './assets/ui/ui-relic-bookmark.webp',
+        './assets/ui/ui-relic-beakmask.webp',
+        './assets/ui/ui-relic-invitation.webp'
       ];
       files.forEach(src => {
         if (this.preloadedImages.has(src)) return;
@@ -402,8 +445,27 @@
       btn.type = 'button';
       btn.className = 'vn-choice-btn';
       btn.innerHTML = `<span class="vn-choice-tag">你</span><span class="vn-choice-text">${text}</span><span class="vn-choice-arrow">▸</span>`;
-      btn.addEventListener('click', onClick);
+      btn.addEventListener('click', () => {
+        this.clearCenterPlayerChoice();
+        if (onClick) onClick();
+      });
       return btn;
+    }
+
+    showCenterPlayerChoice(text, onClick, { theme = 'dark' } = {}) {
+      if (!this.el.overlayVnChoice || !this.el.vnChoiceStack) return;
+      this.el.vnChoiceStack.innerHTML = '';
+      this.el.overlayVnChoice.classList.toggle('theme-wake', theme === 'wake');
+      this.el.vnChoiceStack.appendChild(this.makePlayerChoiceBtn(text, onClick));
+      this.el.overlayVnChoice.classList.remove('hidden');
+    }
+
+    clearCenterPlayerChoice() {
+      if (this.el.vnChoiceStack) this.el.vnChoiceStack.innerHTML = '';
+      if (this.el.overlayVnChoice) {
+        this.el.overlayVnChoice.classList.add('hidden');
+        this.el.overlayVnChoice.classList.remove('theme-wake');
+      }
     }
 
     renderEndingArtwork(endingId, fallbackSvgHtml) {
@@ -692,6 +754,30 @@
         this.el.overlaySkillUnlock.classList.add('hidden');
       });
 
+      // 防呆二次確認視窗
+      if (this.el.btnConfirmCancel) {
+        this.el.btnConfirmCancel.addEventListener('click', () => {
+          this.audio.playClick();
+          this.closeConfirmDialog();
+        });
+      }
+      if (this.el.btnConfirmOk) {
+        this.el.btnConfirmOk.addEventListener('click', () => {
+          this.audio.playClick();
+          const cb = this.confirmCallback;
+          this.closeConfirmDialog();
+          if (cb) cb();
+        });
+      }
+      if (this.el.overlayConfirm) {
+        this.el.overlayConfirm.addEventListener('click', e => {
+          if (e.target === this.el.overlayConfirm) {
+            this.audio.playClick();
+            this.closeConfirmDialog();
+          }
+        });
+      }
+
       // 彈窗關閉
       this.el.btnModalClose.addEventListener('click', () => {
         this.audio.playClick();
@@ -711,7 +797,9 @@
           return;
         }
         if (e.key === 'Escape') {
-          if (!this.el.overlayTrailer.classList.contains('hidden')) {
+          if (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden')) {
+            this.closeConfirmDialog();
+          } else if (!this.el.overlayTrailer.classList.contains('hidden')) {
             this.closeTrailerOverlay();
           } else if (this.activeModal) {
             this.closeModal();
@@ -724,7 +812,7 @@
           }
           return;
         }
-        if (this.activeModal || !this.el.overlaySkillUnlock.classList.contains('hidden')) return;
+        if (this.activeModal || !this.el.overlaySkillUnlock.classList.contains('hidden') || (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden'))) return;
         if (!this.el.overlayTransition.classList.contains('hidden')) return;
 
         const snap = this.engine.getSnapshot();
@@ -743,7 +831,9 @@
             return;
           }
           let primaryBtn = null;
-          if (!this.el.screenNight.classList.contains('hidden')) {
+          if (this.el.overlayVnChoice && !this.el.overlayVnChoice.classList.contains('hidden')) {
+            primaryBtn = this.el.vnChoiceStack.querySelector('.vn-choice-btn');
+          } else if (!this.el.screenNight.classList.contains('hidden')) {
             primaryBtn = this.el.dialogueActionArea.querySelector('.primary-action-btn, .vn-choice-btn');
           } else if (!this.el.screenDay.classList.contains('hidden')) {
             if (this.dayDialogueOpen) {
@@ -803,6 +893,8 @@
 
       this.el.overlayMetaReward.classList.add('hidden');
       this.el.overlayChoice.classList.add('hidden');
+      this.clearCenterPlayerChoice();
+      this.closeConfirmDialog();
       if (keepScreen !== this.el.screenStayVideo) this.stopStayVideoPlayback();
       this.cancelSkillCheckUI();
       if (this.creditsRollTimer) {
@@ -1373,14 +1465,19 @@
         this.el.hudThemeBadge.className = 'hud-theme-badge hidden';
       }
 
-      // 本場打動／擊退進度
+      // 本場打動／擊退進度（TRIGGER 平塗極簡剪影愛心）
       const req = snap.activeReq || n.req;
       const poppedIndex = snap.scoreCount > this.prevScoreCount ? snap.scoreCount - 1 : -1;
       let pipHtml = '';
       for (let i = 0; i < req; i++) {
         const isOn = i < snap.scoreCount;
         const isPop = i === poppedIndex;
-        pipHtml += `<span class="progress-pip ${isOn ? 'on' : ''} ${isPop ? 'pop' : ''}" aria-hidden="true">${isBoss ? '✦' : '♥'}</span>`;
+        if (isBoss) {
+          pipHtml += `<span class="progress-pip boss-pip ${isOn ? 'on' : ''} ${isPop ? 'pop' : ''}" aria-hidden="true">✦</span>`;
+        } else {
+          const heartSrc = isOn ? './assets/ui/ui-heart-filled.webp' : './assets/ui/ui-heart-empty.webp';
+          pipHtml += `<span class="progress-pip ui-heart-pip ${isOn ? 'on' : ''} ${isPop ? 'pop' : ''}" aria-hidden="true"><img class="pip-heart-img" src="${heartSrc}" alt=""></span>`;
+        }
       }
       if (snap.scoreCount > req) {
         pipHtml += `<span class="progress-bonus">+${snap.scoreCount - req}</span>`;
@@ -1550,6 +1647,7 @@
     renderNightAction(snap) {
       const area = this.el.dialogueActionArea;
       area.innerHTML = '';
+      this.clearCenterPlayerChoice();
 
       if (snap.phase === 'prologue_intro') {
         area.appendChild(
@@ -1594,19 +1692,17 @@
         if (nextIsPlayer) {
           const choiceText = nextRaw.slice(2).trim();
           const hasAfter = nextIdx + 1 < this.engine.introLines.length;
-          area.appendChild(
-            this.makePlayerChoiceBtn(choiceText, () => {
-              this.audio.playClick();
+          this.showCenterPlayerChoice(choiceText, () => {
+            this.audio.playClick();
+            this.engine.advanceIntro();
+            if (hasAfter && this.engine.phase === 'intro') {
+              this.lastPlayerChoiceEcho = choiceText;
               this.engine.advanceIntro();
-              if (hasAfter && this.engine.phase === 'intro') {
-                this.lastPlayerChoiceEcho = choiceText;
-                this.engine.advanceIntro();
-              } else {
-                this.lastPlayerChoiceEcho = null;
-              }
-              this.renderCurrentPhase();
-            })
-          );
+            } else {
+              this.lastPlayerChoiceEcho = null;
+            }
+            this.renderCurrentPhase();
+          });
         } else {
           area.appendChild(
             this.makeActionBtn('繼續 ▸', () => {
@@ -1655,20 +1751,18 @@
         const nextBeat = !isLast && clue ? clue.beats[snap.clueBeatIndex + 1] : null;
         if (nextBeat && nextBeat.speaker === '你') {
           const hasAfter = snap.clueBeatIndex + 2 < clue.beats.length;
-          area.appendChild(
-            this.makePlayerChoiceBtn(nextBeat.text, () => {
-              this.audio.playClick();
+          this.showCenterPlayerChoice(nextBeat.text, () => {
+            this.audio.playClick();
+            this.engine.advanceClue();
+            if (hasAfter && this.engine.phase === 'clue') {
+              this.lastPlayerChoiceEcho = nextBeat.text;
               this.engine.advanceClue();
-              if (hasAfter && this.engine.phase === 'clue') {
-                this.lastPlayerChoiceEcho = nextBeat.text;
-                this.engine.advanceClue();
-              } else {
-                this.lastPlayerChoiceEcho = null;
-              }
-              Storage.saveAuto(this.engine);
-              this.renderCurrentPhase();
-            })
-          );
+            } else {
+              this.lastPlayerChoiceEcho = null;
+            }
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          });
           return;
         }
         let label = '繼續 ▸';
@@ -1775,20 +1869,18 @@
         const nextBeat = !isLast && cinema ? cinema.stayPreBeats[snap.stayPreIndex + 1] : null;
         if (nextBeat && nextBeat.speaker === '你') {
           const hasAfter = snap.stayPreIndex + 2 < cinema.stayPreBeats.length;
-          area.appendChild(
-            this.makePlayerChoiceBtn(nextBeat.text, () => {
-              this.audio.playClick();
+          this.showCenterPlayerChoice(nextBeat.text, () => {
+            this.audio.playClick();
+            this.engine.advanceStayPre();
+            if (hasAfter && this.engine.phase === 'stay_pre') {
+              this.lastPlayerChoiceEcho = nextBeat.text;
               this.engine.advanceStayPre();
-              if (hasAfter && this.engine.phase === 'stay_pre') {
-                this.lastPlayerChoiceEcho = nextBeat.text;
-                this.engine.advanceStayPre();
-              } else {
-                this.lastPlayerChoiceEcho = null;
-              }
-              Storage.saveAuto(this.engine);
-              this.renderCurrentPhase();
-            })
-          );
+            } else {
+              this.lastPlayerChoiceEcho = null;
+            }
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          });
           return;
         }
         area.appendChild(
@@ -1948,58 +2040,104 @@
       const coach = this.el.tutorialCoach;
       if (this.tutorialDismissed || !snap.isPrologue || (snap.phase !== 'prologue_pre' && snap.phase !== 'prologue_respond')) {
         coach.classList.add('hidden');
+        this.tutPhaseKey = '';
+        this.tutSubStep = 0;
         return;
+      }
+
+      const phaseKey = `${snap.phase}:${snap.log.length > 0 ? 1 : 0}`;
+      if (this.tutPhaseKey !== phaseKey) {
+        this.tutPhaseKey = phaseKey;
+        this.tutSubStep = 0;
       }
 
       this.el.tutorialDimmer.classList.remove('hidden');
 
       let stepNum = 1;
+      const totalSteps = 7;
       let title = '';
       let body = '';
-      let posClass = 'pos-center';
+      let nextLabel = null;
+      const posClass = 'pos-center';
 
       if (snap.phase === 'prologue_pre' && snap.log.length === 0) {
-        stepNum = 1;
-        posClass = 'pos-center';
-        title = '看上方：今晚滿意度 ♥';
-        body = '把上方的 <b>♥</b> 集滿就能過關，旁邊是對方今晚偏愛的主題。<br>先點下方 <b>「開始聊天 ▸」</b> 聽他開口。';
-        this.el.nightHud.classList.add('tut-elevate');
-        this.el.dialoguePanel.classList.add('tut-elevate');
-        this.el.hudProgress.classList.add('tut-spotlight');
-        this.el.hudThemeBadge.classList.add('tut-spotlight');
-        this.el.dialogueActionArea.classList.add('tut-spotlight');
+        if (this.tutSubStep === 0) {
+          stepNum = 1;
+          title = '目標：集滿上方 ♥';
+          body = '每讓對方滿意一次就亮一顆 <b>♥</b>，集滿即過關。';
+          nextLabel = '下一步 ▸';
+          this.el.nightHud.classList.add('tut-elevate');
+          this.el.hudProgress.classList.add('tut-spotlight');
+        } else {
+          stepNum = 2;
+          title = '先聽對方開口';
+          body = '點下方 <b>開始聊天 ▸</b>，看他此刻想聽什麼。';
+          this.el.dialoguePanel.classList.add('tut-elevate');
+          this.el.dialogueActionArea.classList.add('tut-spotlight');
+        }
       } else if (snap.phase === 'prologue_respond' && snap.log.length === 0) {
-        stepNum = 2;
-        posClass = 'pos-center';
-        title = '順著對方的話題聊下去';
-        body = '對方現在想聽點 <b>荒謬</b> 的故事，右邊幫你記下來了。<br>點下方發光的 <b>《吃太飽的門》</b>（星星比他期待更多，就能讓他滿意）！';
-        this.el.nightCueCard.classList.add('tut-elevate', 'tut-spotlight');
-        this.el.handDock.classList.add('tut-elevate');
+        if (this.tutSubStep === 0) {
+          stepNum = 3;
+          title = '右側：他此刻想聽的';
+          body = '右邊標示了對方現在想要的 <b>主題</b> 與 <b>星數</b>。';
+          nextLabel = '知道了 ▸';
+          this.el.nightCueCard.classList.add('tut-elevate', 'tut-spotlight');
+        } else {
+          stepNum = 4;
+          title = '選星數更多的同主題牌';
+          body = '點下方發光的 <b>《吃太飽的門》</b> 打動他。';
+          this.el.nightCueCard.classList.add('tut-elevate');
+          this.el.handDock.classList.add('tut-elevate');
+        }
       } else if (snap.phase === 'prologue_pre' && snap.log.length >= 1) {
-        stepNum = 3;
-        posClass = 'pos-center';
-        title = snap.scoreCount >= 1 ? '對方滿意了！再學最後一招' : '沒關係，再試一次！';
-        body = '上方滿意度 <b>♥</b> 已經亮起來了！<br>點下方 <b>「聽他下一句 ▸」</b>，看看手上剛好沒對應故事時怎麼辦。';
+        stepNum = 5;
+        title = snap.scoreCount >= 1 ? '滿意度亮起來了！' : '沒關係，再試下一句';
+        body = '點下方 <b>聽他下一句 ▸</b>，再學最後一招。';
         this.el.nightHud.classList.add('tut-elevate');
         this.el.dialoguePanel.classList.add('tut-elevate');
         this.el.hudProgress.classList.add('tut-spotlight');
         this.el.dialogueActionArea.classList.add('tut-spotlight');
       } else {
-        stepNum = 4;
-        posClass = 'pos-center';
-        title = '手上沒有？改講今晚偏愛的主題！';
-        body = '手上剛好沒 <b>浪漫</b> 故事，直接改講上方偏愛的 <b>☀ 溫暖</b> 就對了。<br>點發光的 <b>《陪妳的月亮》</b> 直接收尾吧！';
-        this.el.nightHud.classList.add('tut-elevate');
-        this.el.nightCueCard.classList.add('tut-elevate', 'tut-spotlight');
-        this.el.hudThemeBadge.classList.add('tut-spotlight');
-        this.el.handDock.classList.add('tut-elevate');
+        if (this.tutSubStep === 0) {
+          stepNum = 6;
+          title = '沒同主題？看「今晚偏愛」';
+          body = '手裡沒 <b>浪漫</b> 牌時，上方 <b>今晚偏愛（溫暖）</b> 可直接壓場。';
+          nextLabel = '知道了 ▸';
+          this.el.nightHud.classList.add('tut-elevate');
+          this.el.hudThemeBadge.classList.add('tut-spotlight');
+        } else {
+          stepNum = 7;
+          title = '打出王牌過關';
+          body = '點下方發光的 <b>《陪妳的月亮》</b> 完成審判！';
+          this.el.nightCueCard.classList.add('tut-elevate');
+          this.el.handDock.classList.add('tut-elevate');
+        }
       }
 
       coach.className = `tutorial-coach ${posClass}`;
       coach.classList.remove('hidden');
-      this.el.tutStepBadge.textContent = `新手教學 ${stepNum} / 4`;
+      this.el.tutStepBadge.textContent = `新手教學 ${stepNum} / ${totalSteps}`;
       this.el.tutTitle.textContent = title;
       this.el.tutBody.innerHTML = body;
+
+      if (this.el.tutActions) {
+        this.el.tutActions.innerHTML = '';
+        if (nextLabel) {
+          this.el.tutActions.classList.remove('hidden');
+          const nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.className = 'tut-next-btn';
+          nextBtn.textContent = nextLabel;
+          nextBtn.addEventListener('click', () => {
+            this.audio.playClick();
+            this.tutSubStep++;
+            this.renderPrologueTutorial(this.engine.getSnapshot());
+          });
+          this.el.tutActions.appendChild(nextBtn);
+        } else {
+          this.el.tutActions.classList.add('hidden');
+        }
+      }
     }
 
     // =========================================================================
@@ -2039,9 +2177,10 @@
       const corePad = Math.min(8, check.zoneWidthDeg * 0.22);
 
       this.el.skillCheckKicker.textContent = `勢均力敵 · ${check.card.tierLabel}`;
-      this.el.scZoneArc.setAttribute('d', this.describeCircleArc(120, 120, 94, startDeg, endDeg));
-      this.el.scZoneCore.setAttribute('d', this.describeCircleArc(120, 120, 94, startDeg + corePad, endDeg - corePad));
+      this.el.scZoneArc.setAttribute('d', this.describeCircleArc(120, 120, 80.5, startDeg, endDeg));
+      this.el.scZoneCore.setAttribute('d', this.describeCircleArc(120, 120, 80.5, startDeg + corePad, endDeg - corePad));
       this.el.scNeedleGroup.setAttribute('transform', 'rotate(0 120 120)');
+      if (this.el.scNeedleRotator) this.el.scNeedleRotator.style.transform = 'rotate(0deg)';
       this.el.skillCheckResult.classList.add('hidden');
       this.el.skillCheckResult.textContent = '';
       this.el.skillCheckDial.classList.remove('hit-success', 'hit-fail');
@@ -2064,7 +2203,9 @@
         const elapsed = nowFn() - state.startTime;
         if (elapsed >= state.holdMs) {
           state.angle = ((elapsed - state.holdMs) / 1000) * check.speedDegPerSec;
-          this.el.scNeedleGroup.setAttribute('transform', `rotate(${Math.min(360, state.angle).toFixed(2)} 120 120)`);
+          const degStr = Math.min(360, state.angle).toFixed(2);
+          this.el.scNeedleGroup.setAttribute('transform', `rotate(${degStr} 120 120)`);
+          if (this.el.scNeedleRotator) this.el.scNeedleRotator.style.transform = `rotate(${degStr}deg)`;
           if (state.angle >= 360) {
             this.finishSkillCheck(false, true);
             return;
@@ -2156,6 +2297,7 @@
             : `${snap.dreamBeatIndex + 1} / ${dream.beats.length}`;
 
       this.el.dreamActionArea.innerHTML = '';
+      this.clearCenterPlayerChoice();
 
       if (snap.phase === 'dream') {
         this.el.dreamChoiceList.classList.add('hidden');
@@ -2163,14 +2305,12 @@
         this.typeText(this.el.dreamProse, snap.currentLine);
         const nextBeat = dream.beats[(snap.dreamBeatIndex || 0) + 1];
         if (nextBeat && typeof nextBeat === 'object' && nextBeat.speaker === '你') {
-          this.el.dreamActionArea.appendChild(
-            this.makePlayerChoiceBtn(nextBeat.text, () => {
-              this.audio.playClick();
-              this.engine.advanceDream();
-              Storage.saveAuto(this.engine);
-              this.renderCurrentPhase();
-            })
-          );
+          this.showCenterPlayerChoice(nextBeat.text, () => {
+            this.audio.playClick();
+            this.engine.advanceDream();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase();
+          });
         } else {
           this.el.dreamActionArea.appendChild(
             this.makeActionBtn('繼續 ▸', () => {
@@ -2216,14 +2356,12 @@
           const ch = snap.dreamSelectedChoice;
           const nextAfter = ch && Array.isArray(ch.afterBeats) ? ch.afterBeats[(snap.dreamAfterBeatIndex || 0) + 1] : null;
           if (nextAfter && nextAfter.speaker === '你') {
-            this.el.dreamActionArea.appendChild(
-              this.makePlayerChoiceBtn(nextAfter.text, () => {
-                this.audio.playClick();
-                this.engine.advanceDreamAfter();
-                Storage.saveAuto(this.engine);
-                this.renderCurrentPhase();
-              })
-            );
+            this.showCenterPlayerChoice(nextAfter.text, () => {
+              this.audio.playClick();
+              this.engine.advanceDreamAfter();
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
+            });
           } else {
             this.el.dreamActionArea.appendChild(
               this.makeActionBtn('繼續 ▸', () => {
@@ -2416,6 +2554,7 @@
       this.typeText(this.el.wakeProse, snap.currentLine);
 
       this.el.wakeActionArea.innerHTML = '';
+      this.clearCenterPlayerChoice();
       if (!isLast) {
         this.el.wakeActionArea.appendChild(
           this.makeSecondaryBtn('略過演出 ▸', () => {
@@ -2429,13 +2568,15 @@
         );
       }
       if (nextBeat && nextBeat.speaker === '你') {
-        this.el.wakeActionArea.appendChild(
-          this.makePlayerChoiceBtn(nextBeat.text, () => {
+        this.showCenterPlayerChoice(
+          nextBeat.text,
+          () => {
             this.audio.playClick();
             this.engine.advanceWakeEpilogue();
             Storage.saveAuto(this.engine);
             this.renderCurrentPhase();
-          })
+          },
+          { theme: 'wake' }
         );
       } else {
         this.el.wakeActionArea.appendChild(
@@ -2502,11 +2643,7 @@
         btn.style.top = `${spot.y}%`;
         btn.innerHTML = `
           <span class="hotspot-beacon" aria-hidden="true">
-            <span class="hotspot-sparkle">
-              <svg width="28" height="28" viewBox="0 0 36 36">
-                <polygon points="18,2 22,14 34,18 22,22 18,34 14,22 2,18 14,14"/>
-              </svg>
-            </span>
+            <img class="hotspot-beacon-img" src="./assets/ui/ui-hotspot-beacon.webp" alt="">
           </span>
           <span class="hotspot-label">${spot.label}${inspected ? ' ✓' : ''}</span>
         `;
@@ -4381,6 +4518,28 @@
       }
     }
 
+    openConfirmDialog({ danger = false, kicker, title, desc, cancelLabel, okLabel, onConfirm }) {
+      if (!this.el.overlayConfirm) {
+        if (onConfirm) onConfirm();
+        return;
+      }
+      this.confirmCallback = onConfirm || null;
+      this.el.confirmCard.classList.toggle('is-danger', Boolean(danger));
+      this.el.confirmKicker.textContent = kicker || 'CONFIRM · 確認操作';
+      this.el.confirmTitle.textContent = title || '確定執行此操作嗎？';
+      this.el.confirmDesc.textContent = desc || '';
+      this.el.btnConfirmCancel.textContent = cancelLabel || '取消';
+      this.el.btnConfirmOk.textContent = okLabel || '確定';
+      this.el.overlayConfirm.classList.remove('hidden');
+    }
+
+    closeConfirmDialog() {
+      this.confirmCallback = null;
+      if (this.el.overlayConfirm) {
+        this.el.overlayConfirm.classList.add('hidden');
+      }
+    }
+
     makeEarlySettleBtn(snap) {
       const req = snap.activeReq || (snap.night && snap.night.req) || 1;
       const satisfied = snap.scoreCount >= req;
@@ -4393,10 +4552,25 @@
         : '提前結束今晚講述並直接結算（滿意度未滿將進入今晚結局）';
       btn.addEventListener('click', () => {
         this.audio.playClick();
-        this.lastPlayerChoiceEcho = null;
-        this.engine.finishNightEarly();
-        Storage.saveAuto(this.engine);
-        this.renderCurrentPhase({ immediateExpr: true });
+        const curSnap = this.engine.getSnapshot();
+        const curReq = curSnap.activeReq || (curSnap.night && curSnap.night.req) || 1;
+        const isMet = curSnap.scoreCount >= curReq;
+        this.openConfirmDialog({
+          danger: !isMet,
+          kicker: isMet ? 'SETTLE EARLY · 提早結算' : 'WARNING · 滿意度尚未達標',
+          title: isMet ? '確定要結束今晚的講述嗎？' : '確定要提前結束講述嗎？',
+          desc: isMet
+            ? `目前滿意度已達標（${curSnap.scoreCount} / ${curReq} ♥）。現在結算將直接過關並進入下一幕，剩餘手牌不再累積額外心動值。`
+            : `目前滿意度僅有 ${curSnap.scoreCount} / ${curReq} ♥，還沒讓她聽夠。現在停下來將直接失敗並進入今晚結局。`,
+          cancelLabel: isMet ? '繼續多講幾段' : '先繼續講故事',
+          okLabel: isMet ? '確定結束並過關 ▸' : '確定結束結算',
+          onConfirm: () => {
+            this.lastPlayerChoiceEcho = null;
+            this.engine.finishNightEarly();
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase({ immediateExpr: true });
+          }
+        });
       });
       return btn;
     }

@@ -70,77 +70,58 @@
       </svg>`;
   }
 
-  // 左上／章節轉場用：月相徽章（1–8 漸圓）與白天太陽徽章
+  // 左上／章節轉場用：月相徽章（1–8 漸圓，內嵌於 TRIGGER 剪影月相框中央圓孔）與白天太陽剪影徽章
   function moonBadgeSVG(phase = 1, size = 56) {
     // phase 1..8: 1 = thin crescent, 8 = full moon
     const p = Math.max(1, Math.min(8, phase));
     let moonShape = '';
     if (p === 8) {
-      moonShape = `<circle cx="32" cy="32" r="19" fill="#f2efe9" stroke="#0a080c" stroke-width="3"/>`;
+      moonShape = `<circle cx="32" cy="32" r="18" fill="#f2efe9" stroke="#0a080c" stroke-width="2.5"/>`;
     } else {
-      // offset shadow circle to carve crisp waxing moon
-      const shadowOffset = 9 + (p - 1) * 4.4;
+      const shadowOffset = 8.5 + (p - 1) * 4.2;
       const maskId = `moonMask_${p}_${Math.floor(Math.random() * 10000)}`;
       moonShape = `
         <defs>
           <mask id="${maskId}">
             <rect width="64" height="64" fill="black"/>
-            <circle cx="32" cy="32" r="19" fill="white"/>
-            <circle cx="${(32 - shadowOffset).toFixed(1)}" cy="30" r="18.2" fill="black"/>
+            <circle cx="32" cy="32" r="18" fill="white"/>
+            <circle cx="${(32 - shadowOffset).toFixed(1)}" cy="30" r="17.2" fill="black"/>
           </mask>
         </defs>
-        <circle cx="32" cy="32" r="19" fill="#230b38" stroke="#0a080c" stroke-width="3"/>
-        <circle cx="32" cy="32" r="19" fill="#f2efe9" mask="url(#${maskId})"/>
-        <circle cx="32" cy="32" r="19" fill="none" stroke="#0a080c" stroke-width="3"/>
+        <circle cx="32" cy="32" r="18" fill="#230b38"/>
+        <circle cx="32" cy="32" r="18" fill="#f2efe9" mask="url(#${maskId})"/>
       `;
     }
     return `
-      <svg class="badge-svg moon" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="29" fill="#0a080c" stroke="#d91e18" stroke-width="3.5"/>
-        <circle cx="32" cy="32" r="25" fill="none" stroke="#5c1b8a" stroke-width="2" stroke-dasharray="5 3"/>
-        ${moonShape}
-      </svg>`;
+      <span class="ui-moon-badge" style="width:${size}px;height:${size}px" aria-hidden="true">
+        <svg class="badge-svg moon ui-moon-core" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="20" fill="#0a080c"/>
+          ${moonShape}
+        </svg>
+        <img class="ui-moon-frame-overlay" src="./assets/ui/ui-moon-frame.webp" alt="">
+      </span>`;
   }
 
   function sunBadgeSVG(size = 56) {
     return `
-      <svg class="badge-svg sun" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="29" fill="#20192b" stroke="#f2efe9" stroke-width="3.5"/>
-        <polygon points="32,7 36,18 48,12 42,24 55,26 44,33 54,43 41,42 43,55 32,46 21,55 23,42 10,43 20,33 9,26 22,24 16,12 28,18"
-          fill="#f2efe9" stroke="#0a080c" stroke-width="2.5" stroke-linejoin="miter"/>
-        <circle cx="32" cy="32" r="10" fill="#d8cfe6" stroke="#0a080c" stroke-width="2.8"/>
-      </svg>`;
+      <span class="ui-sun-badge" style="width:${size}px;height:${size}px" aria-hidden="true">
+        <img class="badge-img sun-emblem-img" src="./assets/ui/ui-sun-emblem.webp" width="${size}" height="${size}" alt="">
+      </span>`;
   }
 
-  // 四張技能牌 TRIGGER 向量圖示
+  // 四張遺留物 TRIGGER 極簡剪影圖示
   function skillIconSVG(iconKey, size = 28) {
-    const svgs = {
-      invitation: `
-        <svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">
-          <path d="M6 10 L42 10 L42 24 L35 28 L39 38 L6 38 Z" fill="#f2efe9" stroke="#0a080c" stroke-width="3"/>
-          <path d="M6 10 L24 25 L42 10" fill="none" stroke="#d91e18" stroke-width="3"/>
-          <polygon points="24,20 29,25 24,30 19,25" fill="#d91e18" stroke="#0a080c" stroke-width="2"/>
-        </svg>`,
-      bloodbag: `
-        <svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">
-          <rect x="20" y="4" width="8" height="7" fill="#f2efe9" stroke="#0a080c" stroke-width="2.6"/>
-          <path d="M13 11 L35 11 L38 39 L24 44 L10 39 Z" fill="#2b123d" stroke="#0a080c" stroke-width="3"/>
-          <path d="M12 27 L36 27 L37 38 L24 42 L11 38 Z" fill="#d91e18" stroke="#0a080c" stroke-width="2.5"/>
-          <line x1="17" y1="18" x2="31" y2="18" stroke="#f2efe9" stroke-width="2.5"/>
-        </svg>`,
-      bookmark: `
-        <svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">
-          <path d="M14 5 L34 5 L34 43 L24 35 L14 43 Z" fill="#4a1472" stroke="#0a080c" stroke-width="3"/>
-          <polygon points="24,11 31,18 27,27 21,27 17,18" fill="#d91e18" stroke="#0a080c" stroke-width="2.5"/>
-        </svg>`,
-      mask: `
-        <svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">
-          <path d="M8 22 C8 12, 22 9, 28 16 L44 26 L26 33 C18 35, 8 31, 8 22 Z" fill="#24222a" stroke="#0a080c" stroke-width="3"/>
-          <circle cx="19" cy="20" r="4.5" fill="#f2efe9" stroke="#d91e18" stroke-width="2.4"/>
-          <line x1="28" y1="22" x2="39" y2="26" stroke="#c77dff" stroke-width="2"/>
-        </svg>`
+    const map = {
+      invitation: 'ui-relic-invitation.webp',
+      bloodbag: 'ui-relic-bloodbag.webp',
+      bookmark: 'ui-relic-bookmark.webp',
+      mask: 'ui-relic-beakmask.webp'
     };
-    return svgs[iconKey] || roseSVG('red', size);
+    const file = map[iconKey];
+    if (file) {
+      return `<img class="ui-relic-icon" src="./assets/ui/${file}" width="${size}" height="${size}" alt="" aria-hidden="true">`;
+    }
+    return roseSVG('red', size);
   }
 
   // 標題畫面背景：城堡剪影＋巨大白月＋紅毯盡頭的莉莉絲背影（不自創標題）
