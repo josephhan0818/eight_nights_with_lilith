@@ -54,28 +54,28 @@
 
   const WEDDING_SPRITES = {
     neutral: {
-      label: '婚紗・安靜依戀（2K 原畫）',
+      label: '晚禮服・安靜依戀（2K 原畫）',
       file: './assets/lilith-wedding-stage-neutral.webp'
     },
     blink: {
-      label: '婚紗・快速眨眼（2K 原畫）',
+      label: '晚禮服・快速眨眼（2K 原畫）',
       file: './assets/lilith-wedding-stage-blink.webp'
     },
     moved: {
-      label: '婚紗・臉紅心動（2K 原畫）',
+      label: '晚禮服・臉紅心動（2K 原畫）',
       file: './assets/lilith-wedding-stage-moved.webp'
     },
     happy: {
-      label: '婚紗・幸福微笑（2K 原畫）',
+      label: '晚禮服・幸福微笑（2K 原畫）',
       file: './assets/lilith-wedding-stage-happy.webp'
     },
     bored: {
-      label: '婚紗・委屈（2K 原畫）',
+      label: '晚禮服・委屈（2K 原畫）',
       file: './assets/lilith-wedding-stage-bored.webp'
     }
   };
 
-  // 三階段造型系統：1-2 夜斗篷裝 / 3-6 夜經典裝（含無損補間動畫）/ 7-8 夜婚紗裝（待素材匯入後自動啟用）
+  // 三階段造型系統：1-2 夜斗篷裝 / 3-6 夜經典裝（含無損補間動畫）/ 7-8 夜白色晚禮服
   const OUTFIT_SPRITES = {
     cloak: {
       label: '斗篷裝（第 1–2 夜）',
@@ -90,7 +90,7 @@
       sprites: MASTER_SPRITES
     },
     wedding: {
-      label: '婚紗裝（第 7–8 夜）',
+      label: '白色晚禮服（第 7–8 夜）',
       supportsTransitions: false,
       readyAssets: true,
       sprites: WEDDING_SPRITES

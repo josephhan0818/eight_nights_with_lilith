@@ -193,7 +193,7 @@
         { speaker: '旁白', text: '今晚最後一個故事剛落音，壁爐裡燃燒的火苗卻沒有如常搖曳，反而驟然縮成一簇蒼白冷火，大廳溫度瞬間驟降。', expr: 'neutral', cgFile: 'cg-clue7-wall-crack.webp' },
         { speaker: '旁白', text: '轟隆——腳底石磚發出一陣沉悶震顫。你回頭望去，熟悉的大廳石壁正一道道龜裂開來，裂縫背後露出的竟不是磚石，而是閃爍著微弱青光的冰冷金屬管線。', expr: 'bored', cgFile: 'cg-clue7-wall-crack.webp' },
         { speaker: '你', text: '大廳的牆壁在剝落……那些發光的管線是什麼？莉莉絲，妳還好嗎？', expr: 'bored', cgFile: 'cg-clue7-wall-crack.webp' },
-        { speaker: '旁白', text: '穿著純白婚紗的她沒有回答，只是死死抱住自己發抖的雙肩，視線驚恐地釘在裂縫滲出的那縷漆黑霧氣上。', expr: 'bored', cgFile: 'cg-clue7-wall-crack.webp' },
+        { speaker: '旁白', text: '穿著白色晚禮服的她沒有回答，只是死死抱住自己發抖的雙肩，視線驚恐地釘在裂縫滲出的那縷漆黑霧氣上。', expr: 'bored', cgFile: 'cg-clue7-wall-crack.webp' },
         { speaker: '莉莉絲', text: '……他還是找過來了。城堡快撐不住了……趁我還能開口，我想親口告訴你最開始的那一夜。', expr: 'moved', cgFile: 'clue-07-dracula-past.webp' },
         { speaker: '莉莉絲', text: '兩百年前的那個暴雨夜，我還只是個無憂無慮的普通女孩。直到那個男人無聲無息地推開我反鎖的房門——', expr: 'bored', cgFile: 'clue-07-dracula-past.webp' },
         { speaker: '莉莉絲', text: '德古拉。他披著漆黑披風，身上帶著冰冷的鐵鏽與壓碎玫瑰的氣味，用那雙像看獵物一樣的紅眼睛盯著我笑。', expr: 'bored', cgFile: 'clue-07-dracula-past.webp' },

@@ -27,7 +27,7 @@
     },
     gown: {
       src: './assets/cg-homepage-gown.webp',
-      label: '第 7–8 日（婚紗裝）'
+      label: '第 7–8 日（白色晚禮服）'
     }
   };
 
@@ -1558,7 +1558,7 @@
         this.el.nightClueBanner.className = 'hidden';
       }
 
-      // 依章節切換 2K 造型（1–2 夜斗篷裝 / 3–6 夜經典裝 / 7–8 夜婚紗裝）與表情
+      // 依章節切換 2K 造型（1–2 夜斗篷裝 / 3–6 夜經典裝 / 7–8 夜白色晚禮服）與表情
       if (this.videoMgr) {
         this.videoMgr.setOutfit(snap.outfit);
         this.videoMgr.setExpression(snap.expr, { immediate: Boolean(opts.immediateExpr) });
@@ -4043,11 +4043,11 @@
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-            <b>2K 原畫與無損逐格動畫狀態（目前：${this.videoMgr && this.videoMgr.getOutfit() === 'cloak' ? '斗篷裝 1–2夜' : this.videoMgr && this.videoMgr.getOutfit() === 'wedding' ? '婚紗裝 7–8夜' : '經典裝 3–6夜'}）</b>
+            <b>2K 原畫與無損逐格動畫狀態（目前：${this.videoMgr && this.videoMgr.getOutfit() === 'cloak' ? '斗篷裝 1–2夜' : this.videoMgr && this.videoMgr.getOutfit() === 'wedding' ? '白色晚禮服 7–8夜' : '經典裝 3–6夜'}）</b>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="mini-btn" data-preview-outfit="cloak">切斗篷裝</button>
               <button type="button" class="mini-btn" data-preview-outfit="classic">切經典裝</button>
-              <button type="button" class="mini-btn" data-preview-outfit="wedding">切婚紗裝</button>
+              <button type="button" class="mini-btn" data-preview-outfit="wedding">切晚禮服</button>
               <button type="button" class="mini-btn" data-preview-expr="neutral">預覽安靜</button>
               <button type="button" class="mini-btn" data-preview-expr="moved">預覽動容</button>
               <button type="button" class="mini-btn" data-preview-expr="happy">預覽微笑</button>
@@ -4276,7 +4276,7 @@
               n.outfit === 'cloak'
                 ? '斗篷裝・淡定'
                 : n.outfit === 'wedding'
-                  ? '婚紗裝・依賴喜歡'
+                  ? '白色晚禮服・依賴喜歡'
                   : idx >= 4
                     ? '經典裝・滿分實裝微笑'
                     : '經典裝・未解鎖微笑';
@@ -4478,7 +4478,7 @@
             }
           },
           {
-            label: '第 7–8 日（婚紗裝）',
+            label: '第 7–8 日（白色晚禮服）',
             sub: 'cg-homepage-gown.webp',
             accent: this.titleCoverOverride === 'gown',
             onClick: () => {
