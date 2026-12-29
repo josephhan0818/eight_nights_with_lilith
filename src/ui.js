@@ -1197,10 +1197,11 @@
       if (this.el.whiteFadeCurtain) this.el.whiteFadeCurtain.classList.add('hidden');
       this.hideAllScreens(this.el.screenTitle);
       this.el.devSceneBar.classList.add('hidden');
-      this.audio.setAmbientMode('silent');
-      this.audio.setBgmStage('silent');
-
       const locked = Boolean(metaLocked || this.engine.metaTitleLockNight6);
+      this.audio.setAmbientMode('silent');
+      this.audio.setBgmDuck(1.0);
+      this.audio.setBgmStage(locked ? 'silent' : 'title');
+
       this.refreshTitleCover({ metaLocked: locked });
       this.el.btnMetaNight6.classList.toggle('hidden', !locked);
       this.el.btnStart.disabled = locked;
@@ -3413,6 +3414,9 @@
       const v = this.el.trailerVideo;
       v.pause();
       this.el.overlayTrailer.classList.add('hidden');
+      if (this.el.screenTitle && !this.el.screenTitle.classList.contains('hidden') && !this.engine.metaTitleLockNight6) {
+        this.audio.setBgmStage('title');
+      }
     }
 
     // =========================================================================

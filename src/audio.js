@@ -25,6 +25,7 @@
 
     static get BGM_TRACKS() {
       return {
+        title: './assets/bgm/bgm-title.mp3',
         stage1: './assets/bgm/bgm-stage1-danger.mp3',
         stage2: './assets/bgm/bgm-stage2-bond.mp3',
         stage3: './assets/bgm/bgm-stage3-boss.mp3',
