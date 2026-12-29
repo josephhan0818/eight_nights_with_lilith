@@ -1530,6 +1530,7 @@
       );
 
       // 四階段背景配樂分軌（1-2夜危險試探 / 3-6夜建立感情 / 魔王戰宿命決戰 / 第八夜輕鬆道別）
+      this.audio.setBgmDuck(1.0);
       if (isBoss) {
         this.audio.setBgmStage('stage3');
       } else if (isPrologue || snap.nightIndex <= 1) {
@@ -2489,6 +2490,7 @@
       }
 
       this.audio.setAmbientMode('dream');
+      this.audio.setBgmDuck(0.38);
       this.mountImageWithFallback(
         this.el.dreamBackdrop,
         `./assets/dream-0${dream.day}.webp`,
@@ -2692,6 +2694,8 @@
     renderWakeEpilogue(snap) {
       this.hideAllScreens(this.el.screenWakeEpilogue);
       this.audio.setAmbientMode('morning');
+      this.audio.setBgmDuck(0.85);
+      this.audio.setBgmStage('stage4');
 
       this.mountImageWithFallback(
         this.el.wakeEpilogueBackdrop,
@@ -2779,6 +2783,7 @@
 
       const day = snap.day;
       this.audio.setAmbientMode('morning');
+      this.audio.setBgmDuck(0.45);
 
       // 剛進入新的一天時先顯示主角晨間開場白，讀完後收起對話框進入純探索
       if (this.lastDayRendered !== day.day) {
@@ -3068,6 +3073,7 @@
     renderFakeCredits(snap, opts = {}) {
       this.hideAllScreens(this.el.screenFakeCredits);
       this.audio.setAmbientMode('silent');
+      this.audio.setBgmStage('silent');
 
       const ev = STORY_EVENTS.FAKE_CREDITS_EVENT;
       this.el.creditsThankyouTitle.textContent = ev.thankYouTitle;
@@ -3392,6 +3398,7 @@
     // =========================================================================
     openTrailerOverlay() {
       this.audio.setAmbientMode('silent');
+      this.audio.setBgmStage('silent');
       const v = this.el.trailerVideo;
       if (!v.getAttribute('src')) {
         v.setAttribute('src', './assets/lilith-trailer.mp4');
@@ -3421,6 +3428,7 @@
     renderStayVideo() {
       this.hideAllScreens(this.el.screenStayVideo);
       this.audio.setAmbientMode('fireplace');
+      this.audio.setBgmStage('silent');
 
       const v = this.el.stayCinemaVideo;
       if (!v.getAttribute('src')) {
@@ -3469,6 +3477,8 @@
       const isWake = snap.activeEndingId === 'true_wake';
       this.el.screenTrueCredits.className = `screen ${isWake ? 'theme-wake' : 'theme-stay'}`;
       this.audio.setAmbientMode(isWake ? 'morning' : 'fireplace');
+      this.audio.setBgmDuck(0.9);
+      this.audio.setBgmStage('stage4');
 
       // 飄落花瓣（白晝為藍瓣，月夜為紅瓣）
       this.el.trueCreditsPetals.innerHTML = '';
@@ -4083,7 +4093,7 @@
 
       body.innerHTML = `
         <div class="config-row">
-          <label for="cfg-bgm">爐火與環境音音量（${Math.round(cfg.bgmVolume * 100)}%）</label>
+          <label for="cfg-bgm">背景音樂與環境音音量（${Math.round(cfg.bgmVolume * 100)}%）</label>
           <input id="cfg-bgm" type="range" min="0" max="100" value="${Math.round(cfg.bgmVolume * 100)}">
         </div>
         <div class="config-row">
@@ -4150,7 +4160,7 @@
       body.querySelector('#cfg-bgm').addEventListener('input', e => {
         this.config = Storage.saveConfig({ ...this.config, bgmVolume: Number(e.target.value) / 100 });
         this.audio.setVolumes({ bgmVolume: this.config.bgmVolume });
-        body.querySelector('label[for="cfg-bgm"]').textContent = `爐火與環境音音量（${e.target.value}%）`;
+        body.querySelector('label[for="cfg-bgm"]').textContent = `背景音樂與環境音音量（${e.target.value}%）`;
       });
       body.querySelector('#cfg-sfx').addEventListener('input', e => {
         this.config = Storage.saveConfig({ ...this.config, sfxVolume: Number(e.target.value) / 100 });

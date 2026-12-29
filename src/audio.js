@@ -16,9 +16,11 @@
       this.monitorTimer = null;
       this.unlocked = false;
       this.bgmStage = 'silent';
+      this.bgmDuck = 1.0;
       this.bgmAudioMap = new Map();
       this.bgmMissing = new Set();
       this.activeBgmEl = null;
+      this.bgmFadeTimers = new WeakMap();
     }
 
     static get BGM_TRACKS() {
@@ -67,7 +69,7 @@
           this.ambientGain.gain.setTargetAtTime(this.bgmVolume * 0.25, this.ctx.currentTime, 0.08);
         }
         if (this.activeBgmEl) {
-          this.activeBgmEl.volume = Math.max(0, Math.min(1, this.bgmVolume * 0.72));
+          this.activeBgmEl.volume = this.getTargetBgmGain();
         }
       }
       if (typeof sfxVolume === 'number') {
@@ -102,14 +104,61 @@
       }
     }
 
+    getTargetBgmGain() {
+      return Math.max(0, Math.min(1, this.bgmVolume * 0.68 * (this.bgmDuck || 1)));
+    }
+
+    setBgmDuck(factor = 1.0) {
+      this.bgmDuck = Math.max(0.1, Math.min(1, Number(factor) || 1));
+      if (this.activeBgmEl && !this.activeBgmEl.paused) {
+        this.fadeAudioElement(this.activeBgmEl, this.getTargetBgmGain(), 380);
+      }
+    }
+
+    fadeAudioElement(el, targetVol, durationMs = 520, onDone = null) {
+      try {
+        if (!el) return;
+        const prevTimer = this.bgmFadeTimers.get(el);
+        if (prevTimer) {
+          clearInterval(prevTimer);
+          this.bgmFadeTimers.delete(el);
+        }
+        const safeTarget = Math.max(0, Math.min(1, targetVol));
+        const startVol = typeof el.volume === 'number' ? el.volume : safeTarget;
+        if (durationMs <= 0 || Math.abs(safeTarget - startVol) < 0.008) {
+          el.volume = safeTarget;
+          if (onDone) onDone();
+          return;
+        }
+        const steps = Math.max(4, Math.round(durationMs / 40));
+        let step = 0;
+        const timer = setInterval(() => {
+          step++;
+          const t = Math.min(1, step / steps);
+          try {
+            el.volume = Math.max(0, Math.min(1, startVol + (safeTarget - startVol) * t));
+          } catch (e) {}
+          if (step >= steps) {
+            clearInterval(timer);
+            this.bgmFadeTimers.delete(el);
+            if (onDone) onDone();
+          }
+        }, 40);
+        this.bgmFadeTimers.set(el, timer);
+      } catch (e) {}
+    }
+
     setBgmStage(stageKey) {
       const next = stageKey || 'silent';
       if (this.bgmStage === next) return;
       this.bgmStage = next;
       if (next === 'silent') {
         if (this.activeBgmEl) {
-          try { this.activeBgmEl.pause(); } catch (e) {}
+          const oldEl = this.activeBgmEl;
           this.activeBgmEl = null;
+          this.fadeAudioElement(oldEl, 0, 360, () => {
+            try { oldEl.pause(); } catch (e) {}
+          });
         }
         return;
       }
@@ -121,22 +170,28 @@
       try {
         const src = AudioEngine.BGM_TRACKS[stageKey];
         if (!src || this.bgmMissing.has(stageKey) || typeof global.Audio !== 'function') return;
+        const targetGain = this.getTargetBgmGain();
         if (this.activeBgmEl && this.activeBgmEl._bgmStage === stageKey) {
           if (this.activeBgmEl.paused) {
+            this.activeBgmEl.volume = 0;
             const p = this.activeBgmEl.play();
             if (p && typeof p.catch === 'function') p.catch(() => {});
           }
+          this.fadeAudioElement(this.activeBgmEl, targetGain, 550);
           return;
         }
         if (this.activeBgmEl) {
-          try { this.activeBgmEl.pause(); } catch (e) {}
+          const prevEl = this.activeBgmEl;
           this.activeBgmEl = null;
+          this.fadeAudioElement(prevEl, 0, 480, () => {
+            try { prevEl.pause(); } catch (e) {}
+          });
         }
         let el = this.bgmAudioMap.get(stageKey);
         if (!el) {
           el = new global.Audio(src);
           el.loop = true;
-          el.preload = 'none';
+          el.preload = 'auto';
           el._bgmStage = stageKey;
           el.addEventListener('error', () => {
             this.bgmMissing.add(stageKey);
@@ -144,10 +199,11 @@
           });
           this.bgmAudioMap.set(stageKey, el);
         }
-        el.volume = Math.max(0, Math.min(1, this.bgmVolume * 0.72));
+        el.volume = 0;
         this.activeBgmEl = el;
         const p = el.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
+        this.fadeAudioElement(el, targetGain, 680);
       } catch (e) {
         // 外部 BGM 檔尚未放入或瀏覽器限制播放時靜默降級，絕不中斷主畫面渲染
       }

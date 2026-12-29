@@ -1073,6 +1073,8 @@ function runBrowserScriptParseAndDomCheck() {
   };
   app.audio.unlocked = true;
   ['stage1', 'stage2', 'stage3', 'stage4', 'silent'].forEach(st => app.audio.setBgmStage(st));
+  app.audio.setBgmDuck(0.45);
+  app.audio.setBgmDuck(1.0);
   app.audio.unlocked = false;
   // Verify clicking a usable relic on left #skill-rail opens confirmation modal with ability + flavor instead of firing immediately!
   app.engine.startNewGame({ skipPrologue: true, allSkillsMode: true });
@@ -1267,6 +1269,10 @@ function runServerProbe() {
           ['/assets/end-true_stay.webp', 200],
           ['/assets/true-end2-pov.mp4', 206, { Range: 'bytes=0-1023' }],
           ['/assets/lilith-trailer.mp4', 206, { Range: 'bytes=0-1023' }],
+          ['/assets/bgm/bgm-stage1-danger.mp3', 206, { Range: 'bytes=0-1023' }],
+          ['/assets/bgm/bgm-stage2-bond.mp3', 206, { Range: 'bytes=0-1023' }],
+          ['/assets/bgm/bgm-stage3-boss.mp3', 206, { Range: 'bytes=0-1023' }],
+          ['/assets/bgm/bgm-stage4-farewell.mp3', 206, { Range: 'bytes=0-1023' }],
           ['/sprites/flame/f_00.webp', 200],
           ['/sprites/flame/f_23.webp', 200],
           ['/sprites/moved/f_00.webp', 200],
