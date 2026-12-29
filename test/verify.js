@@ -61,7 +61,17 @@ function runLogicTests() {
   // Verify Night 3 and Night 7 intros include protagonist reaction to Lilith's outfit change
   assert.ok(worldData.NIGHTS[2].intro.join('').includes('換') && worldData.NIGHTS[2].intro.join('').includes('洋裝'), 'Night 3 intro must note Lilith changing out of cloak into dress');
   assert.ok(worldData.NIGHTS[6].intro.join('').includes('換') && worldData.NIGHTS[6].intro.join('').includes('白色'), 'Night 7 intro must note Lilith changing into white wedding gown');
-  assert.strictEqual(worldData.JOURNAL_ENTRIES.length, 8, 'Daily Notebook must have 8 chronological pre-night journal entries');
+  assert.strictEqual(worldData.JOURNAL_ENTRIES.length, 8, 'Daily Notebook must have 8 chronological pre-dream journal entries');
+  // Verify single fireplace hall continuity across all 8 nights (never moving to dining room, rooftop, library, castle center, ballroom)
+  worldData.NIGHTS.forEach((n, idx) => {
+    assert.strictEqual(n.sceneName, '古堡大廳', `Night ${idx + 1} sceneName must stay 古堡大廳`);
+  });
+  const continuityBlob = JSON.stringify(worldData.NIGHTS) + JSON.stringify(worldData.JOURNAL_ENTRIES) + JSON.stringify(storyEvents.CLUES);
+  assert.ok(!/城堡真正的中心|踏上塔頂露台|餐廳長桌|圖書室裡|寬闊的舞會廳/.test(continuityBlob), 'Storytelling nights/clues/journal must stay inside the same fireplace hall without moving rooms');
+  // Verify expanded Dracula pre-boss buildup (Clue 6 omen + Clue 7 >= 15 beats)
+  assert.ok(storyEvents.CLUES[6].beats.length >= 9, 'Clue 6 must include pre-Dracula crimson-eye window omen');
+  assert.ok(storyEvents.CLUES[7].beats.length >= 15, 'Clue 7 must have expanded atmospheric Dracula pre-boss buildup (>= 15 beats)');
+  assert.ok(storyEvents.CLUES[7].beats.some(b => b.cgFile === 'clue-07-dracula-past.webp'), 'Clue 7 must wire clue-07-dracula-past.webp');
   // Verify Fake Credits dialogue opens with two ellipses + 還沒有結束！ and ZERO fourth-wall words
   const fcDlg = storyEvents.FAKE_CREDITS_EVENT.freezeDialogue;
   assert.strictEqual(fcDlg[0].text, '……');
@@ -1020,12 +1030,36 @@ function runBrowserScriptParseAndDomCheck() {
   assert.strictEqual(app.engine.activeCgFile, 'cg-prologue-shy.webp');
   app.devJumpToDream(4);
   assert.strictEqual(app.engine.phase, 'dream');
-  app.openNotebook({ mode: 'pre_night', upcomingNightNum: 4 });
-  assert.strictEqual(app.el.overlayNotebook.classList.contains('hidden'), false, 'Notebook modal must open cleanly');
+  app.openNotebook({ mode: 'pre_dream', upcomingNightNum: 4 });
+  assert.strictEqual(app.el.overlayNotebook.classList.contains('hidden'), false, 'Pre-dream 2-page notebook modal must open cleanly');
+  assert.ok(app.el.notebookFooter.children.some(c => c.textContent.includes('沉入夢境')), 'Pre-dream notebook CTA must lead into dream');
+  app.flipNotebookPage(0);
+  assert.strictEqual(app.notebookPageIndex, 0, 'flipNotebookPage(0) must flip to Night 1 journal entry');
+  app.flipNotebookPage(3);
+  assert.strictEqual(app.notebookPageIndex, 3, 'flipNotebookPage(3) must flip back to Night 4 journal entry');
   app.notebookTab = 'items';
   app.renderNotebookBody();
   app.closeNotebook();
   assert.strictEqual(app.el.overlayNotebook.classList.contains('hidden'), true, 'Notebook modal must close cleanly');
+  // Verify 4-stage BGM switcher runs safely without errors
+  ['stage1', 'stage2', 'stage3', 'stage4', 'silent'].forEach(st => app.audio.setBgmStage(st));
+  // Verify clicking a usable relic on left #skill-rail opens confirmation modal with ability + flavor instead of firing immediately!
+  app.engine.startNewGame({ skipPrologue: true, allSkillsMode: true });
+  app.engine.startNight(3, { skipIntro: true });
+  app.renderCurrentPhase({ immediateExpr: true });
+  const relicBtn = app.el.skillRail.children.find(b => b.tagName === 'BUTTON' && !b.disabled);
+  assert.ok(relicBtn, 'Usable relic button must exist in #skill-rail');
+  const beforeSkillUsed = app.engine.skills.filter(s => s.used).length;
+  relicBtn.click();
+  assert.strictEqual(app.el.overlayConfirm.classList.contains('hidden'), false, 'Clicking relic must open confirmation dialog with ability description');
+  assert.strictEqual(app.engine.skills.filter(s => s.used).length, beforeSkillUsed, 'Relic must NOT execute before player clicks confirm');
+  assert.ok(app.el.confirmDesc.textContent.includes('每晚限用一次'), 'Relic confirm dialog must explain its ability');
+  assert.strictEqual(app.el.confirmFlavor.classList.contains('hidden'), false, 'Relic confirm dialog must show flavor lore');
+  app.el.btnConfirmCancel.click();
+  assert.strictEqual(app.engine.skills.filter(s => s.used).length, beforeSkillUsed, 'Cancelling relic confirmation must leave relic unused');
+  relicBtn.click();
+  app.el.btnConfirmOk.click();
+  assert.strictEqual(app.engine.skills.filter(s => s.used).length, beforeSkillUsed + 1, 'Confirming relic dialog must execute relic skill');
   // Verify narrator nameplate hides completely (NEVER displays '旁白'!)
   app.applySpeakerStyle(app.el.dialogueSpeaker, app.el.dialogueText, '旁白');
   assert.strictEqual(app.el.dialogueSpeaker.textContent, '', 'Narrator speaker text must be empty (never show 旁白)');

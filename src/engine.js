@@ -1555,7 +1555,7 @@
     }
 
     // =========================================================================
-    // 說書人的每日筆記本資料彙整（每日經歷回顧＋已蒐集遺留物與探索物品）
+    // 說書人的每日筆記本資料彙整（每晚入夢前記錄當夜經歷＋已蒐集遺留物與探索物品）
     // =========================================================================
     getNotebookData({ forUpcomingNightNum = null } = {}) {
       const allEntries = (this.worldData && Array.isArray(this.worldData.JOURNAL_ENTRIES))
@@ -1566,10 +1566,14 @@
         unlockedNightCount = Math.max(1, Math.min(8, Number(forUpcomingNightNum)));
       } else if (this.isPrologue || String(this.phase).startsWith('prologue_')) {
         unlockedNightCount = 0;
-      } else if (this.phase === 'daytime') {
-        unlockedNightCount = Math.min(8, this.nightIndex + 2);
-      } else {
+      } else if (this.phase === 'clue') {
+        unlockedNightCount = Math.min(8, this.clueNum === 8 ? 7 : Math.max(1, this.clueNum || this.nightIndex + 1));
+      } else if (this.phase === 'dream' || this.phase === 'daytime' || this.phase === 'night_clear' || this.phase === 'boss_clear') {
         unlockedNightCount = Math.min(8, this.nightIndex + 1);
+      } else if (this.nightIndex >= 7) {
+        unlockedNightCount = 8;
+      } else {
+        unlockedNightCount = Math.max(0, Math.min(8, this.nightIndex));
       }
       const entries = allEntries.filter(e => e.nightNum <= unlockedNightCount);
 

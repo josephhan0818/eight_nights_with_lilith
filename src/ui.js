@@ -68,6 +68,8 @@
       this.whiteFadeTimer = null;
       this.whiteFadeTimer2 = null;
       this.notebookTab = 'journal';
+      this.notebookPageIndex = 0;
+      this.notebookFlipTimer = null;
       this.notebookSelectedItemId = null;
       this.notebookMode = 'browse';
       this.notebookUpcomingNight = null;
@@ -223,8 +225,10 @@
         overlayConfirm: $('overlay-confirm'),
         confirmCard: $('confirm-card'),
         confirmKicker: $('confirm-kicker'),
+        confirmIcon: $('confirm-icon'),
         confirmTitle: $('confirm-title'),
         confirmDesc: $('confirm-desc'),
+        confirmFlavor: $('confirm-flavor'),
         btnConfirmCancel: $('btn-confirm-cancel'),
         btnConfirmOk: $('btn-confirm-ok'),
 
@@ -292,6 +296,10 @@
         notebookTitle: $('notebook-title'),
         notebookTabJournal: $('notebook-tab-journal'),
         notebookTabItems: $('notebook-tab-items'),
+        notebookBook: $('notebook-book'),
+        notebookPageLeft: $('notebook-page-left'),
+        notebookPageRight: $('notebook-page-right'),
+        notebookFlipLeaf: $('notebook-flip-leaf'),
         notebookBody: $('notebook-body'),
         notebookFooter: $('notebook-footer'),
         btnNotebookClose: $('btn-notebook-close'),
@@ -706,15 +714,17 @@
       }
       if (this.el.notebookTabJournal) {
         this.el.notebookTabJournal.addEventListener('click', () => {
-          this.audio.playPageFlip();
+          if (this.notebookTab === 'journal') return;
           this.notebookTab = 'journal';
+          this.triggerNotebookFlip('prev');
           this.renderNotebookBody();
         });
       }
       if (this.el.notebookTabItems) {
         this.el.notebookTabItems.addEventListener('click', () => {
-          this.audio.playPageFlip();
+          if (this.notebookTab === 'items') return;
           this.notebookTab = 'items';
+          this.triggerNotebookFlip('next');
           this.renderNotebookBody();
         });
       }
@@ -1188,6 +1198,7 @@
       this.hideAllScreens(this.el.screenTitle);
       this.el.devSceneBar.classList.add('hidden');
       this.audio.setAmbientMode('silent');
+      this.audio.setBgmStage('silent');
 
       const locked = Boolean(metaLocked || this.engine.metaTitleLockNight6);
       this.refreshTitleCover({ metaLocked: locked });
@@ -1482,13 +1493,24 @@
       const isBoss = snap.isBoss;
       const isClue = snap.phase === 'clue';
       const clue = snap.activeClue;
-      const activeNightCg = snap.phase === 'prologue_unmask' ? snap.activeCgFile : null;
-      const activeNightCgFallback = snap.phase === 'prologue_unmask' ? snap.activeCgFallback : null;
+      const activeNightCg = (snap.phase === 'prologue_unmask' || snap.phase === 'clue') ? snap.activeCgFile : null;
+      const activeNightCgFallback = (snap.phase === 'prologue_unmask' || snap.phase === 'clue') ? snap.activeCgFallback : null;
       const cgWillShow = Boolean(
         activeNightCg &&
           (!this.missingCgFiles.has(activeNightCg) ||
             (activeNightCgFallback && !this.missingCgFiles.has(activeNightCgFallback)))
       );
+
+      // 四階段背景配樂分軌（1-2夜危險試探 / 3-6夜建立感情 / 魔王戰宿命決戰 / 第八夜輕鬆道別）
+      if (isBoss) {
+        this.audio.setBgmStage('stage3');
+      } else if (isPrologue || snap.nightIndex <= 1) {
+        this.audio.setBgmStage('stage1');
+      } else if (snap.nightIndex >= 7) {
+        this.audio.setBgmStage('stage4');
+      } else {
+        this.audio.setBgmStage('stage2');
+      }
 
       // 舞台背景濾鏡與遮罩（顯示專屬劇情 CG 時關閉濾鏡與前景框，並保留序章底層不閃過王座）
       if (isPrologue) {
@@ -1510,10 +1532,12 @@
         this.el.nightArchOverlay.innerHTML = SVG.nightOverlaySVG('chamber');
         this.audio.setAmbientMode('boss');
       } else if (isClue) {
-        this.el.nightStageWrap.className = `scene-${n.sceneKey} mode-clue`;
+        this.el.nightStageWrap.className = cgWillShow
+          ? `scene-${n.sceneKey} mode-clue has-story-cg`
+          : `scene-${n.sceneKey} mode-clue`;
         this.el.nightPrologueMask.classList.add('hidden');
         this.el.nightBossOverlay.classList.add('hidden');
-        this.el.nightArchOverlay.innerHTML = SVG.nightOverlaySVG(n.sceneKey);
+        this.el.nightArchOverlay.innerHTML = cgWillShow ? '' : SVG.nightOverlaySVG(n.sceneKey);
         this.audio.setAmbientMode(n.sceneKey === 'chamber' ? 'chamber' : 'fireplace');
       } else {
         this.el.nightStageWrap.className = `scene-${n.sceneKey}`;
@@ -1688,41 +1712,59 @@
         return;
       }
 
-      let html = `<span class="skill-rail-label">遺留物</span>`;
+      this.el.skillRail.innerHTML = '';
+      const railLabel = document.createElement('span');
+      railLabel.className = 'skill-rail-label';
+      railLabel.textContent = '遺留物';
+      this.el.skillRail.appendChild(railLabel);
+
       snap.skills.forEach(sk => {
         const disabled = !sk.canUse;
         const stateText = sk.used ? '已使用' : sk.canUse ? '可使用' : '待下一回';
-        html += `
-          <button type="button" class="skill-btn ${sk.used ? 'used' : ''}" data-skill-id="${sk.id}" ${disabled ? 'disabled' : ''}>
-            ${SVG.skillIconSVG(sk.icon, 26)}
-            <div>
-              <span class="skill-name">${sk.name}</span>
-              <span class="skill-state">${stateText}</span>
-            </div>
-            <div class="skill-tooltip">
-              <b>${sk.name}</b>
-              ${sk.desc}
-              <span class="tip-flavor">${sk.flavor}</span>
-            </div>
-          </button>`;
-      });
-
-      this.el.skillRail.innerHTML = html;
-      this.el.skillRail.querySelectorAll('.skill-btn').forEach(btn => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `skill-btn ${sk.used ? 'used' : ''}`;
+        btn.dataset.skillId = sk.id;
+        btn.disabled = disabled;
+        btn.innerHTML = `
+          ${SVG.skillIconSVG(sk.icon, 26)}
+          <div>
+            <span class="skill-name">${sk.name}</span>
+            <span class="skill-state">${stateText}</span>
+          </div>
+          <div class="skill-tooltip">
+            <b>${sk.name}</b>
+            ${sk.desc}
+            <span class="tip-flavor">${sk.flavor}</span>
+          </div>`;
         btn.addEventListener('click', () => {
-          const skId = btn.dataset.skillId;
-          const res = this.engine.useSkill(skId);
-          if (res.ok) {
-            this.audio.playSkill();
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase();
-            if (skId === 'swapMood') {
-              this.el.hudThemeBadge.classList.remove('pulse-swap');
-              void this.el.hudThemeBadge.offsetWidth;
-              this.el.hudThemeBadge.classList.add('pulse-swap');
+          if (!sk.canUse) return;
+          this.audio.playClick();
+          this.openConfirmDialog({
+            danger: false,
+            kicker: 'RELIC · 遺留物能力確認',
+            iconHtml: SVG.skillIconSVG(sk.icon, 46),
+            title: `使用《${sk.name}》？`,
+            desc: `${sk.desc}（每晚限用一次）`,
+            flavor: sk.flavor || '',
+            cancelLabel: '先不用',
+            okLabel: '確認使用 ▸',
+            onConfirm: () => {
+              const res = this.engine.useSkill(sk.id);
+              if (res.ok) {
+                this.audio.playSkill();
+                Storage.saveAuto(this.engine);
+                this.renderCurrentPhase();
+                if (sk.id === 'swapMood') {
+                  this.el.hudThemeBadge.classList.remove('pulse-swap');
+                  void this.el.hudThemeBadge.offsetWidth;
+                  this.el.hudThemeBadge.classList.add('pulse-swap');
+                }
+              }
             }
-          }
+          });
         });
+        this.el.skillRail.appendChild(btn);
       });
     }
 
@@ -1874,8 +1916,7 @@
         let label = '繼續 ▸';
         if (isLast) {
           if (snap.clueNum === 7) label = '直面心魔 ▸';
-          else if (snap.clueNum === 8) label = '迎來最後一個清晨 ▸';
-          else label = '沉入夢境 ▸';
+          else label = '寫下今夜紀錄・準備入睡 ▸';
         }
         area.appendChild(
           this.makeActionBtn(label, () => {
@@ -1889,7 +1930,7 @@
                   isDay: false,
                   moonPhase: 7,
                   title: '心魔・德古拉',
-                  sub: '崩裂的織夢室'
+                  sub: '崩裂的古堡大廳'
                 },
                 () => {
                   Storage.saveAuto(this.engine);
@@ -1897,20 +1938,35 @@
                 }
               );
             } else if (isLast && snap.clueNum === 8) {
-              this.engine.advanceClue();
-              const day = this.engine.getCurrentDay();
-              this.playChapterTransition(
-                { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳' },
-                () => {
-                  Storage.saveAuto(this.engine);
-                  this.renderCurrentPhase();
+              this.audio.playPageFlip();
+              this.openNotebook({
+                mode: 'pre_dream_day7',
+                upcomingNightNum: 7,
+                onContinue: () => {
+                  this.engine.advanceClue();
+                  const day = this.engine.getCurrentDay();
+                  this.playChapterTransition(
+                    { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳' },
+                    () => {
+                      Storage.saveAuto(this.engine);
+                      this.renderCurrentPhase();
+                    }
+                  );
                 }
-              );
+              });
             } else if (isLast && snap.clueNum !== 7 && snap.clueNum !== 8) {
-              this.playDreamFadeTransition(() => {
-                this.engine.advanceClue();
-                Storage.saveAuto(this.engine);
-                this.renderCurrentPhase();
+              const tonightNum = snap.clueNum;
+              this.audio.playPageFlip();
+              this.openNotebook({
+                mode: 'pre_dream',
+                upcomingNightNum: tonightNum,
+                onContinue: () => {
+                  this.playDreamFadeTransition(() => {
+                    this.engine.advanceClue();
+                    Storage.saveAuto(this.engine);
+                    this.renderCurrentPhase();
+                  });
+                }
               });
             } else {
               this.engine.advanceClue();
@@ -2001,34 +2057,22 @@
       }
     }
 
-    transitionToNight1FromPrologue({ skipNotebook = false } = {}) {
-      const proceedToNight1 = () => {
-        this.engine.skipPrologueToNight1();
-        this.prevScoreCount = 0;
-        const n = this.engine.getCurrentNight();
-        this.playChapterTransition(
-          {
-            isDay: false,
-            moonPhase: n.moonPhase,
-            title: `NIGHT ${n.num} — ${n.shortTitle}`,
-            sub: n.sceneName
-          },
-          () => {
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase({ immediateExpr: true });
-          }
-        );
-      };
-      if (skipNotebook) {
-        proceedToNight1();
-        return;
-      }
-      this.audio.playPageFlip();
-      this.openNotebook({
-        mode: 'pre_night',
-        upcomingNightNum: 1,
-        onContinue: proceedToNight1
-      });
+    transitionToNight1FromPrologue() {
+      this.engine.skipPrologueToNight1();
+      this.prevScoreCount = 0;
+      const n = this.engine.getCurrentNight();
+      this.playChapterTransition(
+        {
+          isDay: false,
+          moonPhase: n.moonPhase,
+          title: `NIGHT ${n.num} — ${n.shortTitle}`,
+          sub: n.sceneName
+        },
+        () => {
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase({ immediateExpr: true });
+        }
+      );
     }
 
     renderHand(snap) {
@@ -2666,31 +2710,18 @@
       this.el.btnDayNight.classList.remove('hidden');
     }
 
-    enterNextNightFromDaytime({ skipNotebook = false } = {}) {
-      const upcomingNum = Math.min(WORLD_DATA.NIGHTS.length, this.engine.nightIndex + 2);
-      const proceed = () => {
-        this.lastDayRendered = null;
-        this.engine.finishDaytime();
-        this.prevScoreCount = 0;
-        const nn = this.engine.getCurrentNight();
-        this.playChapterTransition(
-          { isDay: false, moonPhase: nn.moonPhase, title: `NIGHT ${nn.num} — ${nn.shortTitle}`, sub: nn.sceneName },
-          () => {
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase({ immediateExpr: true });
-          }
-        );
-      };
-      if (skipNotebook) {
-        proceed();
-        return;
-      }
-      this.audio.playPageFlip();
-      this.openNotebook({
-        mode: 'pre_night',
-        upcomingNightNum: upcomingNum,
-        onContinue: proceed
-      });
+    enterNextNightFromDaytime() {
+      this.lastDayRendered = null;
+      this.engine.finishDaytime();
+      this.prevScoreCount = 0;
+      const nn = this.engine.getCurrentNight();
+      this.playChapterTransition(
+        { isDay: false, moonPhase: nn.moonPhase, title: `NIGHT ${nn.num} — ${nn.shortTitle}`, sub: nn.sceneName },
+        () => {
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase({ immediateExpr: true });
+        }
+      );
     }
 
     renderDaytime(snap, { showDialogue } = {}) {
@@ -3441,7 +3472,7 @@
     }
 
     // =========================================================================
-    // 說書人的每日筆記本（每夜開始前記錄經歷＋隨時回顧日誌與已蒐集遺留物／物品）
+    // 說書人的每日筆記本（每晚入夢前親手記錄＋實體雙頁 3D 翻頁＋隨時翻閱日誌與拾獲物品）
     // =========================================================================
     openNotebook({ mode = 'browse', upcomingNightNum = null, onContinue = null, defaultTab = 'journal' } = {}) {
       if (!this.el.overlayNotebook) {
@@ -3454,15 +3485,21 @@
       this.notebookTab = defaultTab;
       this.notebookSelectedItemId = null;
 
+      const data = this.engine.getNotebookData({ forUpcomingNightNum: upcomingNightNum });
+      this.notebookPageIndex = Math.max(0, data.entries.length - 1);
+
+      const isPreSleep = mode === 'pre_dream' || mode === 'pre_dream_day7';
       if (this.el.btnNotebookClose) {
-        this.el.btnNotebookClose.classList.toggle('hidden', mode === 'pre_night');
+        this.el.btnNotebookClose.classList.toggle('hidden', isPreSleep);
       }
-      if (mode === 'pre_night' && upcomingNightNum) {
-        const nextNight = WORLD_DATA.NIGHTS[Math.max(0, Math.min(WORLD_DATA.NIGHTS.length - 1, upcomingNightNum - 1))];
-        this.el.notebookKicker.textContent = `BEFORE NIGHT ${upcomingNightNum} · 入夜前記錄`;
-        this.el.notebookTitle.textContent = `說書人的筆記本 — ${nextNight ? nextNight.name : `第 ${upcomingNightNum} 夜`}`;
+      if (mode === 'pre_dream' && upcomingNightNum) {
+        this.el.notebookKicker.textContent = `BEFORE SLEEP · 第 ${upcomingNightNum} 夜入夢前手記`;
+        this.el.notebookTitle.textContent = '說書人的筆記本 — 寫下今夜紀錄';
+      } else if (mode === 'pre_dream_day7') {
+        this.el.notebookKicker.textContent = 'BEFORE DAWN · 第七夜入睡前手記';
+        this.el.notebookTitle.textContent = '說書人的筆記本 — 寫下今夜紀錄';
       } else {
-        this.el.notebookKicker.textContent = 'NOTEBOOK · 說書人的筆記本';
+        this.el.notebookKicker.textContent = 'NOTEBOOK · 說書人的手記';
         this.el.notebookTitle.textContent = '古堡每日經歷與拾獲物品';
       }
 
@@ -3471,6 +3508,10 @@
     }
 
     closeNotebook() {
+      if (this.notebookFlipTimer) {
+        clearTimeout(this.notebookFlipTimer);
+        this.notebookFlipTimer = null;
+      }
       this.notebookContinueCallback = null;
       this.notebookUpcomingNight = null;
       this.notebookMode = 'browse';
@@ -3479,8 +3520,39 @@
       }
     }
 
+    triggerNotebookFlip(direction = 'next') {
+      this.audio.playPageFlip();
+      const leaf = this.el.notebookFlipLeaf;
+      if (!leaf) return;
+      if (this.notebookFlipTimer) {
+        clearTimeout(this.notebookFlipTimer);
+        this.notebookFlipTimer = null;
+      }
+      leaf.classList.remove('flip-next', 'flip-prev');
+      void leaf.offsetWidth;
+      leaf.classList.add(direction === 'prev' ? 'flip-prev' : 'flip-next');
+      this.notebookFlipTimer = setTimeout(() => {
+        leaf.classList.remove('flip-next', 'flip-prev');
+        this.notebookFlipTimer = null;
+      }, 460);
+    }
+
+    flipNotebookPage(targetIndex) {
+      const data = this.engine.getNotebookData({ forUpcomingNightNum: this.notebookUpcomingNight });
+      if (!data.entries.length) return;
+      const clamped = Math.max(0, Math.min(data.entries.length - 1, targetIndex));
+      if (clamped === this.notebookPageIndex) return;
+      const dir = clamped > this.notebookPageIndex ? 'next' : 'prev';
+      this.notebookPageIndex = clamped;
+      this.triggerNotebookFlip(dir);
+      this.renderNotebookBody();
+    }
+
     renderNotebookBody() {
-      if (!this.el.notebookBody) return;
+      const leftPage = this.el.notebookPageLeft;
+      const rightPage = this.el.notebookPageRight;
+      if (!leftPage || !rightPage) return;
+
       const data = this.engine.getNotebookData({ forUpcomingNightNum: this.notebookUpcomingNight });
       if (this.el.notebookTabJournal) {
         this.el.notebookTabJournal.classList.toggle('active', this.notebookTab === 'journal');
@@ -3493,115 +3565,190 @@
         this.el.notebookTabItems.textContent = `遺留物與物品（${ownedRelics + ownedKeepsakes}）`;
       }
 
-      const body = this.el.notebookBody;
-      body.innerHTML = '';
+      leftPage.innerHTML = '';
+      rightPage.innerHTML = '';
 
       if (this.notebookTab === 'journal') {
         if (!data.entries.length) {
-          body.innerHTML = '<div class="notebook-empty">尚未寫下第一頁紀錄。通過地牢審判後，每夜前皆會記下古堡裡的經歷。</div>';
+          leftPage.innerHTML = `
+            <div class="nb-page-kicker">INDEX · 手記目錄</div>
+            <div class="nb-page-empty">尚無任何篇章。</div>
+            <div class="nb-page-num">INDEX</div>
+          `;
+          rightPage.innerHTML = `
+            <div class="nb-page-kicker">PAGE 00</div>
+            <div class="nb-page-empty">尚未寫下第一頁紀錄。通過第一夜與深夜交談、準備入睡前，便會在這裡記下古堡裡的經歷。</div>
+            <div class="nb-page-num">P. 00</div>
+          `;
         } else {
-          const list = document.createElement('div');
-          list.className = 'notebook-journal-list';
-          const reversed = data.entries.slice().reverse();
-          reversed.forEach((entry, idx) => {
-            const isNewest = idx === 0;
-            const card = document.createElement('article');
-            card.className = `notebook-entry-card ${isNewest ? 'is-latest' : ''}`;
-            card.innerHTML = `
-              <div class="notebook-entry-head">
-                <span class="notebook-entry-day">${entry.dayLabel}</span>
-                ${isNewest ? '<span class="notebook-new-badge">最新紀錄</span>' : ''}
-              </div>
-              <h3 class="notebook-entry-title">${entry.title}</h3>
-              <p class="notebook-entry-text">${entry.summary}</p>
+          this.notebookPageIndex = Math.max(0, Math.min(data.entries.length - 1, this.notebookPageIndex));
+          const activeEntry = data.entries[this.notebookPageIndex];
+          const isLatest = this.notebookPageIndex === data.entries.length - 1;
+
+          // 左頁：手記章節目錄（點任意一天立即翻頁過去）
+          const leftHead = document.createElement('div');
+          leftHead.className = 'nb-page-kicker';
+          leftHead.textContent = 'INDEX · 每日手記目錄';
+          leftPage.appendChild(leftHead);
+
+          const toc = document.createElement('div');
+          toc.className = 'nb-toc-list';
+          data.entries.forEach((entry, idx) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = `nb-toc-row ${idx === this.notebookPageIndex ? 'active' : ''}`;
+            row.innerHTML = `
+              <span class="nb-toc-num">P.${String(idx + 1).padStart(2, '0')}</span>
+              <span class="nb-toc-text">
+                <b>${entry.title}</b>
+                <span>${entry.dayLabel}</span>
+              </span>
+              ${idx === data.entries.length - 1 ? '<span class="nb-stamp-mini">NEW</span>' : ''}
             `;
-            list.appendChild(card);
+            row.addEventListener('click', () => this.flipNotebookPage(idx));
+            toc.appendChild(row);
           });
-          body.appendChild(list);
+          leftPage.appendChild(toc);
+
+          const leftFoot = document.createElement('div');
+          leftFoot.className = 'nb-page-num';
+          leftFoot.textContent = `已記錄 ${data.entries.length} / 8 夜`;
+          leftPage.appendChild(leftFoot);
+
+          // 右頁：手寫質感筆記頁＋翻頁控制鈕
+          const rightTop = document.createElement('div');
+          rightTop.className = 'nb-entry-top';
+          rightTop.innerHTML = `
+            <span class="nb-page-kicker">${activeEntry.dayLabel}</span>
+            ${isLatest ? '<span class="nb-wax-seal">今夜新寫</span>' : ''}
+          `;
+          rightPage.appendChild(rightTop);
+
+          const h3 = document.createElement('h3');
+          h3.className = 'nb-entry-heading';
+          h3.textContent = activeEntry.title;
+          rightPage.appendChild(h3);
+
+          const prose = document.createElement('p');
+          prose.className = 'nb-entry-prose';
+          prose.textContent = activeEntry.summary;
+          rightPage.appendChild(prose);
+
+          const nav = document.createElement('div');
+          nav.className = 'nb-page-nav';
+          const prevBtn = document.createElement('button');
+          prevBtn.type = 'button';
+          prevBtn.className = 'nb-flip-btn';
+          prevBtn.textContent = '◂ 上一頁';
+          prevBtn.disabled = this.notebookPageIndex <= 0;
+          prevBtn.addEventListener('click', () => this.flipNotebookPage(this.notebookPageIndex - 1));
+
+          const pageTag = document.createElement('span');
+          pageTag.className = 'nb-page-num-inline';
+          pageTag.textContent = `P. ${String(this.notebookPageIndex + 1).padStart(2, '0')} / ${String(data.entries.length).padStart(2, '0')}`;
+
+          const nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.className = 'nb-flip-btn';
+          nextBtn.textContent = '下一頁 ▸';
+          nextBtn.disabled = this.notebookPageIndex >= data.entries.length - 1;
+          nextBtn.addEventListener('click', () => this.flipNotebookPage(this.notebookPageIndex + 1));
+
+          nav.appendChild(prevBtn);
+          nav.appendChild(pageTag);
+          nav.appendChild(nextBtn);
+          rightPage.appendChild(nav);
         }
       } else {
-        const layout = document.createElement('div');
-        layout.className = 'notebook-items-layout';
-
+        // 遺留物與物品分頁：左頁清單、右頁詳細圖文考據頁
         const allItems = [...data.relics, ...data.keepsakes];
         const ownedItems = allItems.filter(it => it.owned);
         if (!this.notebookSelectedItemId || !allItems.some(it => it.id === this.notebookSelectedItemId && it.owned)) {
           this.notebookSelectedItemId = ownedItems.length ? ownedItems[0].id : null;
         }
 
-        const listCol = document.createElement('div');
-        listCol.className = 'notebook-item-grid';
+        const listWrap = document.createElement('div');
+        listWrap.className = 'nb-item-scroll';
 
         const addGroup = (groupLabel, list) => {
           const heading = document.createElement('div');
-          heading.className = 'notebook-group-label';
+          heading.className = 'nb-group-heading';
           heading.textContent = groupLabel;
-          listCol.appendChild(heading);
+          listWrap.appendChild(heading);
 
           list.forEach(item => {
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = `notebook-item-pill ${item.owned ? 'owned' : 'locked'} ${item.id === this.notebookSelectedItemId ? 'active' : ''}`;
+            btn.className = `nb-item-row ${item.owned ? 'owned' : 'locked'} ${item.id === this.notebookSelectedItemId ? 'active' : ''}`;
             btn.disabled = !item.owned;
             const iconHtml =
               item.category === 'relic'
-                ? SVG.skillIconSVG(item.icon, 26)
-                : `<span class="notebook-day-chip">DAY ${item.day}</span>`;
+                ? SVG.skillIconSVG(item.icon, 24)
+                : `<span class="nb-day-tag">D${item.day}</span>`;
             btn.innerHTML = `
-              <span class="notebook-item-icon">${item.owned ? iconHtml : '<span class="notebook-lock-glyph">？</span>'}</span>
-              <span class="notebook-item-meta">
-                <b>${item.owned ? item.name : '尚未拾獲的物件'}</b>
-                <span>${item.owned ? (item.category === 'relic' ? '遺留物 · 點擊查看詳細介紹' : item.subtitle) : (item.category === 'relic' ? `第 ${item.unlockDay} 日線索可取得` : `第 ${item.day} 日探索線索`)}</span>
+              <span class="nb-item-icon">${item.owned ? iconHtml : '<span class="nb-lock-mark">？</span>'}</span>
+              <span class="nb-item-meta">
+                <b>${item.owned ? item.name : '尚未拾獲'}</b>
+                <span>${item.owned ? (item.category === 'relic' ? '遺留物' : item.subtitle) : `第 ${item.category === 'relic' ? item.unlockDay : item.day} 日線索`}</span>
               </span>
             `;
             if (item.owned) {
               btn.addEventListener('click', () => {
-                this.audio.playPageFlip();
+                if (this.notebookSelectedItemId === item.id) return;
                 this.notebookSelectedItemId = item.id;
+                this.triggerNotebookFlip('next');
                 this.renderNotebookBody();
               });
             }
-            listCol.appendChild(btn);
+            listWrap.appendChild(btn);
           });
         };
 
         addGroup(`核心遺留物（${ownedRelics} / ${data.relics.length}）`, data.relics);
         addGroup(`白天拾獲線索（${ownedKeepsakes} / ${data.keepsakes.length}）`, data.keepsakes);
+        leftPage.appendChild(listWrap);
 
-        const detailCol = document.createElement('aside');
-        detailCol.className = 'notebook-item-detail';
         const selected = allItems.find(it => it.id === this.notebookSelectedItemId && it.owned);
         if (selected) {
-          detailCol.innerHTML = `
-            <div class="notebook-detail-head">
-              ${selected.category === 'relic' ? SVG.skillIconSVG(selected.icon, 44) : `<span class="notebook-day-chip lg">DAY ${selected.day}</span>`}
+          rightPage.innerHTML = `
+            <div class="nb-detail-head">
+              <div class="nb-detail-icon-box">
+                ${selected.category === 'relic' ? SVG.skillIconSVG(selected.icon, 44) : `<span class="nb-day-tag lg">DAY ${selected.day}</span>`}
+              </div>
               <div>
-                <div class="notebook-detail-kicker">${selected.category === 'relic' ? 'RELIC · 遺留物詳情' : 'CLUE ITEM · 探索紀錄'}</div>
-                <h3 class="notebook-detail-title">${selected.name}</h3>
+                <div class="nb-page-kicker">${selected.category === 'relic' ? 'RELIC · 遺留物詳情' : 'CLUE ITEM · 拾獲紀錄'}</div>
+                <h3 class="nb-entry-heading nb-detail-name">${selected.name}</h3>
               </div>
             </div>
-            ${selected.ability ? `<div class="notebook-detail-ability"><b>效果：</b>${selected.ability}</div>` : ''}
-            ${selected.subtitle && selected.category !== 'relic' ? `<div class="notebook-detail-ability"><b>紀錄標題：</b>${selected.subtitle}</div>` : ''}
-            <p class="notebook-detail-body">${selected.detail}</p>
-            ${selected.flavor && selected.flavor !== selected.detail ? `<p class="notebook-detail-flavor">${selected.flavor}</p>` : ''}
+            ${selected.ability ? `<div class="nb-detail-ability"><b>能力效果：</b>${selected.ability}</div>` : ''}
+            ${selected.subtitle && selected.category !== 'relic' ? `<div class="nb-detail-ability"><b>紀錄標題：</b>${selected.subtitle}</div>` : ''}
+            <p class="nb-entry-prose">${selected.detail}</p>
+            ${selected.flavor && selected.flavor !== selected.detail ? `<p class="nb-detail-flavor">${selected.flavor}</p>` : ''}
+            <div class="nb-page-num">ARCHIVE</div>
           `;
         } else {
-          detailCol.innerHTML = '<div class="notebook-empty">尚未拾獲任何遺留物或線索物品。於白天晨光探索中調查大廳物件後，即可在此打開檢視詳細介紹。</div>';
+          rightPage.innerHTML = `
+            <div class="nb-page-kicker">ARCHIVE · 拾獲物件紀錄</div>
+            <div class="nb-page-empty">尚未拾獲任何遺留物或線索物品。於白天晨光探索中調查大廳物件後，即可在此翻閱詳細介紹。</div>
+            <div class="nb-page-num">ARCHIVE</div>
+          `;
         }
-
-        layout.appendChild(listCol);
-        layout.appendChild(detailCol);
-        body.appendChild(layout);
       }
 
       if (this.el.notebookFooter) {
         this.el.notebookFooter.innerHTML = '';
-        if (this.notebookMode === 'pre_night') {
-          const nextNum = this.notebookUpcomingNight || 1;
-          const nextNight = WORLD_DATA.NIGHTS[Math.max(0, Math.min(WORLD_DATA.NIGHTS.length - 1, nextNum - 1))];
-          const btnLabel = nextNight ? `闔上筆記本・迎接${nextNight.name.split('・')[0]} ▸` : '闔上筆記本・迎接夜晚 ▸';
+        if (this.notebookMode === 'pre_dream') {
           this.el.notebookFooter.appendChild(
-            this.makeActionBtn(btnLabel, () => {
+            this.makeActionBtn('闔上筆記本・沉入夢境 ▸', () => {
+              this.audio.playClick();
+              const cb = this.notebookContinueCallback;
+              this.closeNotebook();
+              if (cb) cb();
+            })
+          );
+        } else if (this.notebookMode === 'pre_dream_day7') {
+          this.el.notebookFooter.appendChild(
+            this.makeActionBtn('闔上筆記本・迎來最後清晨 ▸', () => {
               this.audio.playClick();
               const cb = this.notebookContinueCallback;
               this.closeNotebook();
@@ -4800,7 +4947,7 @@
       }
     }
 
-    openConfirmDialog({ danger = false, kicker, title, desc, cancelLabel, okLabel, onConfirm }) {
+    openConfirmDialog({ danger = false, iconHtml = '', kicker, title, desc, flavor = '', cancelLabel, okLabel, onConfirm }) {
       if (!this.el.overlayConfirm) {
         if (onConfirm) onConfirm();
         return;
@@ -4808,8 +4955,26 @@
       this.confirmCallback = onConfirm || null;
       this.el.confirmCard.classList.toggle('is-danger', Boolean(danger));
       this.el.confirmKicker.textContent = kicker || 'CONFIRM · 確認操作';
+      if (this.el.confirmIcon) {
+        if (iconHtml) {
+          this.el.confirmIcon.innerHTML = iconHtml;
+          this.el.confirmIcon.classList.remove('hidden');
+        } else {
+          this.el.confirmIcon.innerHTML = '';
+          this.el.confirmIcon.classList.add('hidden');
+        }
+      }
       this.el.confirmTitle.textContent = title || '確定執行此操作嗎？';
       this.el.confirmDesc.textContent = desc || '';
+      if (this.el.confirmFlavor) {
+        if (flavor) {
+          this.el.confirmFlavor.textContent = flavor;
+          this.el.confirmFlavor.classList.remove('hidden');
+        } else {
+          this.el.confirmFlavor.textContent = '';
+          this.el.confirmFlavor.classList.add('hidden');
+        }
+      }
       this.el.btnConfirmCancel.textContent = cancelLabel || '取消';
       this.el.btnConfirmOk.textContent = okLabel || '確定';
       this.el.overlayConfirm.classList.remove('hidden');

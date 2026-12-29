@@ -15,6 +15,19 @@
       this.popTimer = null;
       this.monitorTimer = null;
       this.unlocked = false;
+      this.bgmStage = 'silent';
+      this.bgmAudioMap = new Map();
+      this.bgmMissing = new Set();
+      this.activeBgmEl = null;
+    }
+
+    static get BGM_TRACKS() {
+      return {
+        stage1: './assets/bgm/bgm-stage1-danger.mp3',
+        stage2: './assets/bgm/bgm-stage2-bond.mp3',
+        stage3: './assets/bgm/bgm-stage3-boss.mp3',
+        stage4: './assets/bgm/bgm-stage4-farewell.mp3'
+      };
     }
 
     unlock() {
@@ -39,6 +52,9 @@
         if (this.mode !== 'silent') {
           this.startAmbient(this.mode);
         }
+        if (this.bgmStage && this.bgmStage !== 'silent') {
+          this.startBgmTrack(this.bgmStage);
+        }
       } catch (e) {
         // 瀏覽器不支援 Web Audio 時靜默降級
       }
@@ -49,6 +65,9 @@
         this.bgmVolume = Math.max(0, Math.min(1, bgmVolume));
         if (this.ambientGain && this.ctx) {
           this.ambientGain.gain.setTargetAtTime(this.bgmVolume * 0.25, this.ctx.currentTime, 0.08);
+        }
+        if (this.activeBgmEl) {
+          this.activeBgmEl.volume = Math.max(0, Math.min(1, this.bgmVolume * 0.72));
         }
       }
       if (typeof sfxVolume === 'number') {
@@ -81,6 +100,53 @@
         } catch (e) {}
         this.filterNode = null;
       }
+    }
+
+    setBgmStage(stageKey) {
+      const next = stageKey || 'silent';
+      if (this.bgmStage === next) return;
+      this.bgmStage = next;
+      if (next === 'silent') {
+        if (this.activeBgmEl) {
+          try { this.activeBgmEl.pause(); } catch (e) {}
+          this.activeBgmEl = null;
+        }
+        return;
+      }
+      if (!this.unlocked) return;
+      this.startBgmTrack(next);
+    }
+
+    startBgmTrack(stageKey) {
+      const src = AudioEngine.BGM_TRACKS[stageKey];
+      if (!src || this.bgmMissing.has(stageKey) || typeof global.Audio !== 'function') return;
+      if (this.activeBgmEl && this.activeBgmEl.dataset && this.activeBgmEl.dataset.stage === stageKey) {
+        if (this.activeBgmEl.paused) {
+          const p = this.activeBgmEl.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+        return;
+      }
+      if (this.activeBgmEl) {
+        try { this.activeBgmEl.pause(); } catch (e) {}
+        this.activeBgmEl = null;
+      }
+      let el = this.bgmAudioMap.get(stageKey);
+      if (!el) {
+        el = new global.Audio(src);
+        el.loop = true;
+        el.preload = 'none';
+        el.dataset = el.dataset || { stage: stageKey };
+        el.addEventListener('error', () => {
+          this.bgmMissing.add(stageKey);
+          if (this.activeBgmEl === el) this.activeBgmEl = null;
+        });
+        this.bgmAudioMap.set(stageKey, el);
+      }
+      el.volume = Math.max(0, Math.min(1, this.bgmVolume * 0.72));
+      this.activeBgmEl = el;
+      const p = el.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
     }
 
     setAmbientMode(mode) {

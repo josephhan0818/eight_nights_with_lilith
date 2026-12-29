@@ -71,9 +71,9 @@
     1: {
       id: 'clue_1',
       title: '線索一：貴族小姐',
-      sceneLabel: '深夜・月光窗台',
+      sceneLabel: '深夜・大廳窗邊',
       beats: [
-        { speaker: '旁白', text: '爐火漸微的深夜，你走出休息室，長廊盡頭灑落一片清冷的白月光。', expr: 'neutral' },
+        { speaker: '旁白', text: '爐火漸微的深夜，你並未立刻離去，大廳高窗灑落一片清冷的白月光。', expr: 'neutral' },
         { speaker: '旁白', text: '莉莉絲難得褪去防備，獨自倚在窗邊望著夜色，銀白長髮在月光下泛著微光。', expr: 'neutral' },
         { speaker: '莉莉絲', text: '喔，是你啊……這麼晚還沒睡，有什麼事嗎？', expr: 'neutral' },
         { speaker: '你', text: '沒什麼，只是起來走走。吵到妳了嗎？', expr: 'neutral' },
@@ -96,24 +96,24 @@
     2: {
       id: 'clue_2',
       title: '線索二：血之公主',
-      sceneLabel: '深夜・空蕩餐廳',
+      sceneLabel: '深夜・大廳邊桌',
       beats: [
-        { speaker: '旁白', text: '深夜的餐廳沒有點燈。長桌上覆著薄灰，主位兩旁卻整齊擺著兩副始終空著的銀餐具。', expr: 'neutral' },
-        { speaker: '你', text: '這張桌子……一直留著兩個位置呢。', expr: 'neutral' },
+        { speaker: '旁白', text: '深夜的大廳沒有多點燈。一側覆著薄灰的邊桌上，卻整齊擺著兩副始終空著的銀餐具。', expr: 'neutral' },
+        { speaker: '你', text: '那張桌子旁……一直留著兩個位置呢。', expr: 'neutral' },
         { speaker: '莉莉絲', text: '……眼力這麼好，真討厭。剛變成怪物那幾年，我的父母從沒放棄過我。', expr: 'bored' },
         { speaker: '莉莉絲', text: '他們花光積蓄找遍名醫，全數無果後，乾脆對外放話招親，只盼找到一個不嫌棄我的丈夫。', expr: 'neutral' },
         { speaker: '莉莉絲', text: '無數達官貴人聽聞美貌紛至沓來……可沒有一個人能熬過看見真相的那一晚。', expr: 'bored' },
         { speaker: '莉莉絲', text: '他們全成了讓我活下去的糧食。等古堡徹底惡名昭彰、再沒人願意踏進大門後……', expr: 'bored' },
         { speaker: '莉莉絲', text: '在某個餓到失去理智的夜晚，連傭人與最愛我的父母……都沒能留下來。', expr: 'bored' },
-        { speaker: '旁白', text: '餐廳安靜得只剩爐灰滑落。她默默起身，將那兩張永遠不會有人坐下的空椅輕輕推回原位。', expr: 'moved' }
+        { speaker: '旁白', text: '大廳安靜得只剩爐灰滑落。她默默起身，將邊桌旁那兩張永遠不會有人坐下的空椅輕輕推回原位。', expr: 'moved' }
       ]
     },
     3: {
       id: 'clue_3',
       title: '線索三：尋覓獵物',
-      sceneLabel: '深夜・塔頂露台',
+      sceneLabel: '深夜・大廳高窗',
       beats: [
-        { speaker: '旁白', text: '塔頂的夜風微冷。你不動聲色站到石欄外側，替她擋去了一半迎面吹來的寒氣。', expr: 'neutral' },
+        { speaker: '旁白', text: '未關緊的大廳高窗透進微冷夜風。你不動聲色站到迎風一側，替她擋去了一半吹來的寒氣。', expr: 'neutral' },
         { speaker: '莉莉絲', text: '……笨蛋，吸血鬼才不會冷。著涼了明天誰講故事給我聽？', expr: 'moved' },
         { speaker: '旁白', text: '嘴上嫌棄著，她卻悄悄往你背風的那一側挪近了半步。', expr: 'moved' },
         { speaker: '莉莉絲', text: '家人不在以後，第一個五十年真的很長。長到我分不清胸口發空，究竟是餓，還是太寂寞。', expr: 'neutral' },
@@ -126,7 +126,7 @@
     4: {
       id: 'clue_4',
       title: '線索四：醫生先生',
-      sceneLabel: '深夜・圖書室燭火',
+      sceneLabel: '深夜・大廳燭火',
       beats: [
         { speaker: '旁白', text: '高桌上擱著那副皮革鳥嘴面具。燭火微微搖曳，在滿牆舊書脊間拉出細長暗影。', expr: 'neutral' },
         { speaker: '你', text: '第一晚妳戴的那副鳥嘴面具……是那位醫生先生留下的吧？', expr: 'neutral' },
@@ -147,7 +147,7 @@
     5: {
       id: 'clue_5',
       title: '線索五：資質',
-      sceneLabel: '深夜・熄火長廊',
+      sceneLabel: '深夜・微暗爐火',
       beats: [
         { speaker: '旁白', text: '燭火低垂，暗紅月光斜灑進屋內。莉莉絲望著火光，單薄的肩膀微微繃緊。', expr: 'bored' },
         { speaker: '莉莉絲', text: '五十年的歲月，對人類來說已經快走到盡頭。看著他眼角生出皺紋，我第一次感到害怕。', expr: 'neutral' },
@@ -169,9 +169,9 @@
     6: {
       id: 'clue_6',
       title: '線索六：斗篷怪客',
-      sceneLabel: '深夜・敞開的囚室',
+      sceneLabel: '深夜・散去的陰影',
       beats: [
-        { speaker: '旁白', text: '囚室鐵欄的門栓已經鬆開。莉莉絲坐在白色搖椅旁，靜靜望著你。', expr: 'neutral' },
+        { speaker: '旁白', text: '橫亙在大廳中央的暗影鐵欄徹底消散。莉莉絲坐回扶手椅裡，褪去了所有劍拔弩張，靜靜望著你。', expr: 'neutral' },
         { speaker: '莉莉絲', text: '從醫生離開那天起，我就發誓再也不對人類敞開心房。童話裡根本沒有王子。', expr: 'bored' },
         { speaker: '莉莉絲', text: '很可笑吧？他留下的陰影太深，害我從此再也喝不下人血，只要看見人類屍體，指尖就會止不住發抖。', expr: 'moved' },
         { speaker: '你', text: '所以後面這些年，妳才穿著厚重斗篷、戴上他的鳥嘴面具去鎮上採買？', expr: 'neutral' },
@@ -179,34 +179,47 @@
         { speaker: '莉莉絲', text: '久而久之，鎮上開始流傳鳥嘴怪客的傳說。……我以為餘生就會這樣一個人慢慢腐爛下去。', expr: 'moved' },
         { speaker: '旁白', text: '她抬起頭，紅眸直直映出你的影子。', expr: 'moved' },
         { speaker: '莉莉絲', text: '直到那天，你在古堡門口倒下。', expr: 'moved' },
-        { speaker: '莉莉絲', text: '說書人……你不會也像那個醫生一樣，等聽完我的秘密，就轉身把我丟回一個人，對吧？', expr: 'moved' }
+        { speaker: '莉莉絲', text: '說書人……你不會也像那個醫生一樣，等聽完我的秘密，就轉身把我丟回一個人，對吧？', expr: 'moved' },
+        { speaker: '旁白', text: '就在話音落下的那一秒，壁爐裡原本平穩的火苗驟然縮成幽紫，整座大廳的石磚底下傳來一聲極輕卻沉重的低鳴。', expr: 'neutral' },
+        { speaker: '旁白', text: '高窗之外翻湧的濃霧深處，彷彿有一雙冰冷而充滿惡意的赤紅眼眸一閃而過。莉莉絲的指尖下意識收緊了一瞬。', expr: 'bored' },
+        { speaker: '莉莉絲', text: '……沒事，只是外頭起風了。快回房休息吧，明晚……我想換一件衣服見你。', expr: 'neutral' }
       ]
     },
     7: {
       id: 'clue_7',
-      title: '線索七：德古拉',
-      sceneLabel: '深夜・震動的織夢室',
+      title: '線索七：門外的紅瞳・德古拉',
+      sceneLabel: '深夜・崩裂的大廳',
       beats: [
-        { speaker: '旁白', text: '石牆背後的金屬管線突然發出低鳴，空氣像玻璃般裂開細紋。', expr: 'bored' },
-        { speaker: '莉莉絲', text: '城堡撐不住了……趁現在還來得及，我想親口告訴你最開始的那一夜。', expr: 'moved' },
-        { speaker: '莉莉絲', text: '兩百年前，貪戀我外貌的德古拉潛進房間咬了我。銀器逼退了他，我的人生卻從那一晚徹底毀了。', expr: 'bored' },
-        { speaker: '莉莉絲', text: '見不得光、永遠覺得自己髒掉了……不管逃進多高的高塔，那個陰影一直都在門外盯著我。', expr: 'bored' },
-        { speaker: '旁白', text: '話音剛落，整座城堡的陰影翻湧凝結，冰冷刺耳的嘲笑從四面八方壓了下來！', expr: 'bored' },
-        { speaker: '旁白', text: '她主動跨前一步，伸手緊緊握住你的袖口。', expr: 'moved' },
-        { speaker: '莉莉絲', text: '別放開手——這一次，陪我一起擋下他！', expr: 'moved' }
+        { speaker: '旁白', text: '今晚最後一個故事剛落音，壁爐裡燃燒的火苗卻沒有如常搖曳，反而驟然縮成一簇蒼白冷火，大廳溫度瞬間驟降。', expr: 'neutral', cgFile: 'cg-clue7-wall-crack.webp' },
+        { speaker: '旁白', text: '轟隆——腳底石磚發出一陣沉悶震顫。你回頭望去，熟悉的大廳石壁正一道道龜裂開來，裂縫背後露出的竟不是磚石，而是閃爍著微弱青光的冰冷金屬管線。', expr: 'bored', cgFile: 'cg-clue7-wall-crack.webp' },
+        { speaker: '你', text: '大廳的牆壁在剝落……那些發光的管線是什麼？莉莉絲，妳還好嗎？', expr: 'bored', cgFile: 'cg-clue7-wall-crack.webp' },
+        { speaker: '旁白', text: '穿著純白婚紗的她沒有回答，只是死死抱住自己發抖的雙肩，視線驚恐地釘在裂縫滲出的那縷漆黑霧氣上。', expr: 'bored', cgFile: 'cg-clue7-wall-crack.webp' },
+        { speaker: '莉莉絲', text: '……他還是找過來了。城堡快撐不住了……趁我還能開口，我想親口告訴你最開始的那一夜。', expr: 'moved', cgFile: 'clue-07-dracula-past.webp' },
+        { speaker: '莉莉絲', text: '兩百年前的那個暴雨夜，我還只是個無憂無慮的普通女孩。直到那個男人無聲無息地推開我反鎖的房門——', expr: 'bored', cgFile: 'clue-07-dracula-past.webp' },
+        { speaker: '莉莉絲', text: '德古拉。他披著漆黑披風，身上帶著冰冷的鐵鏽與壓碎玫瑰的氣味，用那雙像看獵物一樣的紅眼睛盯著我笑。', expr: 'bored', cgFile: 'clue-07-dracula-past.webp' },
+        { speaker: '莉莉絲', text: '我喊不出聲、動不了，尖牙刺進脖頸的那一瞬間，我感覺整個人從裡到外都被徹底弄髒了。', expr: 'bored', cgFile: 'clue-07-dracula-past.webp' },
+        { speaker: '莉莉絲', text: '家人拿銀器逼退了他，可我的人生從那一晚起就徹底停住了。見不得光、害怕每個靠過來的人……不管我把門鎖上幾道，那個聲音一直都在門外笑我。', expr: 'bored', cgFile: 'clue-07-dracula-past.webp' },
+        { speaker: '旁白', text: '話音未落——啪、啪、啪！壁爐台上燃燒了七個夜晚的四根白蠟燭，竟在同一秒被一陣刺骨陰風全數吹熄！', expr: 'bored', cgFile: 'cg-clue7-dracula-omen.webp', cgFallback: 'clue-07-dracula-past.webp' },
+        { speaker: '旁白', text: '高窗外原本澄白的月亮瞬間染成駭人的血紅，一對遮蔽整片夜空的漆黑巨翼緩緩展開，黑霧如潮水般從門縫與牆裂湧進整座大廳！', expr: 'bored', cgFile: 'cg-clue7-dracula-omen.webp', cgFallback: 'clue-07-dracula-past.webp' },
+        { speaker: '心魔・德古拉', text: '……躲在童話與高牆裡兩百年，妳真以為聽幾個溫柔故事，就能假裝那一晚從沒發生過嗎？', expr: 'bored', cgFile: 'cg-clue7-dracula-omen.webp', cgFallback: 'clue-07-dracula-past.webp' },
+        { speaker: '心魔・德古拉', text: '看看妳身上的白裙吧——多麼可笑的偽裝。門外沒有陽光，妳註定只能爛在這片黑夜裡！', expr: 'bored', cgFile: 'cg-clue7-dracula-omen.webp', cgFallback: 'clue-07-dracula-past.webp' },
+        { speaker: '旁白', text: '尖銳的嘲笑震得石壁碎屑簌簌落下。莉莉絲臉色慘白，彷彿又被拖回兩百年前那個無助的雨夜，下意識往扶手椅深處縮去。', expr: 'bored', cgFile: 'cg-clue7-hand-hold.webp' },
+        { speaker: '你', text: '別怕。這一次，妳不再是一個人面對那扇門。', expr: 'moved', cgFile: 'cg-clue7-hand-hold.webp' },
+        { speaker: '旁白', text: '你沒有退後，反而向前跨出一步擋在她身前，向她伸出手。莉莉絲怔了一瞬，隨即深吸一口氣站起身，指尖緊緊握住你的袖口。', expr: 'moved', cgFile: 'cg-clue7-hand-hold.webp' },
+        { speaker: '莉莉絲', text: '嗯……別放開手。說書人，這一次，陪我一起把他從這裡趕出去！', expr: 'moved', cgFile: 'cg-clue7-hand-hold.webp' }
       ]
     },
     8: {
       id: 'clue_8',
       title: '線索八：治療手冊',
-      sceneLabel: '戰後・兩人舞會',
+      sceneLabel: '戰後・月光大廳',
       beats: [
-        { speaker: '旁白', text: '最後一段故事落地，盤踞兩百年的漆黑霧影終於徹底瓦解。', expr: 'happy' },
-        { speaker: '莉莉絲', text: '……我們真的贏了。已經沒有任何東西能再關住我了。', expr: 'happy' },
-        { speaker: '旁白', text: '沒有賓客也沒有樂隊，你向她伸出手，兩人在銀白月光與紅花瓣下跳了一支安靜的圓舞曲。', expr: 'happy' },
-        { speaker: '旁白', text: '舞步停歇後，她帶著久違的安穩笑意回房歇息，輕聲約好明晚再見。空曠的舞會廳只剩下你一個人。', expr: 'neutral' },
+        { speaker: '旁白', text: '最後一段故事落地，盤踞兩百年的漆黑霧影終於徹底瓦解。', expr: 'happy', cgFile: 'clue-08-waltz.webp' },
+        { speaker: '莉莉絲', text: '……我們真的贏了。已經沒有任何東西能再關住我了。', expr: 'happy', cgFile: 'clue-08-waltz.webp' },
+        { speaker: '旁白', text: '沒有賓客也沒有樂隊，你向她伸出手，兩人在銀白月光灑滿的大廳紅毯上跳了一支安靜的圓舞曲。', expr: 'happy', cgFile: 'clue-08-waltz.webp' },
+        { speaker: '旁白', text: '舞步停歇後，她帶著久違的安穩笑意回房歇息，輕聲約好明晚再見。空曠的大廳只剩下你一個人。', expr: 'neutral' },
         { speaker: '旁白', text: '屋內的燭火不知何時變得格外安靜。高窗外吹進一縷不像古堡該有的微風，帶著淡淡的清晨氣息。', expr: 'neutral' },
-        { speaker: '旁白', text: '你在舞會廳角落拾起一本格格不入的白色活頁本——封面上印著《治療手冊》，紙頁有些泛白，握在手裡卻沉得發冷。', expr: 'neutral' },
+        { speaker: '旁白', text: '你在大廳壁爐旁的角落拾起一本格格不入的白色活頁本——封面上印著《治療手冊》，紙頁有些泛白，握在手裡卻沉得發冷。', expr: 'neutral' },
         { speaker: '旁白', text: '記憶並沒有一口氣全數歸位，可指腹摩挲過紙緣的瞬間，一股說不出的預感緩緩壓上心頭——', expr: 'neutral' },
         { speaker: '旁白', text: '明天，也許就是在這座古堡裡的最後一晚了。', expr: 'neutral' },
         { speaker: '你', text: '明天過後……就再也見不到莉莉絲了吧。', expr: 'neutral' },
@@ -415,7 +428,7 @@
   const BOSS_DRACULA = {
     name: '最終心魔・德古拉',
     sceneKey: 'chamber',
-    sceneName: '崩裂的織夢室',
+    sceneName: '崩裂的古堡大廳',
     mood: '溫暖',
     req: 5,
     hand: 10,

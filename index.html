@@ -364,12 +364,14 @@
     </div>
   </div>
 
-  <!-- 5B. 防呆二次確認視窗（提早結束講述確認，避免誤觸） -->
+  <!-- 5B. 防呆二次確認視窗（提早結束講述確認＆使用遺留物前能力說明確認） -->
   <div id="overlay-confirm" class="hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
     <div id="confirm-card" class="confirm-card">
       <div id="confirm-kicker" class="confirm-kicker">CONFIRM · 確認操作</div>
+      <div id="confirm-icon" class="confirm-icon hidden"></div>
       <h2 id="confirm-title" class="confirm-title">確定要結束講述嗎？</h2>
       <p id="confirm-desc" class="confirm-desc"></p>
+      <p id="confirm-flavor" class="confirm-flavor hidden"></p>
       <div class="confirm-actions">
         <button id="btn-confirm-cancel" class="primary-action-btn" type="button">先繼續講故事</button>
         <button id="btn-confirm-ok" class="secondary-action-btn confirm-danger-btn" type="button">確定結束結算</button>
@@ -486,21 +488,33 @@
     <button id="btn-close-trailer" class="cinema-skip-btn" type="button">關閉預告 ✕</button>
   </div>
 
-  <!-- 6G. 說書人的每日筆記本（每夜開始前回顧經歷＋隨時翻閱已蒐集遺留物與探索物品） -->
+  <!-- 6G. 說書人的每日筆記本（每晚入夢前記錄經歷＋實體雙頁翻頁質感＋隨時翻閱已蒐集遺留物與探索物品） -->
   <div id="overlay-notebook" class="hidden" role="dialog" aria-modal="true" aria-labelledby="notebook-title">
-    <div class="notebook-shell">
-      <header class="notebook-header">
+    <div class="notebook-book-wrap">
+      <div class="notebook-top-bar">
         <div class="notebook-head-left">
-          <div id="notebook-kicker" class="notebook-kicker">NOTEBOOK · 說書人的筆記本</div>
+          <div id="notebook-kicker" class="notebook-kicker">NOTEBOOK · 說書人的手記</div>
           <h2 id="notebook-title" class="notebook-title">古堡日誌與拾獲物品</h2>
         </div>
+        <nav class="notebook-ribbon-tabs" aria-label="筆記本分頁">
+          <button id="notebook-tab-journal" class="nb-ribbon-tab active" type="button" data-nbtab="journal">每日紀錄</button>
+          <button id="notebook-tab-items" class="nb-ribbon-tab" type="button" data-nbtab="items">遺留物與物品</button>
+        </nav>
         <button id="btn-notebook-close" class="hud-btn" type="button">關閉 ✕</button>
-      </header>
-      <nav class="notebook-tabs" aria-label="筆記本分頁">
-        <button id="notebook-tab-journal" class="tab-btn active" type="button" data-nbtab="journal">每日紀錄</button>
-        <button id="notebook-tab-items" class="tab-btn" type="button" data-nbtab="items">遺留物與物品</button>
-      </nav>
-      <div id="notebook-body" class="notebook-body"></div>
+      </div>
+      <div id="notebook-book" class="notebook-book">
+        <div class="notebook-cover-rim">
+          <div class="notebook-spread">
+            <div id="notebook-page-left" class="notebook-page notebook-page-left"></div>
+            <div class="notebook-spine" aria-hidden="true">
+              <span class="notebook-bookmark-ribbon"></span>
+            </div>
+            <div id="notebook-page-right" class="notebook-page notebook-page-right"></div>
+            <div id="notebook-flip-leaf" class="notebook-flip-leaf" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+      <div id="notebook-body" class="hidden" aria-hidden="true"></div>
       <footer id="notebook-footer" class="notebook-footer"></footer>
     </div>
   </div>
