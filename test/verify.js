@@ -946,17 +946,25 @@ function runBrowserScriptParseAndDomCheck() {
   assert.strictEqual(app.el.btnStart.disabled, true, 'Locked title must disable START');
   app.engine.continueFromNight6Meta();
 
-  // 4) BOSS Dracula battle (5-segment HP bar draining 1 per winning story + Wings defeat)
+  // 4) BOSS Dracula battle (5-segment HP bar + 4 Dracula-on-throne differential sprites + Wings defeat)
   app.engine.startBossBattle({ skipIntro: true });
-  app.renderCurrentPhase(); // boss_pre -> HP 5/5
+  app.renderCurrentPhase(); // boss_pre -> HP 5/5 + boss-dracula-tense.webp
   assert.strictEqual(app.el.hudSatLabel.textContent, '心魔血量', 'Boss HUD label must switch to 心魔血量');
   assert.strictEqual(app.el.hudProgress.classList.contains('is-boss-hp'), true, 'Boss progress bar must use HP bar mode');
   assert.ok(app.el.hudProgress.innerHTML.includes('aria-valuenow="5"') && app.el.hudProgress.innerHTML.includes('5 / 5'), 'Boss starts at full 5/5 HP');
+  assert.strictEqual(app.lastBossCg, 'boss-dracula-tense.webp', 'Boss pre-turn must show boss-dracula-tense.webp');
   app.engine.scorePile = [{ suit: '溫暖', v: 8 }, { suit: '浪漫', v: 7 }]; // 2 winning stories -> 3/5 HP remaining!
+  app.engine.expr = 'moved';
   app.renderCurrentPhase();
   assert.ok(app.el.hudProgress.innerHTML.includes('aria-valuenow="3"') && app.el.hudProgress.innerHTML.includes('3 / 5'), '2 winning stories must deduct 2 Boss HP segments (3 / 5 remaining)');
+  assert.strictEqual(app.lastBossCg, 'boss-dracula-hit.webp', 'Boss winning hit must switch to boss-dracula-hit.webp');
   app.engine.revealMood();
-  app.renderCurrentPhase(); // boss_respond
+  app.engine.expr = 'bored';
+  app.renderCurrentPhase(); // boss_respond / pressure
+  assert.strictEqual(app.lastBossCg, 'boss-dracula-pressure.webp', 'Boss defeat/high threat must switch to boss-dracula-pressure.webp');
+  app.engine.phase = 'boss_clear';
+  app.renderCurrentPhase();
+  assert.strictEqual(app.lastBossCg, 'boss-dracula-break.webp', 'Boss clear must switch to boss-dracula-break.webp');
   app.engine.scorePile = [];
   app.engine.endBossBattle();
   app.renderBadEnd(app.engine.getSnapshot()); // end_wings
@@ -1230,6 +1238,10 @@ function runServerProbe() {
           ['/assets/prop-torn-invitation-letter.png', 200],
           ['/assets/bg-escape-castle.webp', 200],
           ['/assets/overlay-boss-dracula.png', 200],
+          ['/assets/boss-dracula-tense.webp', 200],
+          ['/assets/boss-dracula-hit.webp', 200],
+          ['/assets/boss-dracula-pressure.webp', 200],
+          ['/assets/boss-dracula-break.webp', 200],
           ['/assets/dream-01.webp', 200],
           ['/assets/dream-02.webp', 200],
           ['/assets/dream-03.webp', 200],

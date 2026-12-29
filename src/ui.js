@@ -1496,20 +1496,33 @@
       const clue = snap.activeClue;
       let activeNightCg = (snap.phase === 'prologue_unmask' || snap.phase === 'clue') ? snap.activeCgFile : null;
       let activeNightCgFallback = (snap.phase === 'prologue_unmask' || snap.phase === 'clue') ? snap.activeCgFallback : null;
+      let bossFxMode = null;
       if (isBoss) {
+        this.preloadBossSprites();
+        const highThreatAttack =
+          (snap.phase === 'boss_respond' || snap.phase === 'skill_check') &&
+          snap.statement &&
+          snap.statement.v >= 7;
         if (snap.phase === 'boss_clear') {
           activeNightCg = 'boss-dracula-break.webp';
           activeNightCgFallback = 'boss-dracula-hit.webp';
+          if (this.lastBossCg !== activeNightCg) bossFxMode = 'break';
         } else if (snap.expr === 'moved' || snap.expr === 'happy') {
           activeNightCg = 'boss-dracula-hit.webp';
           activeNightCgFallback = 'boss-dracula-tense.webp';
-        } else if (snap.expr === 'bored') {
+          if (snap.scoreCount > this.prevScoreCount) bossFxMode = 'hit';
+        } else if (snap.expr === 'bored' || highThreatAttack) {
           activeNightCg = 'boss-dracula-pressure.webp';
           activeNightCgFallback = 'boss-dracula-tense.webp';
+          if (this.lastBossCg !== activeNightCg) bossFxMode = 'pressure';
         } else {
           activeNightCg = 'boss-dracula-tense.webp';
           activeNightCgFallback = null;
         }
+        this.lastBossCg = activeNightCg;
+      } else {
+        this.lastBossCg = null;
+        this.el.screenNight.classList.remove('boss-mode');
       }
       const cgWillShow = Boolean(
         activeNightCg &&
@@ -1666,8 +1679,11 @@
       // 規則與紀錄抽屜
       this.renderRulesDrawer(snap);
 
-      // 關鍵劇情與序章揭面專屬插圖槽（雙緩衝零閃爍＋支援差分圖自動退回母圖）
+      // 關鍵劇情、序章揭面與魔王戰四差分專屬插圖槽（雙緩衝零閃爍＋支援差分圖自動退回母圖）
       this.renderOptionalStoryCg(this.el.nightStoryCg, activeNightCg, activeNightCgFallback);
+      if (bossFxMode) {
+        this.triggerBossStageFx(bossFxMode);
+      }
 
       // 對話框名字牌（依角色分色）與你剛說出的引言（無上下引號）
       this.applySpeakerStyle(this.el.dialogueSpeaker, this.el.dialogueText, snap.currentSpeaker || '莉莉絲');
@@ -3210,6 +3226,26 @@
       containerEl._cgFront = 0;
       containerEl._cgCurrent = '';
       return containerEl._cgSlots;
+    }
+
+    preloadBossSprites() {
+      if (this._bossPreloaded || typeof Image !== 'function') return;
+      this._bossPreloaded = true;
+      ['boss-dracula-tense.webp', 'boss-dracula-hit.webp', 'boss-dracula-pressure.webp', 'boss-dracula-break.webp'].forEach(f => {
+        const im = new Image();
+        im.decoding = 'async';
+        im.src = `./assets/${f}`;
+      });
+    }
+
+    triggerBossStageFx(mode) {
+      const wrap = this.el.nightStoryCg;
+      if (!wrap) return;
+      wrap.classList.remove('boss-fx-hit', 'boss-fx-pressure', 'boss-fx-break');
+      void wrap.offsetWidth;
+      if (mode === 'hit') wrap.classList.add('boss-fx-hit');
+      else if (mode === 'pressure') wrap.classList.add('boss-fx-pressure');
+      else if (mode === 'break') wrap.classList.add('boss-fx-break');
     }
 
     renderOptionalStoryCg(containerEl, cgFile, fallbackCgFile = null) {
