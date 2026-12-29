@@ -118,35 +118,39 @@
     }
 
     startBgmTrack(stageKey) {
-      const src = AudioEngine.BGM_TRACKS[stageKey];
-      if (!src || this.bgmMissing.has(stageKey) || typeof global.Audio !== 'function') return;
-      if (this.activeBgmEl && this.activeBgmEl.dataset && this.activeBgmEl.dataset.stage === stageKey) {
-        if (this.activeBgmEl.paused) {
-          const p = this.activeBgmEl.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
+      try {
+        const src = AudioEngine.BGM_TRACKS[stageKey];
+        if (!src || this.bgmMissing.has(stageKey) || typeof global.Audio !== 'function') return;
+        if (this.activeBgmEl && this.activeBgmEl._bgmStage === stageKey) {
+          if (this.activeBgmEl.paused) {
+            const p = this.activeBgmEl.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+          return;
         }
-        return;
+        if (this.activeBgmEl) {
+          try { this.activeBgmEl.pause(); } catch (e) {}
+          this.activeBgmEl = null;
+        }
+        let el = this.bgmAudioMap.get(stageKey);
+        if (!el) {
+          el = new global.Audio(src);
+          el.loop = true;
+          el.preload = 'none';
+          el._bgmStage = stageKey;
+          el.addEventListener('error', () => {
+            this.bgmMissing.add(stageKey);
+            if (this.activeBgmEl === el) this.activeBgmEl = null;
+          });
+          this.bgmAudioMap.set(stageKey, el);
+        }
+        el.volume = Math.max(0, Math.min(1, this.bgmVolume * 0.72));
+        this.activeBgmEl = el;
+        const p = el.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {
+        // 外部 BGM 檔尚未放入或瀏覽器限制播放時靜默降級，絕不中斷主畫面渲染
       }
-      if (this.activeBgmEl) {
-        try { this.activeBgmEl.pause(); } catch (e) {}
-        this.activeBgmEl = null;
-      }
-      let el = this.bgmAudioMap.get(stageKey);
-      if (!el) {
-        el = new global.Audio(src);
-        el.loop = true;
-        el.preload = 'none';
-        el.dataset = el.dataset || { stage: stageKey };
-        el.addEventListener('error', () => {
-          this.bgmMissing.add(stageKey);
-          if (this.activeBgmEl === el) this.activeBgmEl = null;
-        });
-        this.bgmAudioMap.set(stageKey, el);
-      }
-      el.volume = Math.max(0, Math.min(1, this.bgmVolume * 0.72));
-      this.activeBgmEl = el;
-      const p = el.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
     }
 
     setAmbientMode(mode) {

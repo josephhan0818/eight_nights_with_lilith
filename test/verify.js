@@ -1041,8 +1041,21 @@ function runBrowserScriptParseAndDomCheck() {
   app.renderNotebookBody();
   app.closeNotebook();
   assert.strictEqual(app.el.overlayNotebook.classList.contains('hidden'), true, 'Notebook modal must close cleanly');
-  // Verify 4-stage BGM switcher runs safely without errors
+  // Verify 4-stage BGM switcher runs safely WITH real HTMLAudioElement semantics (read-only dataset getter + unlocked audio!)
+  sandbox.Audio = function MockHTMLAudioElement(src) {
+    this.src = src;
+    this.loop = false;
+    this.preload = '';
+    this.paused = true;
+    this.volume = 1;
+    Object.defineProperty(this, 'dataset', { get: () => ({}), configurable: true });
+    this.addEventListener = () => {};
+    this.play = () => { this.paused = false; return Promise.resolve(); };
+    this.pause = () => { this.paused = true; };
+  };
+  app.audio.unlocked = true;
   ['stage1', 'stage2', 'stage3', 'stage4', 'silent'].forEach(st => app.audio.setBgmStage(st));
+  app.audio.unlocked = false;
   // Verify clicking a usable relic on left #skill-rail opens confirmation modal with ability + flavor instead of firing immediately!
   app.engine.startNewGame({ skipPrologue: true, allSkillsMode: true });
   app.engine.startNight(3, { skipIntro: true });
