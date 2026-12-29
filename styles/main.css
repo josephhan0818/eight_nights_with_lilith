@@ -7013,6 +7013,87 @@ button:disabled {
   white-space: nowrap;
 }
 
+/* 魔王戰專用：心魔 5 格扣血式血量條（TRIGGER 平塗斜切風，每贏 1 個故事扣 1 格） */
+.hud-sat-label.is-boss-hp {
+  color: #ff6b72;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-shadow: 1px 1px 0 #0a080c;
+}
+
+.hud-progress.is-boss-hp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.boss-hp-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  background: #0a080c;
+  border: 2px solid #d91e18;
+  box-shadow: 3px 3px 0 #050308;
+  transform: skewX(-12deg);
+}
+
+.boss-hp-seg {
+  display: inline-block;
+  width: 24px;
+  height: 13px;
+  background: #22142b;
+  border: 1px solid rgba(242, 239, 233, 0.22);
+  transition: background 0.18s ease, transform 0.18s ease, opacity 0.2s ease;
+}
+
+.boss-hp-seg.alive {
+  background: linear-gradient(180deg, #ff3842 0%, #d91e18 65%, #9c0d12 100%);
+  border-color: #ffd5d8;
+  box-shadow: 0 0 6px rgba(217, 30, 24, 0.55);
+}
+
+.boss-hp-seg.drained {
+  background: #170e1f;
+  border-color: rgba(140, 118, 158, 0.28);
+  opacity: 0.55;
+}
+
+.boss-hp-seg.just-hit {
+  animation: bossHpCrack 0.45s ease-out forwards;
+}
+
+@keyframes bossHpCrack {
+  0% { background: #ffffff; transform: scaleY(1.38); opacity: 1; }
+  45% { background: #38e8ff; transform: scaleY(0.85); opacity: 0.9; }
+  100% { background: #170e1f; transform: scaleY(1); opacity: 0.55; }
+}
+
+.boss-hp-num {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffe3e6;
+  text-shadow: 1px 1px 0 #0a080c;
+  white-space: nowrap;
+}
+
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 960px) and (pointer: coarse) {
+  .boss-hp-bar {
+    gap: 3px;
+    padding: 3px 5px;
+  }
+  .boss-hp-seg {
+    width: 16px;
+    height: 10px;
+  }
+  .boss-hp-num {
+    font-size: 11px;
+  }
+}
+
 .nb-detail-name {
   margin: 0;
   padding: 0;

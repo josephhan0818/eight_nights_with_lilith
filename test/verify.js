@@ -946,9 +946,15 @@ function runBrowserScriptParseAndDomCheck() {
   assert.strictEqual(app.el.btnStart.disabled, true, 'Locked title must disable START');
   app.engine.continueFromNight6Meta();
 
-  // 4) BOSS Dracula battle & Wings defeat
+  // 4) BOSS Dracula battle (5-segment HP bar draining 1 per winning story + Wings defeat)
   app.engine.startBossBattle({ skipIntro: true });
-  app.renderCurrentPhase(); // boss_pre
+  app.renderCurrentPhase(); // boss_pre -> HP 5/5
+  assert.strictEqual(app.el.hudSatLabel.textContent, '心魔血量', 'Boss HUD label must switch to 心魔血量');
+  assert.strictEqual(app.el.hudProgress.classList.contains('is-boss-hp'), true, 'Boss progress bar must use HP bar mode');
+  assert.ok(app.el.hudProgress.innerHTML.includes('aria-valuenow="5"') && app.el.hudProgress.innerHTML.includes('5 / 5'), 'Boss starts at full 5/5 HP');
+  app.engine.scorePile = [{ suit: '溫暖', v: 8 }, { suit: '浪漫', v: 7 }]; // 2 winning stories -> 3/5 HP remaining!
+  app.renderCurrentPhase();
+  assert.ok(app.el.hudProgress.innerHTML.includes('aria-valuenow="3"') && app.el.hudProgress.innerHTML.includes('3 / 5'), '2 winning stories must deduct 2 Boss HP segments (3 / 5 remaining)');
   app.engine.revealMood();
   app.renderCurrentPhase(); // boss_respond
   app.engine.scorePile = [];

@@ -114,6 +114,7 @@
         hudSceneSub: $('hud-scene-sub'),
         hudTotalRose: $('hud-total-rose'),
         hudHeartVal: $('hud-heart-val'),
+        hudSatLabel: $('hud-sat-label'),
         hudProgress: $('hud-progress'),
         hudThemeBadge: $('hud-theme-badge'),
         hudThemeKicker: $('hud-theme-kicker'),
@@ -1493,8 +1494,23 @@
       const isBoss = snap.isBoss;
       const isClue = snap.phase === 'clue';
       const clue = snap.activeClue;
-      const activeNightCg = (snap.phase === 'prologue_unmask' || snap.phase === 'clue') ? snap.activeCgFile : null;
-      const activeNightCgFallback = (snap.phase === 'prologue_unmask' || snap.phase === 'clue') ? snap.activeCgFallback : null;
+      let activeNightCg = (snap.phase === 'prologue_unmask' || snap.phase === 'clue') ? snap.activeCgFile : null;
+      let activeNightCgFallback = (snap.phase === 'prologue_unmask' || snap.phase === 'clue') ? snap.activeCgFallback : null;
+      if (isBoss) {
+        if (snap.phase === 'boss_clear') {
+          activeNightCg = 'boss-dracula-break.webp';
+          activeNightCgFallback = 'boss-dracula-hit.webp';
+        } else if (snap.expr === 'moved' || snap.expr === 'happy') {
+          activeNightCg = 'boss-dracula-hit.webp';
+          activeNightCgFallback = 'boss-dracula-tense.webp';
+        } else if (snap.expr === 'bored') {
+          activeNightCg = 'boss-dracula-pressure.webp';
+          activeNightCgFallback = 'boss-dracula-tense.webp';
+        } else {
+          activeNightCg = 'boss-dracula-tense.webp';
+          activeNightCgFallback = null;
+        }
+      }
       const cgWillShow = Boolean(
         activeNightCg &&
           (!this.missingCgFiles.has(activeNightCg) ||
@@ -1526,10 +1542,12 @@
         this.audio.setAmbientMode('fireplace');
       } else if (isBoss) {
         this.el.screenNight.classList.add('boss-mode');
-        this.el.nightStageWrap.className = 'scene-chamber mode-boss';
+        this.el.nightStageWrap.className = cgWillShow
+          ? 'scene-chamber mode-boss has-story-cg'
+          : 'scene-chamber mode-boss';
         this.el.nightPrologueMask.classList.add('hidden');
-        this.el.nightBossOverlay.classList.remove('hidden');
-        this.el.nightArchOverlay.innerHTML = SVG.nightOverlaySVG('chamber');
+        this.el.nightBossOverlay.classList.toggle('hidden', cgWillShow);
+        this.el.nightArchOverlay.innerHTML = cgWillShow ? '' : SVG.nightOverlaySVG('chamber');
         this.audio.setAmbientMode('boss');
       } else if (isClue) {
         this.el.nightStageWrap.className = cgWillShow
@@ -1596,24 +1614,41 @@
         this.el.hudThemeBadge.className = 'hud-theme-badge hidden';
       }
 
-      // 本場打動／擊退進度（TRIGGER 平塗極簡剪影愛心）
+      // 本場打動進度（一般夜晚：TRIGGER 平塗極簡剪影愛心；魔王戰：5 格扣血式血量條，成功 1 個故事扣 1 格！）
       const req = snap.activeReq || n.req;
-      const poppedIndex = snap.scoreCount > this.prevScoreCount ? snap.scoreCount - 1 : -1;
-      let pipHtml = '';
-      for (let i = 0; i < req; i++) {
-        const isOn = i < snap.scoreCount;
-        const isPop = i === poppedIndex;
-        if (isBoss) {
-          pipHtml += `<span class="progress-pip boss-pip ${isOn ? 'on' : ''} ${isPop ? 'pop' : ''}" aria-hidden="true">✦</span>`;
-        } else {
+      const scoredNewHit = snap.scoreCount > this.prevScoreCount;
+      const poppedIndex = scoredNewHit ? snap.scoreCount - 1 : -1;
+      if (this.el.hudSatLabel) {
+        this.el.hudSatLabel.textContent = isBoss ? '心魔血量' : '今晚滿意度';
+        this.el.hudSatLabel.classList.toggle('is-boss-hp', Boolean(isBoss));
+      }
+      this.el.hudProgress.classList.toggle('is-boss-hp', Boolean(isBoss));
+      this.el.hudProgress.setAttribute('aria-label', isBoss ? '心魔血量' : '今晚滿意度');
+
+      if (isBoss) {
+        const remainingHp = Math.max(0, req - snap.scoreCount);
+        const justDrainedIndex = scoredNewHit ? remainingHp : -1;
+        let hpHtml = `<div class="boss-hp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${req}" aria-valuenow="${remainingHp}">`;
+        for (let i = 0; i < req; i++) {
+          const alive = i < remainingHp;
+          const justHit = i === justDrainedIndex;
+          hpHtml += `<span class="boss-hp-seg ${alive ? 'alive' : 'drained'} ${justHit ? 'just-hit' : ''}" aria-hidden="true"></span>`;
+        }
+        hpHtml += `</div><span class="boss-hp-num">${remainingHp} / ${req}</span>`;
+        this.el.hudProgress.innerHTML = hpHtml;
+      } else {
+        let pipHtml = '';
+        for (let i = 0; i < req; i++) {
+          const isOn = i < snap.scoreCount;
+          const isPop = i === poppedIndex;
           const heartSrc = isOn ? './assets/ui/ui-heart-filled.webp' : './assets/ui/ui-heart-empty.webp';
           pipHtml += `<span class="progress-pip ui-heart-pip ${isOn ? 'on' : ''} ${isPop ? 'pop' : ''}" aria-hidden="true"><img class="pip-heart-img" src="${heartSrc}" alt=""></span>`;
         }
+        if (snap.scoreCount > req) {
+          pipHtml += `<span class="progress-bonus">+${snap.scoreCount - req}</span>`;
+        }
+        this.el.hudProgress.innerHTML = pipHtml;
       }
-      if (snap.scoreCount > req) {
-        pipHtml += `<span class="progress-bonus">+${snap.scoreCount - req}</span>`;
-      }
-      this.el.hudProgress.innerHTML = pipHtml;
       this.prevScoreCount = snap.scoreCount;
 
       // 左側遺留物列（序章、深夜線索或尚未取得任何遺留物時完全隱藏）
@@ -3201,6 +3236,9 @@
           containerEl.classList.add('hidden');
           if (containerEl === this.el.nightStoryCg) {
             this.el.nightStageWrap.classList.remove('has-story-cg');
+            if (this.engine && this.engine.isBoss && this.el.nightBossOverlay) {
+              this.el.nightBossOverlay.classList.remove('hidden');
+            }
           }
           return;
         }
@@ -3252,7 +3290,9 @@
           settled = true;
 
           const prevFile = containerEl._cgCurrent || '';
-          const instantSwap = PIXEL_ALIGNED_PAIRS.has(`${prevFile}|${fileName}`);
+          const instantSwap =
+            PIXEL_ALIGNED_PAIRS.has(`${prevFile}|${fileName}`) ||
+            (prevFile.startsWith('boss-dracula-') && fileName.startsWith('boss-dracula-'));
           containerEl._cgCurrent = fileName;
           containerEl._cgFront = backIdx;
           containerEl.classList.remove('hidden');
@@ -3298,6 +3338,9 @@
           containerEl.classList.add('hidden');
           if (containerEl === this.el.nightStoryCg) {
             this.el.nightStageWrap.classList.remove('has-story-cg');
+            if (this.engine && this.engine.isBoss && this.el.nightBossOverlay) {
+              this.el.nightBossOverlay.classList.remove('hidden');
+            }
           }
         };
 
