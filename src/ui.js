@@ -370,7 +370,6 @@
         './assets/cg-prologue-beakmask.webp',
         './assets/cg-prologue-maskoff.webp',
         './assets/cg-prologue-shy.webp',
-        './assets/clue-01-window.webp',
         './assets/clue-04-doctor.webp',
         './assets/clue-05-doctor-end.webp',
         './assets/clue-07-dracula-past.webp',
@@ -3290,7 +3289,6 @@
         'cg-prologue-shy.webp'
       ]);
       const TRIM_BOTTOM_CGS = new Set([
-        'clue-01-window.webp',
         'clue-04-doctor.webp',
         'clue-08-waltz.webp'
       ]);

@@ -3259,43 +3259,39 @@ button:disabled {
   transform-origin: 50% 6%;
 }
 
-/* 魔王戰四連同構圖差分圖：鎖定正中 50% 50% 與大廳原舞台 1:1 對齊＋打擊／威壓／碎裂反饋動效 */
+/* 魔王戰四連同構圖差分圖：鎖定正中 50% 50% 與大廳原舞台 1:1 對齊（零縮放、僅以光影反饋維持畫面穩固） */
 .story-cg-img[data-cg^="boss-dracula-"] {
   object-position: 50% 50%;
 }
 
 #night-story-cg.boss-fx-hit {
-  animation: bossStageHitShake 0.28s cubic-bezier(0.22, 0.9, 0.32, 1);
+  animation: bossStageHitFlash 0.24s ease-out;
 }
 
 #night-story-cg.boss-fx-pressure {
-  animation: bossStagePressure 0.36s ease-out;
+  animation: bossStagePressurePulse 0.3s ease-out;
 }
 
 #night-story-cg.boss-fx-break {
-  animation: bossStageBreak 0.62s ease-out;
+  animation: bossStageBreakFlash 0.52s ease-out;
 }
 
-@keyframes bossStageHitShake {
-  0% { transform: translate(0, 0) scale(1); filter: brightness(1.42) contrast(1.18); }
-  22% { transform: translate(-9px, -3px) scale(1.012); filter: brightness(1.18) contrast(1.08); }
-  48% { transform: translate(7px, 2px) scale(1.008); filter: brightness(1.06); }
-  74% { transform: translate(-4px, 0) scale(1.003); filter: brightness(1); }
-  100% { transform: translate(0, 0) scale(1); filter: none; }
+@keyframes bossStageHitFlash {
+  0% { filter: brightness(1.32) contrast(1.12); }
+  45% { filter: brightness(1.1) contrast(1.04); }
+  100% { filter: none; }
 }
 
-@keyframes bossStagePressure {
-  0% { transform: scale(1); filter: brightness(1); }
-  28% { transform: translateY(5px) scale(1.016); filter: contrast(1.14) saturate(1.18) brightness(0.92); }
-  65% { transform: translateY(-2px) scale(1.006); filter: contrast(1.05); }
-  100% { transform: translateY(0) scale(1); filter: none; }
+@keyframes bossStagePressurePulse {
+  0% { filter: brightness(1); }
+  35% { filter: contrast(1.1) saturate(1.12) brightness(0.92); }
+  100% { filter: none; }
 }
 
-@keyframes bossStageBreak {
-  0% { transform: scale(1.02); filter: brightness(1.9) contrast(1.25); }
-  30% { transform: translate(-6px, 2px) scale(1.01); filter: brightness(1.32); }
-  60% { transform: translate(4px, -1px) scale(1.004); filter: brightness(1.08); }
-  100% { transform: translate(0, 0) scale(1); filter: none; }
+@keyframes bossStageBreakFlash {
+  0% { filter: brightness(1.68) contrast(1.18); }
+  45% { filter: brightness(1.18); }
+  100% { filter: none; }
 }
 
 /* 調和夢境四純黑白插圖為冷灰藍平塗色溫，與 dream-01..06 視覺統一 */

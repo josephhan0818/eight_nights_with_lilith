@@ -68,6 +68,10 @@ function runLogicTests() {
   });
   const continuityBlob = JSON.stringify(worldData.NIGHTS) + JSON.stringify(worldData.JOURNAL_ENTRIES) + JSON.stringify(storyEvents.CLUES);
   assert.ok(!/城堡真正的中心|踏上塔頂露台|餐廳長桌|圖書室裡|寬闊的舞會廳/.test(continuityBlob), 'Storytelling nights/clues/journal must stay inside the same fireplace hall without moving rooms');
+  // Verify Clue 1 uses black cloak encounter (NO white nightgown CG)
+  const clue1Blob = JSON.stringify(storyEvents.CLUES[1]);
+  assert.ok(clue1Blob.includes('黑色長袍') && clue1Blob.includes('巧遇'), 'Clue 1 must feature Lilith in her black cloak encountering protagonist');
+  assert.ok(!/睡衣|clue-01-window/.test(clue1Blob), 'Clue 1 must NOT reference white nightgown or clue-01-window CG');
   // Verify expanded Dracula pre-boss buildup (Clue 6 omen + Clue 7 >= 15 beats)
   assert.ok(storyEvents.CLUES[6].beats.length >= 9, 'Clue 6 must include pre-Dracula crimson-eye window omen');
   assert.ok(storyEvents.CLUES[7].beats.length >= 15, 'Clue 7 must have expanded atmospheric Dracula pre-boss buildup (>= 15 beats)');
