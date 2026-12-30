@@ -4235,7 +4235,7 @@
       body.innerHTML = `
         <div class="tabs-row">
           <button type="button" class="tab-btn ${this.galleryTab === 'endings' ? 'active' : ''}" data-tab="endings">結局花苞 (${meta.unlockedEndings.length}/${WORLD_DATA.GALLERY_ENDINGS.length})</button>
-          <button type="button" class="tab-btn ${this.galleryTab === 'memories' ? 'active' : ''}" data-tab="memories">記憶與夢境側寫 (${meta.discoveredMemories.length}/16)</button>
+          <button type="button" class="tab-btn ${this.galleryTab === 'memories' ? 'active' : ''}" data-tab="memories">記憶與夢境片段 (${meta.discoveredMemories.length}/16)</button>
           <button type="button" class="tab-btn ${this.galleryTab === 'stories' ? 'active' : ''}" data-tab="stories">故事牌圖鑑 (${meta.playedStoryIds.length}/32)</button>
         </div>
         <div id="gallery-content"></div>
@@ -4402,6 +4402,18 @@
               )
               .join('')}
           </div>
+        </div>
+        <div class="config-credits-box">
+          <div class="config-credits-title">音樂版權與授權聲明 · MUSIC CREDITS (CC BY 4.0)</div>
+          <p class="config-credits-list">
+            "Darkest Child"、"Dark Hallway"、"Midnight Tale"、"Halls of the Undead"、"Bittersweet"、"Calmant"、"Oppressive Gloom"、"The Dread"
+          </p>
+          <p class="config-credits-meta">
+            Composer: <b>Kevin MacLeod</b> (<a href="https://incompetech.com/" target="_blank" rel="noopener noreferrer">incompetech.com</a>)<br>
+            Licensed under Creative Commons: By Attribution 4.0 License —
+            <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">creativecommons.org/licenses/by/4.0/</a><br>
+            遊戲內介面音效與壁爐／晨風氛圍音均由程式即時合成（Web Audio API）。
+          </p>
         </div>
       `;
 

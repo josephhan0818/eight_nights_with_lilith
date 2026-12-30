@@ -1,0 +1,44 @@
+================================================================================
+MUSIC & AUDIO CREDITS (COMMERCIAL USE ATTRIBUTION)
+================================================================================
+
+All background music tracks below are used under the Creative Commons
+Attribution 4.0 International License (CC BY 4.0), which permits commercial
+distribution (including Steam, itch.io, web release, streaming, and trailers)
+with proper attribution.
+
+--------------------------------------------------------------------------------
+BACKGROUND MUSIC (8 TRACKS)
+--------------------------------------------------------------------------------
+
+"Darkest Child" — Title Screen Theme (assets/bgm/bgm-title.mp3)
+"Dark Hallway" — Stage 1: Nights 1–2 (assets/bgm/bgm-stage1-danger.mp3)
+"Midnight Tale" — Stage 2: Nights 3–6 (assets/bgm/bgm-stage2-bond.mp3)
+"Halls of the Undead" — Stage 3: Boss Battle (assets/bgm/bgm-stage3-boss.mp3)
+"Bittersweet" — Stage 4: Night 8 & True Endings (assets/bgm/bgm-stage4-farewell.mp3)
+"Calmant" — Dreams 1–6 Shared Theme (assets/bgm/bgm-dream.mp3)
+"Oppressive Gloom" — Bad Endings Theme (assets/bgm/bgm-badend.mp3)
+"The Dread" — Night 6 Exile & Ending 1 Theme (assets/bgm/bgm-day6-abyss.mp3)
+
+Composer: Kevin MacLeod (https://incompetech.com/)
+License: Creative Commons: By Attribution 4.0 License
+         http://creativecommons.org/licenses/by/4.0/
+
+--------------------------------------------------------------------------------
+SOUND EFFECTS & AMBIENCE
+--------------------------------------------------------------------------------
+
+All in-game UI sound effects, fireplace crackle, morning breeze, and transition
+ambience are procedurally synthesized in real time via Web Audio API
+(src/audio.js) — 100% original code, no third-party audio samples.
+
+--------------------------------------------------------------------------------
+STEAM / STORE PAGE READY COPY-PASTE BLOCK
+--------------------------------------------------------------------------------
+
+Music Credits:
+"Darkest Child", "Dark Hallway", "Midnight Tale", "Halls of the Undead",
+"Bittersweet", "Calmant", "Oppressive Gloom", "The Dread"
+Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/

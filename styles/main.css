@@ -7469,3 +7469,45 @@ button:disabled {
   .rvg-primary-btn { padding: 7px 16px; font-size: 13px; }
   .rvg-secondary-btn { padding: 6px 11px; font-size: 11.5px; }
 }
+
+/* 系統設定頁：音樂版權與 CC BY 4.0 商用署名區 */
+.config-credits-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: rgba(20, 11, 34, 0.72);
+  border: 1.5px solid rgba(217, 30, 24, 0.45);
+  border-left: 3.5px solid var(--crimson);
+  font-size: 12px;
+  line-height: 1.65;
+  color: #d6cee2;
+}
+
+.config-credits-title {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--gold);
+  letter-spacing: 0.06em;
+  margin-bottom: 5px;
+}
+
+.config-credits-list {
+  margin: 0 0 6px;
+  color: #f2efe9;
+  font-weight: 600;
+}
+
+.config-credits-meta {
+  margin: 0;
+  color: #b7aac8;
+}
+
+.config-credits-meta a {
+  color: #ff9bb5;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.config-credits-meta a:hover {
+  color: #fff;
+}
