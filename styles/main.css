@@ -7202,3 +7202,270 @@ button:disabled {
     padding: 5px 7px;
   }
 }
+
+/* ==========================================================================
+   21. 去出戲對話計數隱藏 ＋ 一次性全畫面規則標示圖解（TRIGGER 平塗指標風）
+   ========================================================================== */
+.dream-beat-progress,
+.wake-progress {
+  display: none !important;
+}
+
+.dream-card-top:has(.dream-speaker-tag.is-narrator-hidden),
+.wake-card-top:has(.wake-speaker-tag.is-narrator-hidden) {
+  display: none;
+}
+
+.rules-visual-trigger {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 9px 14px;
+  background: var(--crimson);
+  color: #fff6f2;
+  border: 2px solid #0a080c;
+  box-shadow: 3px 3px 0 #0a080c;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.rules-visual-trigger:hover {
+  transform: translate(-1px, -1px);
+  filter: brightness(1.08);
+}
+
+.rules-mini-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.rules-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  background: rgba(43, 11, 71, 0.45);
+  border-left: 3px solid var(--crimson);
+  font-size: 12.5px;
+}
+
+.rm-tag {
+  color: #e8e1f0;
+  font-weight: 700;
+}
+
+.rm-res {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rm-res.win { color: #ff6b8b; }
+.rm-res.tie { color: #38e8ff; }
+.rm-res.trump { color: #f5c249; }
+
+/* 全畫面一次性標示圖解遮罩 */
+.rules-visual-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  pointer-events: auto;
+  overflow: hidden;
+  animation: rvgFadeIn 0.22s ease-out;
+}
+
+@keyframes rvgFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.rvg-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rvg-card {
+  position: absolute;
+  z-index: 2;
+  max-width: min(275px, 34vw);
+  padding: 10px 13px;
+  background: rgba(12, 8, 22, 0.96);
+  border: 2.5px solid #f2efe9;
+  box-shadow: 5px 5px 0 #0a080c;
+  color: #f2efe9;
+  pointer-events: none;
+}
+
+.rvg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.rvg-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 7px;
+  background: #d91e18;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.rvg-title {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #f2efe9;
+  letter-spacing: 0.04em;
+}
+
+.rvg-body {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #d6cee2;
+}
+
+.rvg-body b {
+  color: #fff4ec;
+}
+
+.rvg-card-goal {
+  top: 104px;
+  left: max(18px, 6vw);
+  border-color: #ff4d6d;
+}
+
+.rvg-card-trump {
+  top: 104px;
+  left: min(calc(50% - 120px), 38vw);
+  border-color: #f5c249;
+}
+
+.rvg-card-trump .rvg-num {
+  background: #f5c249;
+  color: #0a080c;
+}
+
+.rvg-card-cue {
+  top: 28%;
+  right: min(286px, 31vw);
+  border-color: #ff4d6d;
+}
+
+.rvg-card-hand {
+  bottom: min(236px, 36vh);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, 84vw);
+  border-color: #38e8ff;
+}
+
+.rvg-card-hand .rvg-num {
+  background: #38e8ff;
+  color: #0a080c;
+}
+
+.rvg-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.rvg-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(43, 11, 71, 0.72);
+  border-left: 3px solid #f2efe9;
+  color: #f2efe9;
+}
+
+.rvg-pill.is-win { border-left-color: #ff4d6d; }
+.rvg-pill.is-tie { border-left-color: #38e8ff; }
+.rvg-pill.is-trump { border-left-color: #f5c249; }
+
+.rvg-bottom-bar {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -18%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.rvg-primary-btn {
+  padding: 11px 26px;
+  background: #d91e18;
+  color: #fffaf6;
+  border: 2.5px solid #f2efe9;
+  box-shadow: 5px 5px 0 #0a080c;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.rvg-primary-btn:hover {
+  transform: translate(-1px, -1px);
+  filter: brightness(1.1);
+}
+
+.rvg-secondary-btn {
+  padding: 10px 16px;
+  background: rgba(18, 12, 30, 0.94);
+  color: #d9cfe6;
+  border: 2px solid #846a9c;
+  box-shadow: 4px 4px 0 #0a080c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.rvg-secondary-btn:hover {
+  border-color: #f2efe9;
+  color: #fff;
+}
+
+@media (orientation: landscape) and (max-height: 540px),
+       (orientation: landscape) and (max-width: 960px) and (pointer: coarse) {
+  .rvg-card {
+    padding: 6px 9px;
+    max-width: min(210px, 31vw);
+  }
+  .rvg-title { font-size: 12px; }
+  .rvg-body { font-size: 11px; line-height: 1.4; }
+  .rvg-card-goal { top: 62px; left: 10px; }
+  .rvg-card-trump { top: 62px; left: 31vw; }
+  .rvg-card-cue { top: 20%; right: min(215px, 28vw); }
+  .rvg-card-hand {
+    bottom: min(145px, 33vh);
+    max-width: min(460px, 84vw);
+  }
+  .rvg-pill { font-size: 10.5px; padding: 3px 6px; }
+  .rvg-bottom-bar { top: 47%; }
+  .rvg-primary-btn { padding: 7px 16px; font-size: 13px; }
+  .rvg-secondary-btn { padding: 6px 11px; font-size: 11.5px; }
+}

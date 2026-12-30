@@ -125,8 +125,19 @@
         btnRules: $('btn-rules'),
         btnToTitle: $('btn-to-title'),
         rulesDrawer: $('rules-drawer'),
+        btnOpenVisualRules: $('btn-open-visual-rules'),
         rulesSkillsList: $('rules-skills-list'),
         rulesLogList: $('rules-log-list'),
+        rulesVisualGuide: $('rules-visual-guide'),
+        rvgSvg: $('rvg-svg'),
+        rvgCardGoal: $('rvg-card-goal'),
+        rvgCardTrump: $('rvg-card-trump'),
+        rvgCardCue: $('rvg-card-cue'),
+        rvgCardHand: $('rvg-card-hand'),
+        rvgGoalTitle: $('rvg-goal-title'),
+        rvgGoalDesc: $('rvg-goal-desc'),
+        btnRvgClose: $('btn-rvg-close'),
+        btnRvgOpenLog: $('btn-rvg-open-log'),
         skillRail: $('skill-rail'),
         nightCueCard: $('night-cue-card'),
         cueCardKicker: $('cue-card-kicker'),
@@ -451,7 +462,7 @@
       if (s === '你') return 'protagonist';
       if (s === '旁白') return 'narrator';
       if (s === '少女（內心）') return 'girl_inner';
-      if (s === '少女') return 'girl';
+      if (s === '少女' || s === '黑髮少女') return 'girl';
       if (s === '？？？' || s === '心魔・德古拉' || s === '異常訊號') return 'shadow';
       return 'other';
     }
@@ -738,7 +749,45 @@
       }
       this.el.btnRules.addEventListener('click', () => {
         this.audio.playClick();
-        this.el.rulesDrawer.classList.toggle('hidden');
+        if (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden')) {
+          this.closeRulesVisualGuide();
+        } else {
+          this.el.rulesDrawer.classList.add('hidden');
+          this.openRulesVisualGuide();
+        }
+      });
+      if (this.el.btnOpenVisualRules) {
+        this.el.btnOpenVisualRules.addEventListener('click', () => {
+          this.audio.playClick();
+          this.el.rulesDrawer.classList.add('hidden');
+          this.openRulesVisualGuide();
+        });
+      }
+      if (this.el.btnRvgClose) {
+        this.el.btnRvgClose.addEventListener('click', () => {
+          this.audio.playClick();
+          this.closeRulesVisualGuide();
+        });
+      }
+      if (this.el.btnRvgOpenLog) {
+        this.el.btnRvgOpenLog.addEventListener('click', () => {
+          this.audio.playClick();
+          this.closeRulesVisualGuide();
+          this.el.rulesDrawer.classList.remove('hidden');
+        });
+      }
+      if (this.el.rulesVisualGuide) {
+        this.el.rulesVisualGuide.addEventListener('click', e => {
+          if (e.target === this.el.rulesVisualGuide || e.target === this.el.rvgSvg) {
+            this.audio.playClick();
+            this.closeRulesVisualGuide();
+          }
+        });
+      }
+      global.addEventListener('resize', () => {
+        if (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden')) {
+          this.layoutRulesVisualGuide();
+        }
       });
       this.el.btnToTitle.addEventListener('click', () => {
         this.audio.playClick();
@@ -879,6 +928,8 @@
             this.closeModal();
           } else if (!this.el.overlaySkillUnlock.classList.contains('hidden')) {
             this.el.overlaySkillUnlock.classList.add('hidden');
+          } else if (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden')) {
+            this.closeRulesVisualGuide();
           } else if (!this.el.rulesDrawer.classList.contains('hidden')) {
             this.el.rulesDrawer.classList.add('hidden');
           } else if (!this.el.screenDay.classList.contains('hidden') && this.dayDialogueOpen) {
@@ -886,13 +937,25 @@
           }
           return;
         }
-        if (this.activeModal || (this.el.overlayNotebook && !this.el.overlayNotebook.classList.contains('hidden')) || !this.el.overlaySkillUnlock.classList.contains('hidden') || (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden'))) return;
+        if (this.activeModal || (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden')) || (this.el.overlayNotebook && !this.el.overlayNotebook.classList.contains('hidden')) || !this.el.overlaySkillUnlock.classList.contains('hidden') || (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden'))) {
+          if (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden') && (e.key === ' ' || e.key === 'Enter')) {
+            e.preventDefault();
+            this.audio.playClick();
+            this.closeRulesVisualGuide();
+          }
+          return;
+        }
         if (!this.el.overlayTransition.classList.contains('hidden')) return;
 
         const snap = this.engine.getSnapshot();
         if (e.key === 'r' || e.key === 'R') {
           if (!this.el.screenNight.classList.contains('hidden')) {
-            this.el.rulesDrawer.classList.toggle('hidden');
+            if (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden')) {
+              this.closeRulesVisualGuide();
+            } else {
+              this.el.rulesDrawer.classList.add('hidden');
+              this.openRulesVisualGuide();
+            }
           }
           return;
         }
@@ -981,6 +1044,7 @@
         this.trueCreditsTimer = null;
       }
       this.el.rulesDrawer.classList.add('hidden');
+      this.closeRulesVisualGuide({ markSeen: false });
       this.el.screenNight.classList.remove('boss-mode');
       const dlgPanel = document.getElementById('dialogue-panel');
       if (dlgPanel) dlgPanel.classList.remove('choice-active');
@@ -1719,6 +1783,18 @@
       // 序章一步一腳印互動新手教學引導（僅在序章牌局階段亮起目標框）
       this.renderPrologueTutorial(snap);
 
+      // 正式第一夜首次進入出牌畫面時，一次性自動彈出全畫面標示圖解（看一次即懂，之後不再重複打擾）
+      if (
+        !snap.isPrologue &&
+        !snap.isBoss &&
+        snap.night &&
+        snap.night.num === 1 &&
+        snap.phase === 'respond' &&
+        !this.hasSeenVisualRules()
+      ) {
+        this.openRulesVisualGuide();
+      }
+
       // 同階交鋒：Dead by Daylight 風格圓形指針判定
       if (snap.phase === 'skill_check' && snap.pendingCheck) {
         this.openSkillCheckOverlay(snap.pendingCheck);
@@ -1842,6 +1918,151 @@
             </div>`)
           .join('');
       }
+    }
+
+    hasSeenVisualRules() {
+      if (this.visualRulesSeen) return true;
+      try {
+        return global.localStorage && global.localStorage.getItem('lilith_visual_rules_seen_v1') === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    markVisualRulesSeen() {
+      this.visualRulesSeen = true;
+      try {
+        if (global.localStorage) global.localStorage.setItem('lilith_visual_rules_seen_v1', '1');
+      } catch (e) {}
+    }
+
+    openRulesVisualGuide() {
+      const ov = this.el.rulesVisualGuide;
+      if (!ov) return;
+      const snap = this.engine.getSnapshot();
+      const isBoss = Boolean(snap && snap.isBoss);
+      if (this.el.rvgGoalTitle) {
+        this.el.rvgGoalTitle.textContent = isBoss ? '心魔血量條' : '今晚滿意度';
+      }
+      if (this.el.rvgGoalDesc) {
+        this.el.rvgGoalDesc.innerHTML = isBoss
+          ? '每講進心坎就扣 <b>1 格血量</b>，歸零即擊潰心魔！'
+          : '打動她就亮 <b>♥</b>，集滿過關；未滿則進結局。';
+      }
+      ov.classList.remove('hidden');
+      requestAnimationFrame(() => this.layoutRulesVisualGuide());
+    }
+
+    closeRulesVisualGuide({ markSeen = true } = {}) {
+      const ov = this.el.rulesVisualGuide;
+      if (!ov || ov.classList.contains('hidden')) return;
+      ov.classList.add('hidden');
+      if (markSeen) this.markVisualRulesSeen();
+    }
+
+    layoutRulesVisualGuide() {
+      const ov = this.el.rulesVisualGuide;
+      const svg = this.el.rvgSvg;
+      if (!ov || !svg || ov.classList.contains('hidden')) return;
+
+      const vw = Math.max(320, global.innerWidth || 1280);
+      const vh = Math.max(240, global.innerHeight || 720);
+      svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+      svg.setAttribute('width', String(vw));
+      svg.setAttribute('height', String(vh));
+
+      const padRect = (r, p = 8) => ({
+        x: Math.max(4, r.left - p),
+        y: Math.max(4, r.top - p),
+        w: Math.min(vw - 8, r.width + p * 2),
+        h: Math.min(vh - 8, r.height + p * 2)
+      });
+
+      const isVisibleRect = el => {
+        if (!el || el.classList.contains('hidden')) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 12 && r.height > 12;
+      };
+
+      const goalRect = isVisibleRect(this.el.hudProgress)
+        ? padRect(this.el.hudProgress.getBoundingClientRect(), 8)
+        : { x: vw * 0.14, y: 12, w: Math.min(200, vw * 0.2), h: 48 };
+
+      const trumpRect = isVisibleRect(this.el.hudThemeBadge)
+        ? padRect(this.el.hudThemeBadge.getBoundingClientRect(), 8)
+        : { x: vw * 0.36, y: 10, w: Math.min(220, vw * 0.22), h: 52 };
+
+      const cueVisible = isVisibleRect(this.el.nightCueCard);
+      const cueRect = cueVisible
+        ? padRect(this.el.nightCueCard.getBoundingClientRect(), 8)
+        : { x: vw - Math.min(238, vw * 0.26) - 18, y: vh * 0.22, w: Math.min(230, vw * 0.25), h: Math.min(132, vh * 0.24), ghost: true };
+
+      const handVisible = isVisibleRect(this.el.handDock);
+      const handRect = handVisible
+        ? padRect(this.el.handDock.getBoundingClientRect(), 6)
+        : { x: vw * 0.14, y: vh - Math.min(168, vh * 0.28), w: vw * 0.72, h: Math.min(150, vh * 0.25), ghost: true };
+
+      const targets = [
+        { rect: goalRect, card: this.el.rvgCardGoal, color: '#ff4d6d', side: 'bottom' },
+        { rect: trumpRect, card: this.el.rvgCardTrump, color: '#f5c249', side: 'bottom' },
+        { rect: cueRect, card: this.el.rvgCardCue, color: '#ff4d6d', side: 'left' },
+        { rect: handRect, card: this.el.rvgCardHand, color: '#38e8ff', side: 'top' }
+      ];
+
+      // Build SVG spotlight mask (darkens screen while leaving 4 live UI targets bright & clear!)
+      let maskHoles = '';
+      let overlays = '';
+      targets.forEach(item => {
+        const { x, y, w, h, ghost } = item.rect;
+        maskHoles += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="black"/>`;
+        overlays += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="none" stroke="${item.color}" stroke-width="2.5" ${ghost ? 'stroke-dasharray="7 5"' : ''} opacity="0.95"/>`;
+        if (ghost) {
+          overlays += `<text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + 4).toFixed(1)}" fill="rgba(242,239,233,0.72)" font-size="12" font-weight="700" text-anchor="middle">${item.side === 'left' ? '出題時顯示於此' : '出牌手牌區'}</text>`;
+        }
+      });
+
+      // Connect each callout card to its target box with clean orthogonal/angled leader line + dot
+      targets.forEach(item => {
+        if (!item.card) return;
+        const cr = item.card.getBoundingClientRect();
+        if (cr.width < 10) return;
+        const t = item.rect;
+        let x1, y1, x2, y2;
+        if (item.side === 'bottom') {
+          x1 = t.x + t.w * 0.5;
+          y1 = t.y + t.h;
+          x2 = Math.max(cr.left + 16, Math.min(cr.right - 16, x1));
+          y2 = cr.top;
+        } else if (item.side === 'left') {
+          x1 = t.x;
+          y1 = t.y + t.h * 0.5;
+          x2 = cr.right;
+          y2 = Math.max(cr.top + 16, Math.min(cr.bottom - 16, y1));
+        } else {
+          x1 = t.x + t.w * 0.5;
+          y1 = t.y;
+          x2 = cr.left + cr.width * 0.5;
+          y2 = cr.bottom;
+        }
+        const mx = item.side === 'left' ? (x1 + x2) * 0.5 : x1;
+        const my = item.side === 'left' ? y1 : (y1 + y2) * 0.5;
+        const pathD = item.side === 'left'
+          ? `M ${x2.toFixed(1)} ${y2.toFixed(1)} L ${mx.toFixed(1)} ${y2.toFixed(1)} L ${mx.toFixed(1)} ${y1.toFixed(1)} L ${x1.toFixed(1)} ${y1.toFixed(1)}`
+          : `M ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x2.toFixed(1)} ${my.toFixed(1)} L ${x1.toFixed(1)} ${my.toFixed(1)} L ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+        overlays += `<path d="${pathD}" fill="none" stroke="${item.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`;
+        overlays += `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4.5" fill="${item.color}" stroke="#0a080c" stroke-width="1.5"/>`;
+      });
+
+      svg.innerHTML = `
+        <defs>
+          <mask id="rvg-cutout-mask">
+            <rect x="0" y="0" width="${vw}" height="${vh}" fill="white"/>
+            ${maskHoles}
+          </mask>
+        </defs>
+        <rect x="0" y="0" width="${vw}" height="${vh}" fill="rgba(7, 5, 14, 0.78)" mask="url(#rvg-cutout-mask)"/>
+        ${overlays}
+      `;
     }
 
     renderNightAction(snap) {
@@ -2491,7 +2712,8 @@
       }
 
       this.audio.setAmbientMode('dream');
-      this.audio.setBgmDuck(0.38);
+      this.audio.setBgmDuck(0.84);
+      this.audio.setBgmStage('dream');
       this.mountImageWithFallback(
         this.el.dreamBackdrop,
         `./assets/dream-0${dream.day}.webp`,
@@ -2503,11 +2725,14 @@
         snap.phase === 'dream' ? snap.activeCgFile : null,
         snap.phase === 'dream' ? snap.activeCgFallback : null
       );
-      this.el.dreamBadge.textContent = `DREAM ${dream.day} / 6`;
+      this.el.dreamBadge.textContent = `DREAM ${dream.day}`;
       this.el.dreamTitle.textContent = dream.title;
       this.el.dreamSceneSub.textContent = dream.sceneSub;
       this.applySpeakerStyle(this.el.dreamSpeaker, this.el.dreamProse, snap.currentSpeaker || '旁白');
-      this.el.dreamBeatProgress.textContent = `${Math.min(dream.beats.length, (snap.dreamBeatIndex || 0) + 1)} / ${dream.beats.length}`;
+      if (this.el.dreamBeatProgress) {
+        this.el.dreamBeatProgress.textContent = '';
+        this.el.dreamBeatProgress.classList.add('hidden');
+      }
 
       this.el.dreamActionArea.innerHTML = '';
       this.clearCenterPlayerChoice();
@@ -2716,7 +2941,10 @@
       const nextBeat = !isLast ? beats[idx + 1] : null;
 
       this.applySpeakerStyle(this.el.wakeSpeaker, this.el.wakeProse, snap.currentSpeaker || '旁白');
-      this.el.wakeProgress.textContent = `${idx + 1} / ${Math.max(1, beats.length)}`;
+      if (this.el.wakeProgress) {
+        this.el.wakeProgress.textContent = '';
+        this.el.wakeProgress.classList.add('hidden');
+      }
       this.typeText(this.el.wakeProse, snap.currentLine);
 
       this.el.wakeActionArea.innerHTML = '';
@@ -2784,7 +3012,9 @@
 
       const day = snap.day;
       this.audio.setAmbientMode('morning');
-      this.audio.setBgmDuck(0.45);
+      const dayStage = snap.nightIndex <= 1 ? 'stage1' : snap.nightIndex >= 7 ? 'stage4' : 'stage2';
+      this.audio.setBgmDuck(0.42);
+      this.audio.setBgmStage(dayStage);
 
       // 剛進入新的一天時先顯示主角晨間開場白，讀完後收起對話框進入純探索
       if (this.lastDayRendered !== day.day) {
