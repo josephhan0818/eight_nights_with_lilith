@@ -4235,6 +4235,240 @@ button:disabled {
   display: none;
 }
 
+/* ==========================================================================
+   15G. 敘事牌局變奏、潛意識直覺低語、打擊感 Juice 與德古拉最終指證 BREAK
+   ========================================================================== */
+.dialogue-intuition {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 36px;
+  max-width: min(560px, 66%);
+  z-index: 6;
+  padding: 6px 14px;
+  border-left: 3px solid #7cd4f8;
+  border-right: 1px solid rgba(124, 212, 248, 0.35);
+  background: rgba(8, 22, 36, 0.92);
+  box-shadow: 4px 4px 0 #0a080c;
+  color: #bce8ff;
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  animation: intuitionFadeIn 0.45s ease-out both;
+}
+
+@keyframes intuitionFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.stage-juice-banner {
+  position: absolute;
+  top: 112px;
+  left: 21%;
+  transform: translateX(-50%) skewX(-10deg);
+  z-index: 26;
+  padding: 7px 22px;
+  background: rgba(12, 8, 20, 0.94);
+  border: 2.5px solid var(--crimson);
+  box-shadow: 5px 5px 0 #0a080c;
+  color: #fff2f6;
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.stage-juice-banner.kind-resonance {
+  border-color: #ffd166;
+  background: linear-gradient(135deg, rgba(46, 12, 34, 0.96), rgba(14, 8, 22, 0.96));
+  color: #ffe8a3;
+  box-shadow: 5px 5px 0 #0a080c, 0 0 22px rgba(255, 209, 102, 0.45);
+}
+
+.stage-juice-banner.kind-break {
+  top: 19%;
+  left: 50%;
+  padding: 10px 32px;
+  font-size: 22px;
+  border-color: #ffffff;
+  background: linear-gradient(135deg, #d81b3b, #6f0c24);
+  color: #ffffff;
+  box-shadow: 6px 6px 0 #0a080c, 0 0 32px rgba(255, 255, 255, 0.65);
+}
+
+.stage-juice-banner.kind-lose {
+  border-color: #6b7b94;
+  color: #c7d4e6;
+}
+
+.stage-juice-banner.is-popping {
+  animation: juiceBannerPop 1.68s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+@keyframes juiceBannerPop {
+  0% { opacity: 0; transform: translate(-50%, 10px) skewX(-10deg) scale(0.86); }
+  14% { opacity: 1; transform: translate(-50%, 0) skewX(-10deg) scale(1.04); }
+  26% { opacity: 1; transform: translate(-50%, 0) skewX(-10deg) scale(1); }
+  78% { opacity: 1; transform: translate(-50%, -2px) skewX(-10deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -14px) skewX(-10deg) scale(0.96); }
+}
+
+#screen-night.juice-win #night-stage-wrap {
+  animation: stageWinPulse 0.42s ease-out;
+}
+
+#screen-night.juice-resonance #night-stage-wrap {
+  animation: stageResonancePulse 0.58s ease-out;
+}
+
+#screen-night.juice-lose #night-stage-wrap {
+  animation: stageLoseShake 0.38s ease-out;
+}
+
+#screen-night.juice-break #night-stage-wrap {
+  animation: stageBreakShake 0.62s ease-out;
+}
+
+@keyframes stageWinPulse {
+  0% { transform: scale(1); filter: brightness(1); }
+  30% { transform: scale(1.018); filter: brightness(1.1); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes stageResonancePulse {
+  0% { transform: scale(1); filter: brightness(1) saturate(1); }
+  25% { transform: scale(1.028); filter: brightness(1.18) saturate(1.18); }
+  100% { transform: scale(1); filter: brightness(1) saturate(1); }
+}
+
+@keyframes stageLoseShake {
+  0%, 100% { transform: translateX(0); filter: saturate(1); }
+  20% { transform: translateX(-6px); filter: saturate(0.75) brightness(0.92); }
+  50% { transform: translateX(5px); filter: saturate(0.8); }
+  75% { transform: translateX(-3px); }
+}
+
+@keyframes stageBreakShake {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  15% { transform: translate(-10px, 5px) scale(1.03); }
+  32% { transform: translate(9px, -6px) scale(1.025); }
+  50% { transform: translate(-7px, -4px) scale(1.015); }
+  70% { transform: translate(5px, 3px) scale(1.005); }
+}
+
+.boss-break-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 64;
+  pointer-events: none;
+  background:
+    linear-gradient(125deg, transparent 43%, rgba(255, 255, 255, 0.96) 49.5%, rgba(255, 210, 120, 0.92) 50.5%, transparent 57%),
+    radial-gradient(circle at 50% 44%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 72, 108, 0.35) 55%, rgba(12, 6, 18, 0) 100%);
+  opacity: 0;
+}
+
+.boss-break-flash.is-flashing {
+  animation: bossBreakFlashAnim 0.92s ease-out forwards;
+}
+
+@keyframes bossBreakFlashAnim {
+  0% { opacity: 0; transform: scale(1.12); }
+  12% { opacity: 1; transform: scale(1); }
+  40% { opacity: 0.85; }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+
+/* 第四夜猜心紅霧掩星 / 第八夜溫柔放水 / 第六夜臨危微光 */
+.night-cue-card.is-masked-cue {
+  border-color: #ff4d6d;
+  box-shadow: 5px 5px 0 #0a080c, 0 0 22px rgba(230, 36, 60, 0.42);
+}
+
+.cue-mystery-mark {
+  display: inline-block;
+  margin-left: 4px;
+  color: #ffd166;
+  text-shadow: 0 0 12px rgba(255, 209, 102, 0.7);
+  animation: mysteryPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes mysteryPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.62; transform: scale(1.08); }
+}
+
+.night-cue-card.is-gentle-yield {
+  border-color: #ffd166;
+  box-shadow: 5px 5px 0 #0a080c, 0 0 24px rgba(255, 209, 102, 0.45);
+}
+
+.night-cue-card.is-low-hand-alert {
+  animation: lowHandHeartbeat 1.2s ease-in-out infinite;
+}
+
+@keyframes lowHandHeartbeat {
+  0%, 100% { box-shadow: 5px 5px 0 #0a080c, 0 0 10px rgba(230, 36, 60, 0.35); }
+  50% { box-shadow: 5px 5px 0 #0a080c, 0 0 26px rgba(255, 52, 88, 0.72); }
+}
+
+/* 第七夜德古拉最終破防指證樣式 */
+#overlay-vn-choice.theme-rebuttal .vn-choice-stack {
+  max-width: min(680px, 90vw);
+  gap: 12px;
+}
+
+.rebuttal-header {
+  align-self: center;
+  padding: 5px 18px;
+  background: linear-gradient(135deg, #b81534, #4a0a24);
+  border: 2px solid #ffd166;
+  box-shadow: 4px 4px 0 #0a080c;
+  color: #fff3d6;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+}
+
+.rebuttal-choice-btn .vn-choice-tag {
+  background: #8f102c;
+  color: #ffe8a3;
+}
+
+.rebuttal-choice-btn.is-rejected {
+  opacity: 0.45;
+  filter: grayscale(0.75);
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .dialogue-intuition {
+    font-size: 11px;
+    padding: 3px 10px;
+    bottom: calc(100% + 6px);
+    right: 16px;
+    max-width: min(420px, 68%);
+  }
+  .stage-juice-banner {
+    top: 52px;
+    left: 22%;
+    font-size: 12.5px;
+    padding: 4px 14px;
+  }
+  .stage-juice-banner.kind-break {
+    left: 50%;
+  }
+  .rebuttal-header {
+    font-size: 11.5px;
+    padding: 3px 12px;
+  }
+}
+
 /* 真結局一前段（古堡戴戒流淚道別兩幕）：延續古堡深紫紅燭光對話質感，對話框靠左下避開右側戴戒雙手 */
 #screen-wake-epilogue.theme-castle-farewell {
   background: #0b0612;

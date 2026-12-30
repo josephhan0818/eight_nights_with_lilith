@@ -132,6 +132,12 @@
       this.lastNightResult = null;
       this.allSkillsMode = false;
       this.retryCount = 0;
+      this.retryCountByNight = {};
+      this.currentIntuition = null;
+      this.lastResonance = null;
+      this.lastMaskedWin = false;
+      this.bossRebuttalDone = false;
+      this.bossRebuttalTriedIds = [];
     }
 
     startNewGame({ allSkillsMode = false, skipPrologue = false } = {}) {
@@ -268,26 +274,6 @@
         }
       }
       return shuffleArray(cards, this.rng);
-    }
-
-    sortHand() {
-      const order = { 黑暗: 0, 浪漫: 1, 溫暖: 2, 荒謬: 3 };
-      this.hand.sort((a, b) => {
-        const sa = order[a.suit] !== undefined ? order[a.suit] : 99;
-        const sb = order[b.suit] !== undefined ? order[b.suit] : 99;
-        if (sa !== sb) return sa - sb;
-        const ta = a.tier || this.storyData.getTierFromValue(a.v);
-        const tb = b.tier || this.storyData.getTierFromValue(b.v);
-        if (ta !== tb) return ta - tb;
-        return (a.v || 0) - (b.v || 0);
-      });
-    }
-
-    drawOneCardWithReshuffle() {
-      if (!this.deck.length && this.discard.length) {
-        this.deck = shuffleArray(this.discard.splice(0), this.rng);
-      }
-      return this.deck.length ? this.deck.pop() : null;
     }
 
     // =========================================================================
@@ -455,6 +441,9 @@
       this.activeBadEnd = null;
       this.activeEndingId = null;
       this.lastNightResult = null;
+      this.currentIntuition = null;
+      this.lastResonance = null;
+      this.lastMaskedWin = false;
 
       // 依照已解鎖技能建立今晚可用技能（每晚各用一次）
       this.skills = this.storyData.SKILLS.filter(s =>
@@ -522,9 +511,23 @@
       this.lastPlayedCard = null;
       this.pendingCheck = null;
       this.activeCgFile = null;
+      this.lastResonance = null;
+      this.lastMaskedWin = false;
       this.currentSpeaker = '莉莉絲';
+      const intuitionMap = this.storyData && this.storyData.NIGHT_INTUITION_WHISPERS;
+      this.currentIntuition =
+        this.log.length === 0 && intuitionMap && intuitionMap[this.nightIndex]
+          ? intuitionMap[this.nightIndex]
+          : null;
       if (this.nightIndex === 5 && !this.metaInvitationUnlocked && !this.allSkillsMode) {
         this.currentLine = '鐵欄另一邊暗得很……你手邊剩下的故事也不多了吧？挑仔細點說。';
+        return;
+      }
+      const nightRetries = (this.retryCountByNight && this.retryCountByNight[this.nightIndex]) || 0;
+      const dejaVuPool = this.storyData && this.storyData.RETRY_DEJA_VU_LINES;
+      if (this.log.length === 0 && nightRetries >= 1 && Array.isArray(dejaVuPool) && dejaVuPool.length) {
+        this.expr = 'moved';
+        this.currentLine = dejaVuPool[(nightRetries + this.nightIndex) % dejaVuPool.length];
         return;
       }
       const nightPrompts = [
@@ -569,6 +572,11 @@
       this.discardNeed = 0;
       this.activeBadEnd = null;
       this.activeEndingId = null;
+      this.currentIntuition = null;
+      this.lastResonance = null;
+      this.lastMaskedWin = false;
+      this.bossRebuttalDone = false;
+      this.bossRebuttalTriedIds = [];
       // BOSS 戰四張技能牌全數刷新可用
       this.skills = this.storyData.SKILLS.map(s => ({ ...s, used: false }));
 
@@ -611,9 +619,17 @@
       const boss = this.storyEvents.BOSS_DRACULA;
       const got = this.scorePile.length;
       if (got >= boss.req) {
+        this.lastNightResult = { passed: true, got, req: boss.req, nightIndex: this.nightIndex, isBoss: true };
+        if (!this.bossRebuttalDone && boss.finalRebuttal && Array.isArray(boss.finalRebuttal.choices)) {
+          this.phase = 'boss_rebuttal';
+          this.expr = 'bored';
+          this.bossRebuttalTriedIds = [];
+          this.currentSpeaker = '心魔・德古拉';
+          this.currentLine = boss.finalRebuttal.prompt;
+          return this.getSnapshot();
+        }
         this.phase = 'boss_clear';
         this.expr = 'happy';
-        this.lastNightResult = { passed: true, got, req: boss.req, nightIndex: this.nightIndex, isBoss: true };
         this.currentSpeaker = '莉莉絲';
         this.currentLine = '……黑霧散開了！說書人，我們真的把德古拉趕出去了！';
         return this.getSnapshot();
@@ -622,11 +638,37 @@
       this.phase = 'boss_failed';
       this.expr = 'moved';
       this.retryCount++;
+      this.retryCountByNight.boss = (this.retryCountByNight.boss || 0) + 1;
       this.activeBadEnd = boss.defeatEnd;
       this.lastNightResult = { passed: false, got, req: boss.req, nightIndex: this.nightIndex, isBoss: true };
       this.currentSpeaker = '莉莉絲';
       this.currentLine = '……沒關係。至少這一次，不是我一個人了。';
       return this.getSnapshot();
+    }
+
+    answerBossRebuttal(choiceId) {
+      if (this.phase !== 'boss_rebuttal') return { ok: false, snapshot: this.getSnapshot() };
+      const boss = this.storyEvents && this.storyEvents.BOSS_DRACULA;
+      const reb = boss && boss.finalRebuttal;
+      const choice = reb && Array.isArray(reb.choices) ? reb.choices.find(c => c.id === choiceId) : null;
+      if (!choice) return { ok: false, snapshot: this.getSnapshot() };
+
+      if (choice.correct) {
+        this.bossRebuttalDone = true;
+        this.phase = 'boss_clear';
+        this.expr = 'happy';
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = choice.breakLine;
+        return { ok: true, correct: true, choice, snapshot: this.getSnapshot() };
+      }
+
+      if (!this.bossRebuttalTriedIds.includes(choice.id)) {
+        this.bossRebuttalTriedIds.push(choice.id);
+      }
+      this.expr = 'bored';
+      this.currentSpeaker = '心魔・德古拉';
+      this.currentLine = choice.tauntLine;
+      return { ok: true, correct: false, choice, snapshot: this.getSnapshot() };
     }
 
     advanceAfterBossClear() {
@@ -697,12 +739,46 @@
       }
 
       if (this.phase !== 'pre') return { ok: false, snapshot: this.getSnapshot() };
+      this.currentIntuition = null;
+      this.lastResonance = null;
+      this.lastMaskedWin = false;
+
+      const curNight = this.getCurrentNight();
       const nextStmt = this.drawOneCardWithReshuffle();
       if (!nextStmt) {
         this.endNight();
         return { ok: true, ended: true, snapshot: this.getSnapshot() };
       }
       this.statement = this.hydrateCard(nextStmt);
+
+      // 第八夜敘事機制：距離達標只剩最後一顆心時，她主動放水遞出溫柔的一星話題
+      if (this.nightIndex === 7 && this.scorePile.length === curNight.req - 1 && this.hand.length > 0) {
+        const handSuits = Array.from(new Set(this.hand.map(c => c.suit)));
+        const gentleSuit = handSuits.includes(this.mood) ? this.mood : handSuits[0];
+        this.statement = this.hydrateCard({
+          ...this.statement,
+          suit: gentleSuit,
+          v: 1,
+          tier: 1,
+          gentleYield: true
+        });
+        this.phase = 'respond';
+        this.expr = 'moved';
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = `……最後一段了。我不打算再考驗你了，說書人——隨便講一段${gentleSuit}的故事給我聽吧，只要是你說的我都願意聽。`;
+        return { ok: true, statement: this.statement, snapshot: this.getSnapshot() };
+      }
+
+      // 第四夜敘事機制（猜心）：防備試探期奇數輪以紅霧遮住星數提示，玩家可從語氣口吻猜出深淺，猜中額外 +1 心動
+      if (this.nightIndex === 3 && this.log.length % 2 === 1) {
+        this.statement.maskedTier = true;
+      }
+
+      // 第六夜攜帶請帖重返微彩蛋
+      if (this.nightIndex === 5 && this.metaInvitationUnlocked && this.log.length === 1) {
+        this.currentIntuition = '她的視線隔著鐵欄停了一瞬，似乎無意間瞥見你袖口露出的殘破燙金紙角。';
+      }
+
       this.phase = 'respond';
       this.expr = 'neutral';
       this.currentSpeaker = '莉莉絲';
@@ -906,6 +982,15 @@
       // 3) 常規八夜（1-2夜斗篷淡定；3-4夜經典克制微笑；5-6夜滿分後實裝微笑；7-8夜更依賴與喜歡）
       const n = this.getCurrentNight();
       const reachedFull = this.scorePile.length >= n.req;
+      this.lastResonance = null;
+      this.lastMaskedWin = false;
+      this.currentIntuition = null;
+
+      if (win && stmt && stmt.maskedTier) {
+        this.heart += 1;
+        this.lastMaskedWin = true;
+      }
+
       this.phase = 'pre';
       if (!win) {
         this.expr = 'bored';
@@ -919,7 +1004,85 @@
 
       if (this.hand.length === 0 || (this.deck.length === 0 && this.discard.length === 0)) {
         this.endNight();
-        return { ok: true, win, viaTrump, fromSkillCheck, streak: this.streak, ended: true, entry, snapshot: this.getSnapshot() };
+        return {
+          ok: true,
+          win,
+          viaTrump,
+          fromSkillCheck,
+          streak: this.streak,
+          resonance: false,
+          maskedWin: this.lastMaskedWin,
+          ended: true,
+          entry,
+          snapshot: this.getSnapshot()
+        };
+      }
+
+      const special =
+        win && typeof this.storyData.getSpecialCardReaction === 'function'
+          ? this.storyData.getSpecialCardReaction(card.id)
+          : null;
+
+      if (special) {
+        this.lastResonance = { cardId: card.id, title: shownTitle };
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = special.win;
+        if (special.expr === 'happy') {
+          this.expr = this.canShowHappySmile() ? 'happy' : 'moved';
+        } else if (special.expr) {
+          this.expr = special.expr;
+        }
+        if (special.intuition) {
+          this.currentIntuition = special.intuition;
+        }
+        return {
+          ok: true,
+          win,
+          viaTrump,
+          fromSkillCheck,
+          streak: this.streak,
+          resonance: true,
+          maskedWin: this.lastMaskedWin,
+          ended: false,
+          entry,
+          snapshot: this.getSnapshot()
+        };
+      }
+
+      if (win && this.nightIndex === 5 && card.suit === '浪漫') {
+        this.expr = 'moved';
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = '……別在這種時候對我說這種話。我已經不敢再信了……可謝謝你沒有轉身走開。';
+        return {
+          ok: true,
+          win,
+          viaTrump,
+          fromSkillCheck,
+          streak: this.streak,
+          resonance: true,
+          maskedWin: this.lastMaskedWin,
+          ended: false,
+          entry,
+          snapshot: this.getSnapshot()
+        };
+      }
+
+      if (this.lastMaskedWin) {
+        this.expr = 'moved';
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = '……明明我都刻意把心事藏起來了，你居然還是從我的語氣聽出來了。真拿你沒辦法。';
+        return {
+          ok: true,
+          win,
+          viaTrump,
+          fromSkillCheck,
+          streak: this.streak,
+          resonance: false,
+          maskedWin: true,
+          ended: false,
+          entry,
+          snapshot: this.getSnapshot()
+        };
       }
 
       const pickPool = kind =>
@@ -943,7 +1106,18 @@
       this.currentSpeaker = '莉莉絲';
       this.currentLine = pickRandom(pool, this.rng).replace('{t}', shownTitle);
 
-      return { ok: true, win, viaTrump, fromSkillCheck, streak: this.streak, ended: false, entry, snapshot: this.getSnapshot() };
+      return {
+        ok: true,
+        win,
+        viaTrump,
+        fromSkillCheck,
+        streak: this.streak,
+        resonance: false,
+        maskedWin: false,
+        ended: false,
+        entry,
+        snapshot: this.getSnapshot()
+      };
     }
 
     canUseSkill(skillId) {
@@ -1097,6 +1271,7 @@
 
       // 沒達標：總心動值絕對不扣
       this.retryCount++;
+      this.retryCountByNight[this.nightIndex] = (this.retryCountByNight[this.nightIndex] || 0) + 1;
       this.lastNightResult = { passed: false, got, req: n.req, nightIndex: this.nightIndex };
 
       if (n.specialFail === 'escape') {
@@ -1855,7 +2030,12 @@
         trueWakeMinHeart: 44,
         forbiddenStayMinHeart: 54,
         canChooseForbiddenStay: this.heart >= 54,
-        allSkillsMode: this.allSkillsMode
+        allSkillsMode: this.allSkillsMode,
+        currentIntuition: this.currentIntuition || null,
+        lastResonance: this.lastResonance ? { ...this.lastResonance } : null,
+        lastMaskedWin: Boolean(this.lastMaskedWin),
+        bossRebuttalTriedIds: this.bossRebuttalTriedIds.slice(),
+        retryCountByNight: { ...this.retryCountByNight }
       };
     }
 
@@ -1937,7 +2117,10 @@
         forbiddenStayMinHeart: 54,
         canChooseForbiddenStay: this.heart >= 54,
         allSkillsMode: this.allSkillsMode,
-        retryCount: this.retryCount
+        retryCount: this.retryCount,
+        retryCountByNight: this.retryCountByNight,
+        bossRebuttalDone: this.bossRebuttalDone,
+        bossRebuttalTriedIds: this.bossRebuttalTriedIds
       };
     }
 
@@ -2002,7 +2185,10 @@
         activeBadEnd: data.activeBadEnd || null,
         lastNightResult: data.lastNightResult || null,
         allSkillsMode: Boolean(data.allSkillsMode),
-        retryCount: data.retryCount ?? 0
+        retryCount: data.retryCount ?? 0,
+        retryCountByNight: data.retryCountByNight && typeof data.retryCountByNight === 'object' ? { ...data.retryCountByNight } : {},
+        bossRebuttalDone: Boolean(data.bossRebuttalDone),
+        bossRebuttalTriedIds: Array.isArray(data.bossRebuttalTriedIds) ? data.bossRebuttalTriedIds.slice() : []
       });
       this.sortHand();
       return true;

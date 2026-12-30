@@ -361,8 +361,83 @@
       this.playTone(300, { type: 'triangle', duration: 0.065, gain: 0.14, slideTo: 220 });
     }
 
-    playTypeTick() {
-      this.playTone(540 + Math.random() * 80, { type: 'sine', duration: 0.022, gain: 0.03 });
+    playTypeTick(speakerRole = 'narrator', expr = 'neutral') {
+      if (!this.ctx || this.sfxVolume <= 0) return;
+      if (speakerRole === 'lilith') {
+        const exprShift = expr === 'happy' ? 48 : expr === 'moved' ? 18 : expr === 'bored' ? -68 : 0;
+        const base = 610 + exprShift + (Math.random() * 52 - 26);
+        this.playTone(base, { type: 'sine', duration: 0.032, gain: 0.028, slideTo: base * 1.03 });
+        this.playTone(base * 1.5, { type: 'triangle', duration: 0.02, gain: 0.011 });
+      } else if (speakerRole === 'shadow') {
+        const base = 148 + Math.random() * 34;
+        this.playTone(base, { type: 'triangle', duration: 0.044, gain: 0.036, slideTo: base * 0.9 });
+      } else if (speakerRole === 'protagonist') {
+        const base = 295 + Math.random() * 36;
+        this.playTone(base, { type: 'triangle', duration: 0.026, gain: 0.026 });
+      } else if (speakerRole === 'girl' || speakerRole === 'girl_inner') {
+        const base = 710 + Math.random() * 64;
+        this.playTone(base, { type: 'sine', duration: 0.034, gain: 0.022 });
+      } else {
+        this.playTone(465 + Math.random() * 55, { type: 'sine', duration: 0.02, gain: 0.02 });
+      }
+    }
+
+    playResonanceChime() {
+      // 專屬高星故事牌觸動心弦：清澈哥德豎琴共鳴和弦
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => {
+        this.playTone(n, { type: i < 2 ? 'triangle' : 'sine', duration: 0.42, gain: 0.16, delay: i * 0.055 });
+      });
+    }
+
+    // 四大核彈高潮戲劇性音畫斷點（短暫壓低／驟停 BGM ＋ 心跳／碎裂／白金斬擊／晨光鋼琴單音）
+    playDramaticDrop(kind) {
+      const prevDuck = this.bgmDuck || 1.0;
+      if (kind === 'boss_break') {
+        if (this.activeBgmEl && !this.activeBgmEl.paused) {
+          this.fadeAudioElement(this.activeBgmEl, 0.01, 90);
+          setTimeout(() => {
+            if (this.activeBgmEl && !this.activeBgmEl.paused) {
+              this.fadeAudioElement(this.activeBgmEl, this.getTargetBgmGain(), 900);
+            }
+          }, 760);
+        }
+        // 銳利白金斬擊 → 玻璃徹底崩裂 → 黎明鐘響
+        this.playTone(1320, { type: 'sawtooth', duration: 0.16, gain: 0.24, slideTo: 220 });
+        this.playGlassShatter();
+        this.playTone(587.33, { type: 'triangle', duration: 0.9, gain: 0.24, delay: 0.26 });
+        this.playTone(880, { type: 'sine', duration: 1.05, gain: 0.22, delay: 0.34 });
+        this.playTone(1174.66, { type: 'sine', duration: 1.15, gain: 0.18, delay: 0.42 });
+      } else if (kind === 'unmask') {
+        if (this.activeBgmEl && !this.activeBgmEl.paused) {
+          this.fadeAudioElement(this.activeBgmEl, Math.max(0.02, this.getTargetBgmGain() * 0.18), 140);
+          setTimeout(() => {
+            if (this.activeBgmEl && !this.activeBgmEl.paused) {
+              this.fadeAudioElement(this.activeBgmEl, this.getTargetBgmGain(), 750);
+            }
+          }, 680);
+        }
+        this.playTone(82, { type: 'sine', duration: 0.22, gain: 0.32, slideTo: 54 });
+        this.playTone(74, { type: 'sine', duration: 0.26, gain: 0.24, delay: 0.24, slideTo: 48 });
+        this.playTone(698.46, { type: 'sine', duration: 0.65, gain: 0.16, delay: 0.28, slideTo: 880 });
+      } else if (kind === 'shatter') {
+        this.playTone(92, { type: 'triangle', duration: 0.42, gain: 0.3, slideTo: 42 });
+        this.playGlassShatter();
+      } else if (kind === 'wake_reveal') {
+        if (this.activeBgmEl && !this.activeBgmEl.paused) {
+          this.fadeAudioElement(this.activeBgmEl, Math.max(0.03, this.getTargetBgmGain() * 0.35), 240);
+          setTimeout(() => {
+            if (this.activeBgmEl && !this.activeBgmEl.paused) {
+              this.fadeAudioElement(this.activeBgmEl, prevDuck * this.bgmVolume * 0.68, 1200);
+            }
+          }, 900);
+        }
+        // 晨光清透鋼琴三音（C5 → E5 → G5 → C6）
+        this.playTone(523.25, { type: 'sine', duration: 1.15, gain: 0.18, delay: 0.05 });
+        this.playTone(659.25, { type: 'sine', duration: 1.25, gain: 0.15, delay: 0.26 });
+        this.playTone(783.99, { type: 'triangle', duration: 1.35, gain: 0.13, delay: 0.48 });
+        this.playTone(1046.5, { type: 'sine', duration: 1.6, gain: 0.14, delay: 0.72 });
+      }
     }
 
     playCardPlay() {

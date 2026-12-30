@@ -109,6 +109,8 @@
         nightBossOverlay: $('night-boss-overlay'),
         nightArchOverlay: $('night-arch-overlay'),
         nightClueBanner: $('night-clue-banner'),
+        stageJuiceBanner: $('stage-juice-banner'),
+        bossBreakFlash: $('boss-break-flash'),
         hudMoonSlot: $('hud-moon-slot'),
         hudNightName: $('hud-night-name'),
         hudSceneSub: $('hud-scene-sub'),
@@ -156,6 +158,7 @@
         dialogueSpeaker: $('dialogue-speaker'),
         dialogueYourLine: $('dialogue-your-line'),
         dialogueText: $('dialogue-text'),
+        dialogueIntuition: $('dialogue-intuition'),
         dialogueActionArea: $('dialogue-action-area'),
         btnAuto: $('btn-auto'),
         handDock: $('hand-dock'),
@@ -505,7 +508,62 @@
       if (this.el.vnChoiceStack) this.el.vnChoiceStack.innerHTML = '';
       if (this.el.overlayVnChoice) {
         this.el.overlayVnChoice.classList.add('hidden');
-        this.el.overlayVnChoice.classList.remove('theme-wake');
+        this.el.overlayVnChoice.classList.remove('theme-wake', 'theme-rebuttal');
+      }
+    }
+
+    triggerStageJuice(kind, label = null) {
+      const scr = this.el.screenNight;
+      if (scr) {
+        scr.classList.remove('juice-win', 'juice-resonance', 'juice-lose', 'juice-break');
+        void scr.offsetWidth;
+        if (kind) scr.classList.add(`juice-${kind}`);
+        if (this.stageJuiceClearTimer) clearTimeout(this.stageJuiceClearTimer);
+        this.stageJuiceClearTimer = setTimeout(() => {
+          scr.classList.remove('juice-win', 'juice-resonance', 'juice-lose', 'juice-break');
+        }, 680);
+      }
+      const banner = this.el.stageJuiceBanner;
+      if (banner && label) {
+        banner.textContent = label;
+        banner.className = `stage-juice-banner kind-${kind || 'win'}`;
+        void banner.offsetWidth;
+        banner.classList.add('is-popping');
+        if (this.stageBannerTimer) clearTimeout(this.stageBannerTimer);
+        this.stageBannerTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+          banner.classList.remove('is-popping');
+        }, 1680);
+      }
+    }
+
+    triggerBossBreakFlash() {
+      const fl = this.el.bossBreakFlash;
+      if (!fl) return;
+      fl.classList.remove('hidden', 'is-flashing');
+      void fl.offsetWidth;
+      fl.classList.add('is-flashing');
+      if (this.bossFlashTimer) clearTimeout(this.bossFlashTimer);
+      this.bossFlashTimer = setTimeout(() => {
+        fl.classList.add('hidden');
+        fl.classList.remove('is-flashing');
+      }, 950);
+    }
+
+    applyCardPlayJuice(res) {
+      if (!res || !res.ok || res.needsSkillCheck) return;
+      if (res.maskedWin) {
+        this.audio.playResonanceChime();
+        this.triggerStageJuice('resonance', '✦ 猜心識破 ＋1 心動');
+      } else if (res.resonance) {
+        this.audio.playResonanceChime();
+        this.triggerStageJuice('resonance', '✦ 觸動心弦');
+      } else if (res.win && res.streak >= 2) {
+        this.triggerStageJuice('win', `♥ 連環共鳴 ×${res.streak}`);
+      } else if (res.win) {
+        this.triggerStageJuice('win');
+      } else {
+        this.triggerStageJuice('lose');
       }
     }
 
@@ -938,7 +996,7 @@
         }
 
         if (e.key === ' ' || e.key === 'Enter') {
-          if (snap.phase === 'title' || snap.phase === 'ending' || snap.phase === 'true_choice' || snap.phase === 'dream_choice') return;
+          if (snap.phase === 'title' || snap.phase === 'ending' || snap.phase === 'true_choice' || snap.phase === 'dream_choice' || snap.phase === 'boss_rebuttal') return;
           e.preventDefault();
           if (this.typingTimer) {
             this.finishTypingNow();
@@ -1548,9 +1606,10 @@
       if (isBoss) {
         this.preloadBossSprites();
         const highThreatAttack =
-          (snap.phase === 'boss_respond' || snap.phase === 'skill_check') &&
-          snap.statement &&
-          snap.statement.v >= 7;
+          snap.phase === 'boss_rebuttal' ||
+          ((snap.phase === 'boss_respond' || snap.phase === 'skill_check') &&
+            snap.statement &&
+            snap.statement.v >= 7);
         if (snap.phase === 'boss_clear') {
           activeNightCg = 'boss-dracula-break.webp';
           activeNightCgFallback = 'boss-dracula-hit.webp';
@@ -1753,10 +1812,19 @@
         this.el.dialogueYourLine.textContent = '';
       }
 
-      // 打字機顯示台詞
+      // 打字機顯示台詞＋極克制的潛意識直覺低語（零劇透）
       this.typeText(this.el.dialogueText, snap.currentLine, () => {
         this.scheduleAutoIfNeeded(snap);
       });
+      if (this.el.dialogueIntuition) {
+        if (snap.currentIntuition) {
+          this.el.dialogueIntuition.textContent = snap.currentIntuition;
+          this.el.dialogueIntuition.classList.remove('hidden');
+        } else {
+          this.el.dialogueIntuition.textContent = '';
+          this.el.dialogueIntuition.classList.add('hidden');
+        }
+      }
 
       // 主要操作按鈕
       this.renderNightAction(snap);
@@ -1803,12 +1871,43 @@
 
       const stmt = snap.statement;
       const hasFollow = snap.hand.some(c => c.suit === stmt.suit);
-      this.el.nightCueCard.className = `night-cue-card suit-${stmt.suit}`;
-      this.el.cueCardKicker.textContent = snap.isBoss ? '心魔低語' : snap.isPrologue ? '對方的話' : '她此刻想聽';
-      this.el.cueCardPips.innerHTML = STORY_DATA.getTierPipsHtml(stmt.suit, stmt.tier, 'cue-sun');
-      this.el.cueCardLabel.textContent = stmt.tierLabel || STORY_DATA.getTierLabel(stmt.suit, stmt.tier);
+      const isMasked = Boolean(stmt.maskedTier);
+      const isGentle = Boolean(stmt.gentleYield);
+      const isLowHandAlert =
+        !snap.isBoss &&
+        !snap.isPrologue &&
+        snap.nightIndex === 5 &&
+        snap.hand.length <= 2 &&
+        snap.scoreCount < snap.activeReq;
 
-      if (!hasFollow && snap.phase !== 'skill_check') {
+      this.el.nightCueCard.className = `night-cue-card suit-${stmt.suit}${isMasked ? ' is-masked-cue' : ''}${isGentle ? ' is-gentle-yield' : ''}${isLowHandAlert ? ' is-low-hand-alert' : ''}`;
+      this.el.cueCardKicker.textContent = snap.isBoss
+        ? '心魔低語'
+        : snap.isPrologue
+          ? '對方的話'
+          : isGentle
+            ? '她輕聲遞出的最後一頁'
+            : isMasked
+              ? '猜心試探 · 紅霧掩星'
+              : '她此刻想聽';
+
+      if (isMasked) {
+        this.el.cueCardPips.innerHTML = `${STORY_DATA.getSuitIconHtml(stmt.suit, 'cue-sun')}<span class="cue-mystery-mark">？</span>`;
+        this.el.cueCardLabel.textContent = `${stmt.suit} · 猜猜深淺`;
+        this.el.cueCardSub.classList.remove('hidden');
+        this.el.cueCardSub.textContent = '從她的語氣聽出星數 · 猜中額外 +1 ♥';
+        return;
+      }
+
+      this.el.cueCardPips.innerHTML = STORY_DATA.getTierPipsHtml(stmt.suit, stmt.tier, 'cue-sun');
+      this.el.cueCardLabel.textContent = isGentle
+        ? `${stmt.suit} · 只要是你說的就好`
+        : stmt.tierLabel || STORY_DATA.getTierLabel(stmt.suit, stmt.tier);
+
+      if (isLowHandAlert && snap.phase !== 'skill_check') {
+        this.el.cueCardSub.classList.remove('hidden');
+        this.el.cueCardSub.textContent = '她的呼吸發顫 · 只剩最後幾句機會';
+      } else if (!hasFollow && snap.phase !== 'skill_check') {
         this.el.cueCardSub.classList.remove('hidden');
         this.el.cueCardSub.innerHTML = `無同主題 · 可出 ${STORY_DATA.getSuitIconHtml(snap.mood, 'inline-sun')} ${snap.mood}`;
       } else {
@@ -2085,7 +2184,11 @@
             if (isLast) {
               this.transitionToNight1FromPrologue();
             } else {
+              const wasRevealed = this.engine.prologueRevealed;
               this.engine.advancePrologueUnmask();
+              if (!wasRevealed && this.engine.prologueRevealed) {
+                this.audio.playDramaticDrop('unmask');
+              }
               this.renderCurrentPhase({ immediateExpr: true });
             }
           })
@@ -2252,6 +2355,8 @@
           })
         );
         area.appendChild(this.makeEarlySettleBtn(snap));
+      } else if (snap.phase === 'boss_rebuttal') {
+        this.renderBossRebuttalChoices(snap);
       } else if (snap.phase === 'boss_clear') {
         area.appendChild(
           this.makeActionBtn('黑霧散去 ▸', () => {
@@ -2435,6 +2540,7 @@
             }
             if (res.win) this.audio.playWin(res.streak);
             else this.audio.playLose();
+            this.applyCardPlayJuice(res);
             Storage.saveAuto(this.engine);
             this.renderCurrentPhase();
           }
@@ -2677,10 +2783,55 @@
       state.finishTimer = setTimeout(() => {
         if (this.skillCheckState !== state) return;
         this.cancelSkillCheckUI();
-        this.engine.resolveSkillCheck(passed);
+        const res = this.engine.resolveSkillCheck(passed);
+        this.applyCardPlayJuice(res);
         Storage.saveAuto(this.engine);
         this.renderCurrentPhase();
       }, 460);
+    }
+
+    renderBossRebuttalChoices(snap) {
+      const boss = STORY_EVENTS.BOSS_DRACULA;
+      const reb = boss && boss.finalRebuttal;
+      if (!reb || !this.el.overlayVnChoice || !this.el.vnChoiceStack) return;
+
+      this.el.vnChoiceStack.innerHTML = '';
+      this.el.overlayVnChoice.classList.remove('theme-wake');
+      this.el.overlayVnChoice.classList.add('theme-rebuttal');
+
+      const header = document.createElement('div');
+      header.className = 'rebuttal-header';
+      header.textContent = reb.kicker || 'FINAL REBUTTAL · 以記憶擊碎謊言';
+      this.el.vnChoiceStack.appendChild(header);
+
+      const tried = new Set(snap.bossRebuttalTriedIds || []);
+      reb.choices.forEach(ch => {
+        const isTried = tried.has(ch.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `vn-choice-btn rebuttal-choice-btn${isTried ? ' is-rejected' : ''}`;
+        btn.disabled = isTried;
+        btn.innerHTML = `<span class="vn-choice-tag">${isTried ? '已反駁' : '指證'}</span><span class="vn-choice-text">${ch.text}</span><span class="vn-choice-arrow">▸</span>`;
+        if (!isTried) {
+          btn.addEventListener('click', () => {
+            const res = this.engine.answerBossRebuttal(ch.id);
+            if (!res || !res.ok) return;
+            if (res.correct) {
+              this.clearCenterPlayerChoice();
+              this.audio.playDramaticDrop('boss_break');
+              this.triggerBossBreakFlash();
+              this.triggerStageJuice('break', 'BREAK · 心魔破防！');
+            } else {
+              this.audio.playLose();
+              this.triggerStageJuice('lose', '謊言未被戳破');
+            }
+            Storage.saveAuto(this.engine);
+            this.renderCurrentPhase({ immediateExpr: true });
+          });
+        }
+        this.el.vnChoiceStack.appendChild(btn);
+      });
+      this.el.overlayVnChoice.classList.remove('hidden');
     }
 
     // =========================================================================
@@ -2950,11 +3101,15 @@
         if (this.el.whiteFadeCurtain && !this.el.whiteFadeCurtain.classList.contains('hidden')) return;
         if (nextBeat && nextBeat.whiteFade) {
           this.audio.playChapterBell();
+          const isWakeReveal = nextBeat.scene === 'wake_full';
           this.playWhiteFadeTransition(
             () => {
               this.engine.advanceWakeEpilogue();
               Storage.saveAuto(this.engine);
               this.renderCurrentPhase();
+              if (isWakeReveal) {
+                this.audio.playDramaticDrop('wake_reveal');
+              }
             },
             { slow: true }
           );
@@ -3388,7 +3543,7 @@
       }
 
       // 第 5 下：畫面徹底碎裂閃白 → 掉回主畫面並彈出《被撕碎的舞會邀請函》
-      this.audio.playGlassShatter();
+      this.audio.playDramaticDrop('shatter');
       this.el.creditsShatterFlash.classList.remove('hidden');
       Storage.saveAuto(this.engine);
       setTimeout(() => {
@@ -5153,10 +5308,12 @@
 
       let idx = 0;
       targetEl.textContent = '';
+      const voiceRole = (targetEl && targetEl.dataset && targetEl.dataset.speakerRole) || 'narrator';
+      const voiceExpr = (this.engine && this.engine.expr) || 'neutral';
       this.typingTimer = setInterval(() => {
         idx++;
         targetEl.textContent = this.typingFullText.slice(0, idx);
-        if (idx % 3 === 0) this.audio.playTypeTick();
+        if (idx % 3 === 0) this.audio.playTypeTick(voiceRole, voiceExpr);
         if (idx >= this.typingFullText.length) {
           clearInterval(this.typingTimer);
           this.typingTimer = null;
