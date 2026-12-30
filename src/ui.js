@@ -4285,7 +4285,7 @@
         });
       } else if (this.galleryTab === 'memories') {
         if (!meta.discoveredMemories.length) {
-          box.innerHTML = '<p class="slot-meta">尚無記憶碎片與夢境側寫。通過第一夜後，於入夢片段與白天晨光探索中即可收集。</p>';
+          box.innerHTML = '<p class="slot-meta">尚無記憶碎片與夢境片段。通過第一夜後，於入夢與白天晨光探索中即可收集。</p>';
           return;
         }
         meta.discoveredMemories.forEach(mem => {
