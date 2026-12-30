@@ -4175,6 +4175,14 @@ button:disabled {
   transition: opacity 1.45s ease-out;
 }
 
+.white-fade-curtain.is-slow.is-bright {
+  transition: opacity 1.35s ease-in;
+}
+
+.white-fade-curtain.is-slow.is-revealing {
+  transition: opacity 1.85s ease-out;
+}
+
 /* ==========================================================================
    15F. 真結局一・醫院意識連結室甦醒特別演出 (#screen-wake-epilogue)
    ========================================================================== */
@@ -4203,20 +4211,80 @@ button:disabled {
   object-position: center 42%;
   display: block;
   transform-origin: 96% 24%;
-  transition: transform 1.65s cubic-bezier(0.22, 1, 0.36, 1), filter 1.2s ease;
-  will-change: transform;
+  transition: none;
 }
 
-/* 初醒階段：聚焦莉莉絲床前晨光白簾與藍玫瑰（完全看不到莉莉絲） */
+#wake-epilogue-backdrop.is-ring-cg .wake-bg-img {
+  object-position: center 46%;
+}
+
+/* 初醒階段：靜靜停在病房窗邊白簾與藍玫瑰（切換全屏改以緩慢白光過渡，不做突兀縮放） */
 #wake-epilogue-backdrop.cam-bedside .wake-bg-img {
   transform: scale(2.95);
   filter: brightness(1.06) saturate(0.95);
 }
 
-/* 主角張開眼注意到眼前的莉莉絲：鏡頭平滑退開展開 100% 全屏 */
+/* 白光緩慢散開後：完整呈現陽光病房與黑髮黑瞳的她 */
 #wake-epilogue-backdrop.cam-full .wake-bg-img {
   transform: scale(1);
   filter: brightness(1) saturate(1);
+}
+
+/* 真結局一前段（古堡戴戒流淚道別兩幕）：延續古堡深紫紅燭光對話質感，對話框靠左下避開右側戴戒雙手 */
+#screen-wake-epilogue.theme-castle-farewell {
+  background: #0b0612;
+  padding-bottom: 22px;
+}
+
+#screen-wake-epilogue.theme-castle-farewell #wake-epilogue-backdrop {
+  background: #0b0612;
+}
+
+#screen-wake-epilogue.theme-castle-farewell .wake-epilogue-wash {
+  background: linear-gradient(
+    to top right,
+    rgba(10, 6, 18, 0.78) 0%,
+    rgba(10, 6, 18, 0.24) 44%,
+    rgba(10, 6, 16, 0.03) 100%
+  );
+}
+
+#screen-wake-epilogue.theme-castle-farewell .wake-stage-card {
+  align-self: flex-start;
+  margin-left: max(24px, min(42px, 3.2vw));
+  width: min(520px, 46vw);
+  padding: 15px 20px 13px;
+  gap: 10px;
+  background: rgba(14, 9, 24, 0.92);
+  border-color: var(--crimson);
+  box-shadow: 6px 6px 0 #0a080c;
+}
+
+#screen-wake-epilogue.theme-castle-farewell .wake-prose {
+  font-size: 18px;
+  line-height: 1.68;
+  min-height: 54px;
+  color: #f4eef8;
+}
+
+#screen-wake-epilogue.theme-castle-farewell .wake-prose[data-speaker-role="lilith"] {
+  color: #ffd4e4;
+}
+
+#screen-wake-epilogue.theme-castle-farewell .wake-prose[data-speaker-role="protagonist"] {
+  color: #bfeaff;
+}
+
+#screen-wake-epilogue.theme-castle-farewell .wake-speaker-tag[data-speaker-role="lilith"] {
+  background: linear-gradient(135deg, #b81534, #7a0c2a);
+  border-color: #ff8fb8;
+  color: #fff3f8;
+}
+
+#screen-wake-epilogue.theme-castle-farewell .wake-speaker-tag[data-speaker-role="protagonist"] {
+  background: #103247;
+  border-color: #7cd4f8;
+  color: #d6f3ff;
 }
 
 .wake-epilogue-wash {
@@ -4270,7 +4338,8 @@ button:disabled {
   color: #f0f9ff;
 }
 
-.wake-speaker-tag[data-speaker-role="girl"] {
+.wake-speaker-tag[data-speaker-role="girl"],
+.wake-speaker-tag[data-speaker-role="lilith"] {
   background: #7c2448;
   border-color: #e66b9b;
   color: #fff2f7;
@@ -4302,7 +4371,8 @@ button:disabled {
   color: #0e4a7b;
 }
 
-.wake-prose[data-speaker-role="girl"] {
+.wake-prose[data-speaker-role="girl"],
+.wake-prose[data-speaker-role="lilith"] {
   color: #7d1c44;
 }
 
@@ -5109,6 +5179,17 @@ button:disabled {
     overflow-y: auto;
   }
   .wake-prose { font-size: 15px; line-height: 1.55; min-height: 38px; }
+  #screen-wake-epilogue.theme-castle-farewell .wake-stage-card {
+    margin-left: max(12px, env(safe-area-inset-left));
+    width: min(410px, 48vw);
+    padding: 9px 13px 8px;
+    gap: 6px;
+  }
+  #screen-wake-epilogue.theme-castle-farewell .wake-prose {
+    font-size: 13.5px;
+    line-height: 1.5;
+    min-height: 32px;
+  }
 
   #screen-escape { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .escape-card { padding: 12px 16px; gap: 10px; max-height: calc(100dvh - 24px); overflow-y: auto; }

@@ -385,6 +385,9 @@
         './assets/clue-05-doctor-end.webp',
         './assets/clue-07-dracula-past.webp',
         './assets/clue-08-waltz.webp',
+        './assets/cg-lilith-ring-moved.webp',
+        './assets/cg-lilith-ring-smile.webp',
+        './assets/end-true_wake.webp',
         './assets/dream-01.webp',
         './assets/dream-02.webp',
         './assets/dream-03.webp',
@@ -946,6 +949,7 @@
           return;
         }
         if (!this.el.overlayTransition.classList.contains('hidden')) return;
+        if (this.el.whiteFadeCurtain && !this.el.whiteFadeCurtain.classList.contains('hidden')) return;
 
         const snap = this.engine.getSnapshot();
         if (e.key === 'r' || e.key === 'R') {
@@ -980,7 +984,9 @@
           } else if (!this.el.screenDream.classList.contains('hidden')) {
             primaryBtn = this.el.dreamActionArea.querySelector('button');
           } else if (!this.el.screenWakeEpilogue.classList.contains('hidden')) {
-            primaryBtn = this.el.wakeActionArea.querySelector('button');
+            primaryBtn =
+              this.el.wakeActionArea.querySelector('.primary-action-btn') ||
+              this.el.wakeActionArea.querySelector('button');
           } else if (!this.el.screenEscape.classList.contains('hidden')) {
             primaryBtn = this.el.escapeActions.querySelector('button');
           } else if (!this.el.screenDossier.classList.contains('hidden')) {
@@ -1407,15 +1413,19 @@
       }
     }
 
-    // 真結局一戴上戒指後的緩慢白光轉場：全畫面柔和泛白 → 於白光中切至病房床前視角 → 緩緩褪去
-    playWhiteFadeTransition(onMidWhite) {
+    // 真結局一緩慢白光過渡：全畫面柔和泛白 → 於白光中靜靜切換畫面 → 慢慢褪去露出下一幕
+    playWhiteFadeTransition(onMidWhite, { slow = false } = {}) {
       this.clearWhiteFadeTimers();
       const curtain = this.el.whiteFadeCurtain;
       if (!curtain) {
         if (onMidWhite) onMidWhite();
         return;
       }
-      curtain.classList.remove('hidden', 'is-bright', 'is-revealing');
+      const inMs = slow ? 1380 : 1050;
+      const holdMs = slow ? 520 : 340;
+      const outMs = slow ? 1850 : 1500;
+      curtain.classList.remove('hidden', 'is-bright', 'is-revealing', 'is-slow');
+      if (slow) curtain.classList.add('is-slow');
       void curtain.offsetWidth;
       curtain.classList.add('is-bright');
 
@@ -1427,11 +1437,11 @@
           curtain.classList.add('is-revealing');
           this.whiteFadeTimer2 = setTimeout(() => {
             this.whiteFadeTimer2 = null;
-            curtain.classList.remove('is-revealing');
+            curtain.classList.remove('is-revealing', 'is-slow');
             curtain.classList.add('hidden');
-          }, 1500);
-        }, 320);
-      }, 1050);
+          }, outMs);
+        }, holdMs);
+      }, inMs);
     }
 
     // 入夢轉場：畫面先緩緩暗成黑幕，於黑暗中切入夢境再緩緩亮起
@@ -2917,25 +2927,38 @@
     }
 
     // =========================================================================
-    // 真結局醒來特別演出（戴上戒指白光轉場 → 病床床前視角 → 睜眼注意莉莉絲展開全屏 → 兩個世界）
+    // 真結局一特別演出：
+    //   戴上戒指含淚差分 → 含淚閉眼微笑道別 → 緩慢白光過渡 → 醫院床前甦醒 → 再一次緩慢白光過渡 → 黑髮黑瞳的她
     // =========================================================================
     renderWakeEpilogue(snap) {
       this.hideAllScreens(this.el.screenWakeEpilogue);
-      this.audio.setAmbientMode('morning');
+      const sceneMode = snap.wakeSceneMode || 'wake_full';
+      const isCastleRing = sceneMode === 'ring_moved' || sceneMode === 'ring_smile';
+      const isBedside = sceneMode === 'wake_bedside';
+
+      this.el.screenWakeEpilogue.classList.toggle('theme-castle-farewell', isCastleRing);
+      this.audio.setAmbientMode(isCastleRing ? 'fireplace' : 'morning');
       this.audio.setBgmDuck(0.85);
       this.audio.setBgmStage('stage4');
 
+      const imgSrc =
+        sceneMode === 'ring_moved'
+          ? './assets/cg-lilith-ring-moved.webp'
+          : sceneMode === 'ring_smile'
+            ? './assets/cg-lilith-ring-smile.webp'
+            : './assets/end-true_wake.webp';
+
       this.mountImageWithFallback(
         this.el.wakeEpilogueBackdrop,
-        './assets/end-true_wake.webp',
+        imgSrc,
         'wake-bg-img',
         SVG.endingBackdropSVG('wake')
       );
 
-      // 鏡頭演出：甦醒初段聚焦病房床前窗光與藍玫瑰（不顯示莉莉絲）；主角睜眼注意到她時平滑拉遠展開全屏
-      const isBedside = snap.wakeCamMode === 'bedside';
+      // 不對鏡頭做突兀縮放：床前與全屏視角切換一律隱藏於緩慢白光過渡幕之後
       this.el.wakeEpilogueBackdrop.classList.toggle('cam-bedside', isBedside);
       this.el.wakeEpilogueBackdrop.classList.toggle('cam-full', !isBedside);
+      this.el.wakeEpilogueBackdrop.classList.toggle('is-ring-cg', isCastleRing);
 
       const beats = (STORY_EVENTS.TRUE_END_CINEMA && STORY_EVENTS.TRUE_END_CINEMA.wakeEpilogueBeats) || [];
       const idx = snap.wakeEpilogueIndex || 0;
@@ -2948,6 +2971,26 @@
         this.el.wakeProgress.classList.add('hidden');
       }
       this.typeText(this.el.wakeProse, snap.currentLine);
+
+      const doAdvance = () => {
+        if (this.el.whiteFadeCurtain && !this.el.whiteFadeCurtain.classList.contains('hidden')) return;
+        if (nextBeat && nextBeat.whiteFade) {
+          this.audio.playChapterBell();
+          this.playWhiteFadeTransition(
+            () => {
+              this.engine.advanceWakeEpilogue();
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
+            },
+            { slow: true }
+          );
+          return;
+        }
+        this.audio.playClick();
+        this.engine.advanceWakeEpilogue();
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase();
+      };
 
       this.el.wakeActionArea.innerHTML = '';
       this.clearCenterPlayerChoice();
@@ -2964,24 +3007,10 @@
         );
       }
       if (nextBeat && nextBeat.speaker === '你') {
-        this.showCenterPlayerChoice(
-          nextBeat.text,
-          () => {
-            this.audio.playClick();
-            this.engine.advanceWakeEpilogue();
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase();
-          },
-          { theme: 'wake' }
-        );
+        this.showCenterPlayerChoice(nextBeat.text, doAdvance, { theme: isCastleRing ? 'dark' : 'wake' });
       } else {
         this.el.wakeActionArea.appendChild(
-          this.makeActionBtn(isLast ? '前往院長室・檢視結案檔案 ▸' : '繼續 ▸', () => {
-            this.audio.playClick();
-            this.engine.advanceWakeEpilogue();
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase();
-          })
+          this.makeActionBtn(isLast ? '前往院長室・檢視結案檔案 ▸' : '繼續 ▸', doAdvance)
         );
       }
     }
@@ -3125,12 +3154,10 @@
             this.audio.playChapterBell();
             if (ch.id === 'true_wake') {
               this.el.overlayChoice.classList.add('hidden');
-              this.playWhiteFadeTransition(() => {
-                const res = this.engine.chooseTrueEnding('true_wake');
-                if (!res || !res.ok) return;
-                Storage.saveAuto(this.engine);
-                this.renderCurrentPhase();
-              });
+              const res = this.engine.chooseTrueEnding('true_wake');
+              if (!res || !res.ok) return;
+              Storage.saveAuto(this.engine);
+              this.renderCurrentPhase();
               return;
             }
             const res = this.engine.chooseTrueEnding(ch.id);
@@ -5078,11 +5105,9 @@
         this.engine.nightIndex = 7;
         this.engine.activeEndingId = 'true_wake';
         if (fullSequence) {
-          this.playWhiteFadeTransition(() => {
-            this.engine.phase = 'true_choice';
-            this.engine.chooseTrueEnding('true_wake');
-            this.renderCurrentPhase();
-          });
+          this.engine.phase = 'true_choice';
+          this.engine.chooseTrueEnding('true_wake');
+          this.renderCurrentPhase();
           return;
         }
         this.engine.phase = 'ending';

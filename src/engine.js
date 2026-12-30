@@ -1819,6 +1819,13 @@
         dossierTotal: dossier.length,
         activeDossierEntry: dossier[this.dossierPage] || null,
         wakeEpilogueIndex: this.wakeEpilogueIndex,
+        wakeSceneMode:
+          this.phase === 'wake_epilogue' &&
+          this.storyEvents &&
+          this.storyEvents.TRUE_END_CINEMA &&
+          this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats[this.wakeEpilogueIndex]
+            ? this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats[this.wakeEpilogueIndex].scene || 'wake_full'
+            : 'wake_full',
         wakeCamMode:
           this.phase === 'wake_epilogue' &&
           this.storyEvents &&
@@ -1890,6 +1897,13 @@
         fakeCreditsDialogueIndex: this.fakeCreditsDialogueIndex,
         dossierPage: this.dossierPage,
         wakeEpilogueIndex: this.wakeEpilogueIndex,
+        wakeSceneMode:
+          this.phase === 'wake_epilogue' &&
+          this.storyEvents &&
+          this.storyEvents.TRUE_END_CINEMA &&
+          this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats[this.wakeEpilogueIndex]
+            ? this.storyEvents.TRUE_END_CINEMA.wakeEpilogueBeats[this.wakeEpilogueIndex].scene || 'wake_full'
+            : 'wake_full',
         wakeCamMode:
           this.phase === 'wake_epilogue' &&
           this.storyEvents &&
