@@ -30,7 +30,9 @@
         stage2: './assets/bgm/bgm-stage2-bond.mp3',
         stage3: './assets/bgm/bgm-stage3-boss.mp3',
         stage4: './assets/bgm/bgm-stage4-farewell.mp3',
-        dream: './assets/bgm/bgm-dream.mp3'
+        dream: './assets/bgm/bgm-dream.mp3',
+        badEnd: './assets/bgm/bgm-badend.mp3',
+        day6Abyss: './assets/bgm/bgm-day6-abyss.mp3'
       };
     }
 

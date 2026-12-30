@@ -2778,6 +2778,8 @@
     renderEscape(snap) {
       this.hideAllScreens(this.el.screenEscape);
       this.audio.setAmbientMode('silent');
+      this.audio.setBgmDuck(0.92);
+      this.audio.setBgmStage('day6Abyss');
 
       const step = Math.max(0, snap.escapeStep);
       const isIntro = snap.phase === 'escape_intro';
@@ -3153,6 +3155,8 @@
       const bad = snap.activeBadEnd || snap.night.badEnd;
       Storage.recordEnding(bad.id, snap.heart);
       this.audio.setAmbientMode('silent');
+      this.audio.setBgmDuck(0.88);
+      this.audio.setBgmStage(bad.id === 'end_darkness' ? 'day6Abyss' : 'badEnd');
 
       const theme = bad.theme || 'bad';
       this.el.screenEnding.className = `screen theme-${theme}`;
@@ -3217,6 +3221,16 @@
 
       Storage.recordEnding(end.id, snap.heart);
       this.audio.setAmbientMode(end.theme === 'wake' ? 'morning' : 'silent');
+      if (end.id === 'end_darkness') {
+        this.audio.setBgmDuck(0.92);
+        this.audio.setBgmStage('day6Abyss');
+      } else if (end.kind === 'bad') {
+        this.audio.setBgmDuck(0.88);
+        this.audio.setBgmStage('badEnd');
+      } else {
+        this.audio.setBgmDuck(0.85);
+        this.audio.setBgmStage('stage4');
+      }
 
       this.el.screenEnding.className = `screen theme-${end.theme}`;
       this.el.endingBackdrop.innerHTML = SVG.endingBackdropSVG(end.theme);
