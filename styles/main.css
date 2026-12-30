@@ -4230,6 +4230,11 @@ button:disabled {
   filter: brightness(1) saturate(1);
 }
 
+#screen-night.is-ending-cinema .quick-sys-bar button[data-sys="skip"],
+#screen-night.is-ending-cinema .quick-sys-bar button[data-sys="skip"] + .slash {
+  display: none;
+}
+
 /* 真結局一前段（古堡戴戒流淚道別兩幕）：延續古堡深紫紅燭光對話質感，對話框靠左下避開右側戴戒雙手 */
 #screen-wake-epilogue.theme-castle-farewell {
   background: #0b0612;

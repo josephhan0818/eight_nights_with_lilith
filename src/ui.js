@@ -264,7 +264,6 @@
         screenFakeCredits: $('screen-fake-credits'),
         creditsRollStage: $('credits-roll-stage'),
         creditsRollList: $('credits-roll-list'),
-        btnSkipFakeCredits: $('btn-skip-fake-credits'),
         creditsThankyouStage: $('credits-thankyou-stage'),
         creditsCrackLayer: $('credits-crack-layer'),
         creditsThankyouTitle: $('credits-thankyou-title'),
@@ -291,7 +290,6 @@
         screenStayVideo: $('screen-stay-video'),
         stayCinemaVideo: $('stay-cinema-video'),
         stayCinemaSubtitle: $('stay-cinema-subtitle'),
-        btnSkipStayVideo: $('btn-skip-stay-video'),
 
         screenWakeEpilogue: $('screen-wake-epilogue'),
         wakeEpilogueBackdrop: $('wake-epilogue-backdrop'),
@@ -327,7 +325,6 @@
         trueCreditsSub: $('true-credits-sub'),
         trueCreditsStinger: $('true-credits-stinger'),
         trueCreditsActions: $('true-credits-actions'),
-        btnSkipTrueCredits: $('btn-skip-true-credits'),
 
         overlayTrailer: $('overlay-trailer'),
         trailerVideo: $('trailer-video'),
@@ -612,39 +609,15 @@
       this.el.trailerVideo.addEventListener('ended', () => {
         this.closeTrailerOverlay();
       });
-      this.el.btnSkipStayVideo.addEventListener('click', () => {
-        this.audio.playClick();
+      this.el.stayCinemaVideo.addEventListener('ended', () => {
         this.completeStayVideo();
       });
-      this.el.stayCinemaVideo.addEventListener('ended', () => {
+      this.el.stayCinemaVideo.addEventListener('error', () => {
         this.completeStayVideo();
       });
       this.el.stayCinemaVideo.addEventListener('timeupdate', () => {
         this.syncStayVideoSubtitle();
       });
-      this.el.btnSkipTrueCredits.addEventListener('click', () => {
-        this.audio.playClick();
-        this.showTrueCreditsClosing();
-      });
-      if (this.el.trueCreditsRollStage) {
-        this.el.trueCreditsRollStage.addEventListener('click', () => {
-          if (!this.el.trueCreditsRollStage.classList.contains('hidden')) {
-            this.audio.playClick();
-            this.showTrueCreditsClosing();
-          }
-        });
-      }
-      if (this.el.btnSkipFakeCredits) {
-        this.el.btnSkipFakeCredits.addEventListener('click', e => {
-          e.stopPropagation();
-          this.skipFakeCreditsRoll();
-        });
-      }
-      if (this.el.creditsRollStage) {
-        this.el.creditsRollStage.addEventListener('click', () => {
-          this.skipFakeCreditsRoll();
-        });
-      }
       if (this.el.stayCinemaVideo) {
         this.el.stayCinemaVideo.addEventListener('click', () => {
           if (this.el.stayCinemaVideo.paused) {
@@ -1562,6 +1535,7 @@
     // =========================================================================
     renderNight(snap, opts = {}) {
       this.hideAllScreens(this.el.screenNight);
+      this.el.screenNight.classList.toggle('is-ending-cinema', snap.phase === 'stay_pre');
 
       const n = snap.night;
       const isPrologue = snap.isPrologue;
@@ -2994,18 +2968,6 @@
 
       this.el.wakeActionArea.innerHTML = '';
       this.clearCenterPlayerChoice();
-      if (!isLast) {
-        this.el.wakeActionArea.appendChild(
-          this.makeSecondaryBtn('略過演出 ▸', () => {
-            this.audio.playClick();
-            while (this.engine.phase === 'wake_epilogue') {
-              this.engine.advanceWakeEpilogue();
-            }
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase();
-          })
-        );
-      }
       if (nextBeat && nextBeat.speaker === '你') {
         this.showCenterPlayerChoice(nextBeat.text, doAdvance, { theme: isCastleRing ? 'dark' : 'wake' });
       } else {
@@ -3353,7 +3315,6 @@
 
       if (opts.startRoll) {
         this.el.creditsRollStage.classList.remove('hidden');
-        if (this.el.btnSkipFakeCredits) this.el.btnSkipFakeCredits.classList.remove('hidden');
         this.el.creditsThankyouStage.classList.add('hidden');
         this.el.creditsDialogueBox.classList.add('hidden');
         this.el.screenFakeCredits.classList.remove('crack-ready');
@@ -3375,7 +3336,6 @@
 
       // 製作名單結束：停在「謝謝遊玩」不動，跳出主角質疑對話與點擊裂痕提示
       this.el.creditsRollStage.classList.add('hidden');
-      if (this.el.btnSkipFakeCredits) this.el.btnSkipFakeCredits.classList.add('hidden');
       this.el.creditsThankyouStage.classList.remove('hidden');
       this.el.creditsDialogueBox.classList.remove('hidden');
 
@@ -3769,7 +3729,6 @@
       const cinema = STORY_EVENTS.TRUE_END_CINEMA;
       this.el.trueCreditsRollStage.classList.remove('hidden');
       this.el.trueCreditsClosing.classList.add('hidden');
-      this.el.btnSkipTrueCredits.classList.remove('hidden');
       this.el.trueCreditsRollList.innerHTML = cinema.staffRoll
         .map(item => `<div><div class="credits-role">${item.role}</div><div class="credits-name">${item.name}</div></div>`)
         .join('');
@@ -3792,7 +3751,6 @@
       const meta = isWake ? cinema.trueWakeClosing : cinema.trueStayClosing;
 
       this.el.trueCreditsRollStage.classList.add('hidden');
-      this.el.btnSkipTrueCredits.classList.add('hidden');
       this.el.trueCreditsClosing.classList.remove('hidden');
       this.el.trueCreditsRose.innerHTML = SVG.roseSVG(isWake ? 'blue' : 'twin', 64);
       this.el.trueCreditsKicker.textContent = meta.kicker;
@@ -5302,18 +5260,6 @@
         this.renderCurrentPhase();
       } else if (snap.phase === 'dream_after') {
         this.engine.finishDream();
-        Storage.saveAuto(this.engine);
-        this.renderCurrentPhase();
-      } else if (snap.phase === 'stay_pre') {
-        while (this.engine.phase === 'stay_pre') {
-          this.engine.advanceStayPre();
-        }
-        Storage.saveAuto(this.engine);
-        this.renderCurrentPhase();
-      } else if (snap.phase === 'wake_epilogue') {
-        while (this.engine.phase === 'wake_epilogue') {
-          this.engine.advanceWakeEpilogue();
-        }
         Storage.saveAuto(this.engine);
         this.renderCurrentPhase();
       }
