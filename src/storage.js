@@ -11,6 +11,7 @@
   const DEFAULT_CONFIG = {
     bgmVolume: 0.45,
     sfxVolume: 0.65,
+    voiceVolume: 0.85,
     typeSpeed: 26, // ms per char
     autoDelay: 1800,
     videoBgEnabled: true,

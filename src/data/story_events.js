@@ -664,6 +664,7 @@
       { role: 'STORY & DIRECTION', name: '莉莉絲的織夢室' },
       { role: 'VISUAL ART & CINEMATICS', name: '哥德平塗美術與影像工坊' },
       { role: 'INTERACTIVE ENGINE', name: '故事對決與意識連結系統' },
+      { role: 'CHARACTER VOICE', name: 'AivisSpeech: まい（莉莉絲） · VOICEVOX:剣崎雌雄（心魔・德古拉）' },
       { role: 'MUSIC (CC BY 4.0)', name: 'Kevin MacLeod (incompetech.com) — "Darkest Child", "Dark Hallway", "Midnight Tale", "Halls of the Undead", "Bittersweet", "Calmant", "Oppressive Gloom", "The Dread"' },
       { role: 'SPECIAL THANKS', name: '謝謝每一位願意把故事聽到最後的說書人' }
     ],

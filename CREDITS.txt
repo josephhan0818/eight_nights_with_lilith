@@ -25,6 +25,19 @@ License: Creative Commons: By Attribution 4.0 License
          http://creativecommons.org/licenses/by/4.0/
 
 --------------------------------------------------------------------------------
+CHARACTER VOICE (36 PART-VOICE TRACKS — assets/voice/)
+--------------------------------------------------------------------------------
+
+Lilith / Dream Girl / Real-World Awakening (31 tracks):
+  AivisSpeech: まい（妖艶な女性）by MAHOPROGRAM
+  License: ACML 1.0 (Commercial use permitted, attribution optional)
+
+Boss — Heart Demon Dracula (5 tracks):
+  VOICEVOX:剣崎雌雄
+  License: VOICEVOX Kenzaki Mesuo Terms (Personal/indie commercial use permitted
+           with required attribution "VOICEVOX:剣崎雌雄")
+
+--------------------------------------------------------------------------------
 SOUND EFFECTS & AMBIENCE
 --------------------------------------------------------------------------------
 
@@ -35,6 +48,9 @@ ambience are procedurally synthesized in real time via Web Audio API
 --------------------------------------------------------------------------------
 STEAM / STORE PAGE READY COPY-PASTE BLOCK
 --------------------------------------------------------------------------------
+
+Voice Credits:
+VOICEVOX:剣崎雌雄 / AivisSpeech: まい
 
 Music Credits:
 "Darkest Child", "Dark Hallway", "Midnight Tale", "Halls of the Undead",

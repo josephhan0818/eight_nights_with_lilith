@@ -40,7 +40,12 @@
         storyEvents: STORY_EVENTS
       });
       this.audio = new AudioEngine();
-      this.audio.setVolumes({ bgmVolume: this.config.bgmVolume, sfxVolume: this.config.sfxVolume });
+      this.audio.setVolumes({
+        bgmVolume: this.config.bgmVolume,
+        sfxVolume: this.config.sfxVolume,
+        voiceVolume: this.config.voiceVolume
+      });
+      this._lastVoiceCueKey = '';
       this.videoMgr = null;
 
       this.typingTimer = null;
@@ -564,6 +569,100 @@
         this.triggerStageJuice('win');
       } else {
         this.triggerStageJuice('lose');
+      }
+      this.playCardPlayVoice(res);
+    }
+
+    playVoiceOnce(cueKey, voiceIdOrList, opts = {}) {
+      if (!cueKey || this._lastVoiceCueKey === cueKey) return false;
+      this._lastVoiceCueKey = cueKey;
+      if (Array.isArray(voiceIdOrList)) {
+        return this.audio.playVoiceRandom(voiceIdOrList, opts);
+      }
+      return this.audio.playVoice(voiceIdOrList, opts);
+    }
+
+    playCardPlayVoice(res) {
+      const snap = res && res.snapshot;
+      if (!snap || snap.isPrologue) return;
+      if (snap.isBoss) {
+        if (res.win && res.streak >= 2 && snap.phase === 'boss_pre') {
+          this.audio.playVoice('vo-lilith-gown-moved-01');
+        }
+        return;
+      }
+      if (snap.phase !== 'pre') return;
+
+      if (res.resonance) {
+        this.audio.playVoice('vo-resonance-gasp');
+        return;
+      }
+
+      const outfit = snap.outfit || 'classic';
+      if (outfit === 'cloak') {
+        if (res.win) {
+          this.audio.playVoiceRandom(['vo-lilith-calm-win-01', 'vo-lilith-calm-win-02']);
+        } else {
+          this.audio.playVoice('vo-lilith-calm-lose-01');
+        }
+      } else if (outfit === 'wedding') {
+        if (res.win && (res.viaTrump || res.fromSkillCheck)) {
+          this.audio.playVoice('vo-lilith-gown-moved-01');
+        } else if (res.win && res.streak >= 2) {
+          this.audio.playVoice('vo-lilith-gown-streak-01');
+        } else if (res.win) {
+          this.audio.playVoiceRandom(['vo-lilith-gown-win-01', 'vo-lilith-gown-win-02']);
+        } else {
+          this.audio.playVoice('vo-lilith-gown-lose-01');
+        }
+      } else {
+        if (res.win && (res.viaTrump || res.fromSkillCheck)) {
+          this.audio.playVoice('vo-lilith-classic-shy-01');
+        } else if (res.win && res.streak >= 2) {
+          this.audio.playVoice('vo-lilith-classic-streak-01');
+        } else if (res.win) {
+          this.audio.playVoiceRandom(['vo-lilith-classic-win-01', 'vo-lilith-classic-win-02']);
+        } else {
+          this.audio.playVoiceRandom(['vo-lilith-classic-lose-01', 'vo-lilith-classic-lose-02']);
+        }
+      }
+    }
+
+    syncNightVoiceCue(snap) {
+      if (!snap) return;
+      if (snap.phase === 'prologue_intro' && snap.prologueIntroIndex === 3) {
+        this.playVoiceOnce('prologue_intro:3', 'vo-prologue-threat');
+      } else if (snap.phase === 'prologue_unmask' && snap.prologueUnmaskIndex === 4) {
+        this.playVoiceOnce('prologue_unmask:4', 'vo-prologue-unmask');
+      } else if (snap.phase === 'pre' && snap.log.length === 0) {
+        const retries = (snap.retryCountByNight && snap.retryCountByNight[snap.nightIndex]) || 0;
+        const lockedN6 = snap.nightIndex === 5 && !snap.metaInvitationUnlocked && !snap.allSkillsMode;
+        if (retries >= 1 && !lockedN6) {
+          this.playVoiceOnce(`dejavu:${snap.nightIndex}:${retries}`, 'vo-retry-dejavu');
+        }
+      } else if (snap.phase === 'respond' && snap.statement) {
+        const rKey = `respond:${snap.nightIndex}:${snap.log.length}:${snap.statement.id}`;
+        if (snap.statement.maskedTier) {
+          this.playVoiceOnce(rKey, 'vo-night4-masked');
+        } else if (snap.statement.gentleYield) {
+          this.playVoiceOnce(rKey, 'vo-night8-yield');
+        } else if (snap.outfit === 'cloak' && snap.log.length % 2 === 0) {
+          this.playVoiceOnce(rKey, 'vo-lilith-calm-prompt-01');
+        } else if (snap.outfit === 'wedding' && snap.log.length % 2 === 0) {
+          this.playVoiceOnce(rKey, 'vo-lilith-gown-sigh-01');
+        }
+      } else if (snap.phase === 'night_clear' && snap.outfit === 'wedding') {
+        this.playVoiceOnce(`night_clear:${snap.nightIndex}`, 'vo-lilith-gown-moved-01');
+      } else if (snap.phase === 'true_choice') {
+        this.playVoiceOnce('true_choice', 'vo-lilith-gown-sigh-01');
+      } else if (snap.phase === 'boss_intro' && snap.bossIntroIndex === 0) {
+        this.playVoiceOnce('boss_intro:0', 'vo-boss-intro');
+      } else if (snap.phase === 'boss_respond' && snap.statement) {
+        this.playVoiceOnce(`boss_respond:${snap.log.length}:${snap.statement.id}`, 'vo-boss-attack');
+      } else if (snap.phase === 'boss_rebuttal' && (!snap.bossRebuttalTriedIds || snap.bossRebuttalTriedIds.length === 0)) {
+        this.playVoiceOnce('boss_rebuttal:start', 'vo-boss-rebuttal');
+      } else if (snap.phase === 'stay_pre' && snap.stayPreIndex === 7) {
+        this.playVoiceOnce('stay_pre:7', 'vo-true2-stay-sob');
       }
     }
 
@@ -1297,6 +1396,8 @@
       if (this.el.dreamFadeCurtain) this.el.dreamFadeCurtain.classList.add('hidden');
       if (this.el.whiteFadeCurtain) this.el.whiteFadeCurtain.classList.add('hidden');
       this.hideAllScreens(this.el.screenTitle);
+      this.audio.stopVoice();
+      this._lastVoiceCueKey = '';
       this.el.devSceneBar.classList.add('hidden');
       const locked = Boolean(metaLocked || this.engine.metaTitleLockNight6);
       this.audio.setAmbientMode('silent');
@@ -1812,7 +1913,8 @@
         this.el.dialogueYourLine.textContent = '';
       }
 
-      // 打字機顯示台詞＋極克制的潛意識直覺低語（零劇透）
+      // 打字機顯示台詞＋極克制的潛意識直覺低語（零劇透）＋ 情感語音觸發
+      this.syncNightVoiceCue(snap);
       this.typeText(this.el.dialogueText, snap.currentLine, () => {
         this.scheduleAutoIfNeeded(snap);
       });
@@ -2819,10 +2921,12 @@
             if (res.correct) {
               this.clearCenterPlayerChoice();
               this.audio.playDramaticDrop('boss_break');
+              this.audio.playVoice('vo-boss-break', { duckBgm: false });
               this.triggerBossBreakFlash();
               this.triggerStageJuice('break', 'BREAK · 心魔破防！');
             } else {
               this.audio.playLose();
+              this.audio.playVoice('vo-boss-taunt');
               this.triggerStageJuice('lose', '謊言未被戳破');
             }
             Storage.saveAuto(this.engine);
@@ -2875,6 +2979,13 @@
       this.el.dreamAfterBox.classList.add('hidden');
 
       const isLast = (snap.dreamBeatIndex || 0) >= dream.beats.length - 1;
+      if (dream.day === 3 && snap.dreamBeatIndex === 3) {
+        this.playVoiceOnce('dream:3:3', 'vo-dream-03-quiet');
+      } else if (dream.day === 5 && snap.dreamBeatIndex === 11) {
+        this.playVoiceOnce('dream:5:11', 'vo-dream-05-goodbye');
+      } else if (dream.day === 6 && snap.dreamBeatIndex === 8) {
+        this.playVoiceOnce('dream:6:8', 'vo-dream-06-help');
+      }
       this.typeText(this.el.dreamProse, snap.currentLine);
 
       if (!isLast) {
@@ -2915,6 +3026,9 @@
       this.audio.setAmbientMode('silent');
       this.audio.setBgmDuck(0.92);
       this.audio.setBgmStage('day6Abyss');
+      if (snap.phase === 'escape_intro' && this.engine.escapeIntroIndex === 2) {
+        this.playVoiceOnce('escape_intro:2', 'vo-clue-06-push');
+      }
 
       const step = Math.max(0, snap.escapeStep);
       const isIntro = snap.phase === 'escape_intro';
@@ -3091,6 +3205,13 @@
       const nextBeat = !isLast ? beats[idx + 1] : null;
 
       this.applySpeakerStyle(this.el.wakeSpeaker, this.el.wakeProse, snap.currentSpeaker || '旁白');
+      if (idx === 2) {
+        this.playVoiceOnce('wake_epilogue:2', 'vo-true1-ring-cry');
+      } else if (idx === 7) {
+        this.playVoiceOnce('wake_epilogue:7', 'vo-true1-ring-farewell');
+      } else if (idx === 17) {
+        this.playVoiceOnce('wake_epilogue:17', 'vo-true1-wake-thanks');
+      }
       if (this.el.wakeProgress) {
         this.el.wakeProgress.textContent = '';
         this.el.wakeProgress.classList.add('hidden');
@@ -3784,6 +3905,7 @@
     // 遊戲鋼琴預告片播放（#overlay-trailer）
     // =========================================================================
     openTrailerOverlay() {
+      this.audio.stopVoice();
       this.audio.setAmbientMode('silent');
       this.audio.setBgmStage('silent');
       const v = this.el.trailerVideo;
@@ -3917,6 +4039,7 @@
         this.el.trueCreditsStinger.innerHTML = cinema.stayPostStinger
           .map(b => (!b.speaker || b.speaker === '旁白' ? `<p>${b.text}</p>` : `<p><b>${b.speaker}：</b>${b.text}</p>`))
           .join('');
+        this.playVoiceOnce('true_credits:stay_stinger', 'vo-true2-stay-stinger');
       } else {
         this.el.trueCreditsStinger.classList.add('hidden');
         this.el.trueCreditsStinger.innerHTML = '';
@@ -4489,6 +4612,13 @@
           <input id="cfg-sfx" type="range" min="0" max="100" value="${Math.round(cfg.sfxVolume * 100)}">
         </div>
         <div class="config-row">
+          <label for="cfg-voice">角色配音音量（${Math.round((cfg.voiceVolume ?? 0.85) * 100)}%）</label>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input id="cfg-voice" type="range" min="0" max="100" value="${Math.round((cfg.voiceVolume ?? 0.85) * 100)}">
+            <button type="button" class="mini-btn" id="btn-test-voice">試聽語音</button>
+          </div>
+        </div>
+        <div class="config-row">
           <label for="cfg-speed">對話打字速度（${cfg.typeSpeed === 0 ? '瞬間' : cfg.typeSpeed + 'ms/字'}）</label>
           <input id="cfg-speed" type="range" min="0" max="55" value="${cfg.typeSpeed}">
         </div>
@@ -4544,9 +4674,12 @@
           </div>
         </div>
         <div class="config-credits-box">
-          <div class="config-credits-title">音樂版權與授權聲明 · MUSIC CREDITS (CC BY 4.0)</div>
+          <div class="config-credits-title">音樂與角色配音授權聲明 · AUDIO &amp; VOICE CREDITS</div>
           <p class="config-credits-list">
-            "Darkest Child"、"Dark Hallway"、"Midnight Tale"、"Halls of the Undead"、"Bittersweet"、"Calmant"、"Oppressive Gloom"、"The Dread"
+            角色配音：<b>AivisSpeech: まい</b>（莉莉絲／少女 · ACML 1.0） · <b>VOICEVOX:剣崎雌雄</b>（心魔・德古拉）
+          </p>
+          <p class="config-credits-list">
+            背景配樂（CC BY 4.0）："Darkest Child"、"Dark Hallway"、"Midnight Tale"、"Halls of the Undead"、"Bittersweet"、"Calmant"、"Oppressive Gloom"、"The Dread"
           </p>
           <p class="config-credits-meta">
             Composer: <b>Kevin MacLeod</b> (<a href="https://incompetech.com/" target="_blank" rel="noopener noreferrer">incompetech.com</a>)<br>
@@ -4566,6 +4699,18 @@
         this.config = Storage.saveConfig({ ...this.config, sfxVolume: Number(e.target.value) / 100 });
         this.audio.setVolumes({ sfxVolume: this.config.sfxVolume });
         body.querySelector('label[for="cfg-sfx"]').textContent = `介面與翻牌音效音量（${e.target.value}%）`;
+      });
+      body.querySelector('#cfg-voice').addEventListener('input', e => {
+        this.config = Storage.saveConfig({ ...this.config, voiceVolume: Number(e.target.value) / 100 });
+        this.audio.setVolumes({ voiceVolume: this.config.voiceVolume });
+        body.querySelector('label[for="cfg-voice"]').textContent = `角色配音音量（${e.target.value}%）`;
+      });
+      body.querySelector('#btn-test-voice').addEventListener('click', () => {
+        this.audio.playVoiceRandom([
+          'vo-lilith-classic-win-01',
+          'vo-lilith-gown-win-01',
+          'vo-true1-wake-thanks'
+        ]);
       });
       body.querySelector('#cfg-speed').addEventListener('input', e => {
         const ms = Number(e.target.value);

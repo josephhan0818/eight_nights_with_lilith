@@ -9,6 +9,7 @@
       this.sfxGain = null;
       this.bgmVolume = 0.45;
       this.sfxVolume = 0.65;
+      this.voiceVolume = 0.85;
       this.mode = 'silent'; // silent | fireplace | morning | chamber
       this.noiseNode = null;
       this.filterNode = null;
@@ -17,10 +18,16 @@
       this.unlocked = false;
       this.bgmStage = 'silent';
       this.bgmDuck = 1.0;
+      this.voiceBgmDuck = 1.0;
       this.bgmAudioMap = new Map();
       this.bgmMissing = new Set();
       this.activeBgmEl = null;
       this.bgmFadeTimers = new WeakMap();
+      this.voiceAudioMap = new Map();
+      this.voiceMissing = new Set();
+      this.activeVoiceEl = null;
+      this.activeVoiceId = null;
+      this._lastVoicePick = '';
     }
 
     static get BGM_TRACKS() {
@@ -66,7 +73,7 @@
       }
     }
 
-    setVolumes({ bgmVolume, sfxVolume }) {
+    setVolumes({ bgmVolume, sfxVolume, voiceVolume }) {
       if (typeof bgmVolume === 'number') {
         this.bgmVolume = Math.max(0, Math.min(1, bgmVolume));
         if (this.ambientGain && this.ctx) {
@@ -80,6 +87,14 @@
         this.sfxVolume = Math.max(0, Math.min(1, sfxVolume));
         if (this.sfxGain && this.ctx) {
           this.sfxGain.gain.setTargetAtTime(this.sfxVolume * 0.45, this.ctx.currentTime, 0.05);
+        }
+      }
+      if (typeof voiceVolume === 'number') {
+        this.voiceVolume = Math.max(0, Math.min(1, voiceVolume));
+        if (this.activeVoiceEl && !this.activeVoiceEl.paused) {
+          try {
+            this.activeVoiceEl.volume = this.voiceVolume;
+          } catch (e) {}
         }
       }
     }
@@ -109,7 +124,103 @@
     }
 
     getTargetBgmGain() {
-      return Math.max(0, Math.min(1, this.bgmVolume * 0.68 * (this.bgmDuck || 1)));
+      return Math.max(0, Math.min(1, this.bgmVolume * 0.68 * (this.bgmDuck || 1) * (this.voiceBgmDuck || 1)));
+    }
+
+    isVoicePlaying() {
+      return Boolean(this.activeVoiceEl && !this.activeVoiceEl.paused && !this.activeVoiceEl.ended);
+    }
+
+    stopVoice() {
+      if (this.activeVoiceEl) {
+        try {
+          this.activeVoiceEl.pause();
+          this.activeVoiceEl.currentTime = 0;
+        } catch (e) {}
+        this.activeVoiceEl = null;
+        this.activeVoiceId = null;
+      }
+      if (this.voiceBgmDuck !== 1.0) {
+        this.voiceBgmDuck = 1.0;
+        if (this.activeBgmEl && !this.activeBgmEl.paused) {
+          this.fadeAudioElement(this.activeBgmEl, this.getTargetBgmGain(), 320);
+        }
+      }
+    }
+
+    playVoice(voiceId, { duckBgm = true } = {}) {
+      try {
+        if (!voiceId || this.voiceVolume <= 0 || this.voiceMissing.has(voiceId)) return false;
+        if (typeof global.Audio !== 'function') return false;
+        this.stopVoice();
+
+        let el = this.voiceAudioMap.get(voiceId);
+        if (!el) {
+          el = new global.Audio(`./assets/voice/${voiceId}.mp3`);
+          el.preload = 'auto';
+          el.addEventListener('error', () => {
+            this.voiceMissing.add(voiceId);
+            if (this.activeVoiceEl === el) {
+              this.activeVoiceEl = null;
+              this.activeVoiceId = null;
+              this.restoreVoiceBgmDuck();
+            }
+          });
+          el.addEventListener('ended', () => {
+            if (this.activeVoiceEl === el) {
+              this.activeVoiceEl = null;
+              this.activeVoiceId = null;
+              this.restoreVoiceBgmDuck();
+            }
+          });
+          this.voiceAudioMap.set(voiceId, el);
+        }
+
+        el.currentTime = 0;
+        el.volume = Math.max(0, Math.min(1, this.voiceVolume));
+        this.activeVoiceEl = el;
+        this.activeVoiceId = voiceId;
+        if (duckBgm) {
+          this.voiceBgmDuck = 0.72;
+          if (this.activeBgmEl && !this.activeBgmEl.paused) {
+            this.fadeAudioElement(this.activeBgmEl, this.getTargetBgmGain(), 180);
+          }
+        }
+        const p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            if (this.activeVoiceEl === el) {
+              this.activeVoiceEl = null;
+              this.activeVoiceId = null;
+              this.restoreVoiceBgmDuck();
+            }
+          });
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    restoreVoiceBgmDuck() {
+      if (this.voiceBgmDuck === 1.0) return;
+      this.voiceBgmDuck = 1.0;
+      if (this.activeBgmEl && !this.activeBgmEl.paused) {
+        this.fadeAudioElement(this.activeBgmEl, this.getTargetBgmGain(), 420);
+      }
+    }
+
+    playVoiceRandom(ids = [], opts = {}) {
+      if (!Array.isArray(ids) || !ids.length) return false;
+      let pool = ids.filter(id => !this.voiceMissing.has(id));
+      if (!pool.length) return false;
+      if (pool.length > 1 && this._lastVoicePick) {
+        const filtered = pool.filter(id => id !== this._lastVoicePick);
+        if (filtered.length) pool = filtered;
+      }
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      this._lastVoicePick = chosen;
+      return this.playVoice(chosen, opts);
     }
 
     setBgmDuck(factor = 1.0) {
@@ -362,7 +473,7 @@
     }
 
     playTypeTick(speakerRole = 'narrator', expr = 'neutral') {
-      if (!this.ctx || this.sfxVolume <= 0) return;
+      if (!this.ctx || this.sfxVolume <= 0 || this.isVoicePlaying()) return;
       if (speakerRole === 'lilith') {
         const exprShift = expr === 'happy' ? 48 : expr === 'moved' ? 18 : expr === 'bored' ? -68 : 0;
         const base = 610 + exprShift + (Math.random() * 52 - 26);
