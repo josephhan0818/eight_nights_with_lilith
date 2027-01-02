@@ -309,7 +309,24 @@
     </div>
   </section>
 
-  <!-- 3C. 第六夜失敗特殊互動：「離開古堡」黑暗奔跑 -->
+  <!-- 3B2. 像素夢境探索畫面（上帝視角 3/4・960×540・統一發光踏板語言・零文字教學） -->
+  <section id="screen-pixel-dream" class="screen hidden" aria-label="夢境像素探索">
+    <div class="pixel-stage-shell">
+      <canvas id="pixel-dream-canvas" width="960" height="540"></canvas>
+      <div class="pixel-top-controls">
+        <button id="btn-px-relaxed" class="hud-btn pixel-hud-btn" type="button" title="寬鬆模式：時間 ×1.5">寬鬆 ×1.5</button>
+        <button id="btn-px-restart" class="hud-btn pixel-hud-btn" type="button">重試</button>
+        <button id="btn-px-dev" class="hud-btn dev-hud-btn hidden" type="button">DEV</button>
+        <button id="btn-px-title" class="hud-btn pixel-hud-btn" type="button">標題</button>
+      </div>
+      <div id="pixel-dpad" class="pixel-dpad" aria-label="方向控制">
+        <button type="button" class="dpad-btn dpad-up" data-dx="0" data-dy="-1" aria-label="上">▲</button>
+        <button type="button" class="dpad-btn dpad-left" data-dx="-1" data-dy="0" aria-label="左">◀</button>
+        <button type="button" class="dpad-btn dpad-right" data-dx="1" data-dy="0" aria-label="右">▶</button>
+        <button type="button" class="dpad-btn dpad-down" data-dx="0" data-dy="1" aria-label="下">▼</button>
+      </div>
+    </div>
+  </section>
   <section id="screen-escape" class="screen hidden">
     <div id="escape-backdrop"></div>
     <div class="escape-card">
@@ -609,6 +626,7 @@
   <script src="./src/audio.js"></script>
   <script src="./src/video_manager.js"></script>
   <script src="./src/engine.js"></script>
+  <script src="./src/pixel_dream.js"></script>
   <script src="./src/ui.js"></script>
 </body>
 </html>

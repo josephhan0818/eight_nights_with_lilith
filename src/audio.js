@@ -630,6 +630,37 @@
       this.playTone(210, { type: 'sawtooth', duration: 0.16, gain: 0.18, slideTo: 120 });
       this.playTone(135, { type: 'triangle', duration: 0.28, gain: 0.2, delay: 0.07, slideTo: 85 });
     }
+
+    // 夢境像素探索踏板音效（音階隨連續踩對逐階上升／踩錯悶聲／拍門重擊／像素崩解）
+    playPadStep(stepIndex = 0) {
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+      const freq = scale[Math.max(0, Math.min(scale.length - 1, Number(stepIndex) || 0))];
+      this.playTone(freq, { type: 'triangle', duration: 0.16, gain: 0.24 });
+      this.playTone(freq * 1.5, { type: 'sine', duration: 0.22, gain: 0.14, delay: 0.04 });
+    }
+
+    playPadWrong() {
+      this.playTone(142, { type: 'triangle', duration: 0.15, gain: 0.2, slideTo: 92 });
+    }
+
+    playDoorBang() {
+      this.playTone(76, { type: 'triangle', duration: 0.22, gain: 0.34, slideTo: 40 });
+      this.playTone(118, { type: 'sawtooth', duration: 0.09, gain: 0.14, slideTo: 55 });
+    }
+
+    playPixelDeath() {
+      const notes = [440, 349.23, 261.63, 185.0, 110.0];
+      notes.forEach((f, i) => {
+        this.playTone(f, { type: 'sawtooth', duration: 0.16, gain: 0.2, delay: i * 0.065, slideTo: f * 0.72 });
+      });
+    }
+
+    playDreamClear() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, i) => {
+        this.playTone(f, { type: 'triangle', duration: 0.34, gain: 0.2, delay: i * 0.08 });
+      });
+    }
   }
 
   global.LILITH = global.LILITH || {};

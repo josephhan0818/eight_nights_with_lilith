@@ -12,6 +12,7 @@
     bgmVolume: 0.45,
     sfxVolume: 0.65,
     voiceVolume: 0.85,
+    pixelRelaxedMode: false,
     typeSpeed: 26, // ms per char
     autoDelay: 1800,
     videoBgEnabled: true,
@@ -26,6 +27,8 @@
     unlockedEndings: [],
     discoveredMemories: [], // [{ id, day, isDream?, title, text }]
     playedStoryIds: [],
+    dreamDeaths: [],
+    dreamCleared: [false, false, false, false, false, false, false, false],
     bestHeart: 0,
     clearedOnce: false
   };
@@ -129,9 +132,40 @@
         unlockedEndings: Array.isArray(m.unlockedEndings) ? m.unlockedEndings : [],
         discoveredMemories: Array.isArray(m.discoveredMemories) ? m.discoveredMemories : [],
         playedStoryIds: Array.isArray(m.playedStoryIds) ? m.playedStoryIds : [],
+        dreamDeaths: Array.isArray(m.dreamDeaths) ? m.dreamDeaths : [],
+        dreamCleared:
+          Array.isArray(m.dreamCleared) && m.dreamCleared.length === 8
+            ? m.dreamCleared.slice()
+            : [false, false, false, false, false, false, false, false],
         bestHeart: typeof m.bestHeart === 'number' ? m.bestHeart : 0,
         clearedOnce: Boolean(m.clearedOnce)
       };
+    },
+
+    recordDreamDeath(deathObj) {
+      if (!deathObj || !deathObj.id) return this.getMeta();
+      const meta = this.getMeta();
+      if (!meta.dreamDeaths.some(d => d.id === deathObj.id)) {
+        meta.dreamDeaths.push({
+          id: deathObj.id,
+          dreamNum: deathObj.dreamNum,
+          title: deathObj.title,
+          line: deathObj.line
+        });
+        safeWrite(KEYS.META, meta);
+      }
+      return meta;
+    },
+
+    recordDreamCleared(dreamNum) {
+      const idx = Number(dreamNum) - 1;
+      if (idx < 0 || idx >= 8) return this.getMeta();
+      const meta = this.getMeta();
+      if (!meta.dreamCleared[idx]) {
+        meta.dreamCleared[idx] = true;
+        safeWrite(KEYS.META, meta);
+      }
+      return meta;
     },
 
     recordEnding(endingId, heart = 0) {

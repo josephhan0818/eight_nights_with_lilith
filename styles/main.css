@@ -4469,6 +4469,99 @@ button:disabled {
   }
 }
 
+/* ==========================================================================
+   15H. 像素夢境探索畫面 (#screen-pixel-dream · 960×540 整數粗像素不模糊)
+   ========================================================================== */
+#screen-pixel-dream {
+  background: #05040a;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pixel-stage-shell {
+  position: relative;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #05040a;
+  box-shadow: 0 0 0 2px rgba(216, 27, 59, 0.35);
+}
+
+#pixel-dream-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pixel-top-controls {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pixel-hud-btn.active {
+  background: linear-gradient(135deg, #2b8a3e, #1864ab);
+  border-color: #ffd166;
+  color: #fff9db;
+}
+
+.pixel-dpad {
+  display: none;
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  z-index: 14;
+  width: 126px;
+  height: 126px;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(3, 40px);
+  gap: 3px;
+  opacity: 0.78;
+}
+
+.pixel-dpad .dpad-btn {
+  background: rgba(14, 10, 24, 0.86);
+  border: 2px solid rgba(255, 209, 102, 0.75);
+  color: #fff3d6;
+  font-size: 15px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+}
+
+.pixel-dpad .dpad-btn:active {
+  background: #d81b3b;
+  border-color: #ffffff;
+}
+
+.pixel-dpad .dpad-up { grid-column: 2; grid-row: 1; }
+.pixel-dpad .dpad-left { grid-column: 1; grid-row: 2; }
+.pixel-dpad .dpad-right { grid-column: 3; grid-row: 2; }
+.pixel-dpad .dpad-down { grid-column: 2; grid-row: 3; }
+
+@media (hover: none), (pointer: coarse), (max-height: 540px) {
+  .pixel-dpad {
+    display: grid;
+  }
+}
+
 /* 真結局一前段（古堡戴戒流淚道別兩幕）：延續古堡深紫紅燭光對話質感，對話框靠左下避開右側戴戒雙手 */
 #screen-wake-epilogue.theme-castle-farewell {
   background: #0b0612;

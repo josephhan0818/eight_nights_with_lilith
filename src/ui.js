@@ -202,6 +202,14 @@
         dreamAfterNote: $('dream-after-note'),
         dreamActionArea: $('dream-action-area'),
 
+        screenPixelDream: $('screen-pixel-dream'),
+        pixelDreamCanvas: $('pixel-dream-canvas'),
+        btnPxRelaxed: $('btn-px-relaxed'),
+        btnPxRestart: $('btn-px-restart'),
+        btnPxDev: $('btn-px-dev'),
+        btnPxTitle: $('btn-px-title'),
+        pixelDpad: $('pixel-dpad'),
+
         screenEscape: $('screen-escape'),
         escapeBackdrop: $('escape-backdrop'),
         escapeKicker: $('escape-kicker'),
@@ -809,12 +817,52 @@
         }
         this.openModal('dev');
       });
-      [this.el.btnDevNight, this.el.btnDevDay, this.el.btnDevDream].forEach(btn => {
+      [this.el.btnDevNight, this.el.btnDevDay, this.el.btnDevDream, this.el.btnPxDev].forEach(btn => {
+        if (!btn) return;
         btn.addEventListener('click', () => {
           this.audio.playClick();
           this.openModal('dev');
         });
       });
+      if (this.el.btnPxRelaxed) {
+        this.el.btnPxRelaxed.addEventListener('click', () => {
+          this.audio.playClick();
+          const next = !this.config.pixelRelaxedMode;
+          this.config = Storage.saveConfig({ ...this.config, pixelRelaxedMode: next });
+          this.el.btnPxRelaxed.classList.toggle('active', next);
+          if (this.pixelDream) this.pixelDream.setRelaxedMode(next);
+        });
+      }
+      if (this.el.btnPxRestart) {
+        this.el.btnPxRestart.addEventListener('click', () => {
+          this.audio.playClick();
+          if (this.pixelDream) this.pixelDream.restartCurrentDream();
+        });
+      }
+      if (this.el.btnPxTitle) {
+        this.el.btnPxTitle.addEventListener('click', () => {
+          this.audio.playClick();
+          Storage.saveAuto(this.engine);
+          this.showTitle();
+        });
+      }
+      if (this.el.pixelDpad) {
+        this.el.pixelDpad.querySelectorAll('.dpad-btn').forEach(btn => {
+          const dx = Number(btn.dataset.dx || 0);
+          const dy = Number(btn.dataset.dy || 0);
+          const press = e => {
+            e.preventDefault();
+            if (this.pixelDream) this.pixelDream.setVirtualDpad(dx, dy);
+          };
+          const release = () => {
+            if (this.pixelDream) this.pixelDream.setVirtualDpad(0, 0);
+          };
+          btn.addEventListener('pointerdown', press);
+          btn.addEventListener('pointerup', release);
+          btn.addEventListener('pointercancel', release);
+          btn.addEventListener('pointerleave', release);
+        });
+      }
       this.el.btnTutDismiss.addEventListener('click', () => {
         this.audio.playClick();
         this.tutorialDismissed = true;
@@ -1080,6 +1128,7 @@
         }
         if (!this.el.overlayTransition.classList.contains('hidden')) return;
         if (this.el.whiteFadeCurtain && !this.el.whiteFadeCurtain.classList.contains('hidden')) return;
+        if (this.el.screenPixelDream && !this.el.screenPixelDream.classList.contains('hidden')) return;
 
         const snap = this.engine.getSnapshot();
         if (e.key === 'r' || e.key === 'R') {
@@ -1146,11 +1195,15 @@
     // 畫面切換與章節轉場
     // =========================================================================
     hideAllScreens(keepScreen = null) {
+      if (this.pixelDream && keepScreen !== this.el.screenPixelDream) {
+        this.pixelDream.stop();
+      }
       const screens = [
         this.el.screenTitle,
         this.el.screenNight,
         this.el.screenDay,
         this.el.screenDream,
+        this.el.screenPixelDream,
         this.el.screenEscape,
         this.el.screenDossier,
         this.el.screenEnding,
@@ -1160,7 +1213,7 @@
         this.el.screenTrueCredits
       ];
       screens.forEach(s => {
-        if (s !== keepScreen) s.classList.add('hidden');
+        if (s && s !== keepScreen) s.classList.add('hidden');
       });
       if (keepScreen) keepScreen.classList.remove('hidden');
 
@@ -1459,6 +1512,7 @@
       this.el.btnDevNight.classList.toggle('hidden', !on);
       this.el.btnDevDay.classList.toggle('hidden', !on);
       this.el.btnDevDream.classList.toggle('hidden', !on);
+      if (this.el.btnPxDev) this.el.btnPxDev.classList.toggle('hidden', !on);
       if (!on) {
         this.el.devSceneBar.classList.add('hidden');
       } else {
@@ -2942,13 +2996,20 @@
     // 入夢系統（夢境一～六：純觀察與主角心境描繪，不干涉莉莉絲）
     // =========================================================================
     renderDream(snap) {
-      this.hideAllScreens(this.el.screenDream);
       const dream = snap.activeDream;
       if (!dream) {
         this.engine.enterDaytime();
         this.renderCurrentPhase();
         return;
       }
+
+      // 夢 1–3 已升級為「上帝視角像素探索」（擋門教學／深夜超商擺貨／飯店走廊暗街追逐）
+      if (dream.day >= 1 && dream.day <= 3 && global.LILITH.PixelDreamGame && this.el.pixelDreamCanvas) {
+        this.renderPixelDream(snap, dream.day);
+        return;
+      }
+
+      this.hideAllScreens(this.el.screenDream);
 
       this.audio.setAmbientMode('dream');
       this.audio.setBgmDuck(0.84);
@@ -3016,6 +3077,49 @@
           })
         );
       }
+    }
+
+    renderPixelDream(snap, dreamNum) {
+      this.hideAllScreens(this.el.screenPixelDream);
+      this.audio.setAmbientMode('dream');
+      this.audio.setBgmDuck(0.84);
+      this.audio.setBgmStage('dream');
+
+      if (this.el.btnPxRelaxed) {
+        this.el.btnPxRelaxed.classList.toggle('active', Boolean(this.config.pixelRelaxedMode));
+      }
+      if (!this.pixelDream) {
+        const PixelDreamGame = global.LILITH.PixelDreamGame;
+        this.pixelDream = new PixelDreamGame(this.el.pixelDreamCanvas, {
+          audio: this.audio,
+          relaxedMode: Boolean(this.config.pixelRelaxedMode),
+          onDeathRecorded: deathMeta => {
+            Storage.recordDreamDeath(deathMeta);
+          },
+          onVoiceTrigger: voiceId => {
+            this.audio.playVoice(voiceId);
+          },
+          onSuccess: ({ dreamNum: clearedNum, memory }) => {
+            Storage.recordDreamCleared(clearedNum);
+            const res = this.engine.finishPixelDream(clearedNum, memory);
+            if (res && res.newlyDiscoveredMemory) {
+              Storage.recordMemory(res.newlyDiscoveredMemory);
+            }
+            const day = this.engine.getCurrentDay();
+            this.playChapterTransition(
+              { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳 · 夢境保護成功 ＋3 好感' },
+              () => {
+                Storage.saveAuto(this.engine);
+                this.renderCurrentPhase();
+              }
+            );
+          }
+        });
+      }
+      this.pixelDream.start(dreamNum, {
+        heart: snap.heart || 0,
+        relaxedMode: Boolean(this.config.pixelRelaxedMode)
+      });
     }
 
     // =========================================================================
@@ -4880,6 +4984,26 @@
           }))
         );
       } else if (this.devTab === 'nights') {
+        addSection('像素夢境探索試玩（夢 1–3 可玩版 · 上帝視角踏板玩法）', [
+          {
+            label: '像素夢 1 · 反鎖的房門',
+            sub: '擋門教學夢：頂門踏板（hold）→ 推書桌壓踏板（push）',
+            accent: true,
+            onClick: () => this.devJumpToDream(1)
+          },
+          {
+            label: '像素夢 2 · 深夜便利商店',
+            sub: '超商制服的她：搬貨踩亮 4 貨架踏板、防影子客人搗亂',
+            accent: true,
+            onClick: () => this.devJumpToDream(2)
+          },
+          {
+            label: '像素夢 3 · 飯店走廊與暗街',
+            sub: '含蓄逃出走廊 → 追逐並點亮 4 盞岔路路燈踏板',
+            accent: true,
+            onClick: () => this.devJumpToDream(3)
+          }
+        ]);
         addSection('序章、八夜牌局與 BOSS 戰（自動補滿 4 遺留物＆心動 50）', [
           {
             label: '序章・監牢審判',

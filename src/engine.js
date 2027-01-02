@@ -1451,6 +1451,38 @@
       return { ok: true, newlyDiscoveredMemory: memObj, snapshot: snap };
     }
 
+    // 像素夢境探索通關結算（依規格：+3 好感、寫入記憶碎片、進入隔日清晨）
+    finishPixelDream(dreamNum, memoryObj = null) {
+      const num = Number(dreamNum) || this.dreamNum || 1;
+      this.heart += 3;
+      const memId = (memoryObj && memoryObj.id) || `dream_${num}`;
+      const memObj = memoryObj || {
+        id: memId,
+        day: num,
+        isDream: true,
+        title: `夢境碎片 ${num}`,
+        text: ''
+      };
+      if (!this.discoveredMemories.includes(memId)) {
+        this.discoveredMemories.push(memId);
+      }
+      this.dreamHistory.push({
+        dreamNum: num,
+        choiceId: 'pixel_clear',
+        stance: 'protect',
+        heartDelta: 3,
+        memoryTitle: memObj.title,
+        memoryText: memObj.text
+      });
+      this.dreamNum = null;
+      this.dreamAfterBeatIndex = 0;
+      this.dreamSelectedChoice = null;
+      this.activeCgFile = null;
+      this.activeCgFallback = null;
+      const snap = this.enterDaytime();
+      return { ok: true, heartDelta: 3, newlyDiscoveredMemory: memObj, snapshot: snap };
+    }
+
     advanceDream() {
       if (this.phase !== 'dream') return this.getSnapshot();
       const dream = this.getActiveDream();
