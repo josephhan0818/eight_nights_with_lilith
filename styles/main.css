@@ -8846,3 +8846,431 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   PHASE 2: 四王獲卡全屏演出 / The End 書頁終章 / 主頁臉紅偷看彩蛋 / 像素真結局
+   ============================================================================ */
+#screen-pixel-dream.is-pixel-ending .pixel-top-controls #btn-px-relaxed,
+#screen-pixel-dream.is-pixel-ending .pixel-top-controls #btn-px-restart {
+  display: none !important;
+}
+
+/* 1. 四王擊敗全屏獲得四星原創連載卡演出 */
+.overlay-king-unlock {
+  position: fixed;
+  inset: 0;
+  z-index: 460;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 42%, rgba(46, 16, 68, 0.94), rgba(7, 5, 12, 0.98));
+  backdrop-filter: blur(8px);
+  padding: 20px;
+}
+
+.overlay-king-unlock.hidden {
+  display: none !important;
+}
+
+.king-unlock-stage {
+  max-width: 760px;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 28px;
+  border: 2px solid #ffd166;
+  background: linear-gradient(180deg, rgba(22, 12, 34, 0.96), rgba(10, 6, 16, 0.98));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85), 0 0 38px rgba(255, 209, 102, 0.25);
+}
+
+.king-unlock-emblem {
+  width: 68px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid #ffd166;
+  background: rgba(255, 209, 102, 0.12);
+  box-shadow: 0 0 24px rgba(255, 209, 102, 0.42);
+}
+
+.king-unlock-kicker {
+  font-size: 11.5px;
+  letter-spacing: 0.22em;
+  color: #ffd166;
+  font-weight: 800;
+}
+
+.king-unlock-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff6e6;
+}
+
+.king-unlock-line {
+  margin: 0;
+  max-width: 640px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.75;
+  color: #e9dfef;
+  text-wrap: balance;
+}
+
+.king-unlock-cards {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 10px 0 8px;
+  perspective: 900px;
+}
+
+.king-cinema-card {
+  position: relative;
+  width: 176px;
+  height: 246px;
+  border-radius: 10px;
+  border: 2px solid #ffd166;
+  background: #140b20;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72), 0 0 24px rgba(255, 209, 102, 0.36);
+  animation: kingCardFlipIn 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+@keyframes kingCardFlipIn {
+  0% { opacity: 0; transform: translateY(28px) rotateY(82deg) scale(0.84); }
+  100% { opacity: 1; transform: translateY(0) rotateY(0deg) scale(1); }
+}
+
+.king-card-pt {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffd166;
+  color: #16090e;
+  border: 2px solid #16090e;
+  font-weight: 900;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.king-card-art {
+  flex: 1;
+  width: 100%;
+  overflow: hidden;
+}
+
+.king-card-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.king-card-meta {
+  padding: 8px 10px;
+  background: rgba(8, 5, 14, 0.92);
+  border-top: 1px solid rgba(255, 209, 102, 0.45);
+}
+
+.king-card-role {
+  font-size: 10.5px;
+  color: #ffd166;
+  letter-spacing: 0.08em;
+}
+
+.king-card-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff6e6;
+  margin-top: 2px;
+}
+
+.king-replay-seal {
+  padding: 14px 24px;
+  border: 2px solid #ffd166;
+  background: rgba(255, 209, 102, 0.14);
+  color: #ffe8a3;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* 2. The End 故事書最後一頁終章畫面 */
+#screen-the-end {
+  position: fixed;
+  inset: 0;
+  z-index: 360;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+#screen-the-end.theme-wake {
+  background: radial-gradient(circle at 50% 34%, #faf4ea, #e8dcc8 78%, #d2c1a6);
+  color: #211714;
+}
+
+#screen-the-end.theme-stay {
+  background: radial-gradient(circle at 50% 34%, #241029, #100714 78%, #07030a);
+  color: #f6efe9;
+}
+
+.the-end-petals {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.the-end-book-page {
+  position: relative;
+  z-index: 2;
+  max-width: 680px;
+  width: 100%;
+  padding: 30px 34px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  border: 2px solid rgba(192, 146, 68, 0.55);
+  background: rgba(255, 250, 240, 0.72);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+}
+
+#screen-the-end.theme-stay .the-end-book-page {
+  background: rgba(20, 10, 28, 0.84);
+  border-color: rgba(255, 209, 102, 0.45);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
+}
+
+.the-end-portrait {
+  width: 240px;
+  height: 135px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid rgba(192, 146, 68, 0.65);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.the-end-portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+.the-end-hearts {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.the-end-heart-slot {
+  font-size: 24px;
+  color: rgba(140, 120, 110, 0.32);
+  transform: scale(0.85);
+  transition: color 0.4s ease, transform 0.45s cubic-bezier(0.2, 1.3, 0.3, 1), text-shadow 0.4s ease;
+}
+
+.the-end-heart-slot.is-lit {
+  color: #e6243c;
+  transform: scale(1.14);
+  text-shadow: 0 0 16px rgba(230, 36, 60, 0.65);
+}
+
+#screen-the-end.is-complete .the-end-heart-slot.is-lit {
+  color: #d99b1e;
+  text-shadow: 0 0 18px rgba(255, 209, 102, 0.85);
+}
+
+.the-end-title {
+  margin: 4px 0 0;
+  font-family: Georgia, "Noto Serif TC", serif;
+  font-size: clamp(44px, 6.2vw, 68px);
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  line-height: 1.08;
+}
+
+.the-end-stage {
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.24em;
+  font-weight: 800;
+  color: #b45309;
+}
+
+#screen-the-end.theme-stay .the-end-stage {
+  color: #ffd166;
+}
+
+.the-end-quote {
+  margin: 4px 0 8px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.the-end-rewards {
+  width: 100%;
+  margin: 4px 0 8px;
+}
+
+.the-end-reward-badge {
+  font-size: 13px;
+  font-weight: 800;
+  color: #b45309;
+  letter-spacing: 0.14em;
+  margin-bottom: 10px;
+}
+
+#screen-the-end.theme-stay .the-end-reward-badge {
+  color: #ffd166;
+}
+
+.the-end-reward-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ter-chip {
+  padding: 10px;
+  border: 1px solid rgba(192, 146, 68, 0.45);
+  background: rgba(180, 120, 40, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ter-chip span {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.ter-chip b {
+  font-size: 12.5px;
+}
+
+.the-end-partial-note {
+  padding: 12px 16px;
+  border: 1px dashed rgba(216, 27, 59, 0.55);
+  background: rgba(216, 27, 59, 0.09);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.gap-pill {
+  display: inline-block;
+  margin: 0 4px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(230, 36, 60, 0.18);
+  color: #e6243c;
+  font-weight: 800;
+}
+
+.the-end-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.the-end-skip-hint {
+  font-size: 12px;
+  opacity: 0.65;
+  letter-spacing: 0.1em;
+}
+
+/* 3. The End 後主畫面臉紅偷看彩蛋（定位於莉莉絲左上側月亮空景，完全不遮擋臉部與左側選單） */
+.title-blush-easter {
+  position: absolute;
+  right: clamp(320px, 34vw, 490px);
+  top: clamp(64px, 12vh, 130px);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.pixel-ambient-toast {
+  color: #fff6e6 !important;
+  background: rgba(10, 6, 18, 0.92) !important;
+  border-color: rgba(255, 209, 102, 0.55) !important;
+}
+
+.title-blush-easter.hidden {
+  display: none !important;
+}
+
+.title-blush-peek-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 138, 165, 0.8);
+  background: rgba(26, 10, 24, 0.84);
+  color: #ffd6e0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 0 22px rgba(255, 92, 138, 0.38);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.title-blush-peek-btn:hover {
+  transform: scale(1.06);
+  box-shadow: 0 0 28px rgba(255, 92, 138, 0.65);
+}
+
+.title-blush-easter.is-blushing .title-blush-peek-btn {
+  animation: blushPulse 0.6s ease;
+}
+
+@keyframes blushPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); background: rgba(230, 36, 60, 0.42); }
+}
+
+.title-blush-bubble {
+  max-width: 260px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 182, 198, 0.78);
+  background: rgba(14, 7, 20, 0.92);
+  color: #ffe8ee;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+}

@@ -1523,9 +1523,7 @@
 
         if (this.nightIndex >= this.worldData.NIGHTS.length - 1) {
           if (this.heart >= 44) {
-            this.phase = 'true_choice';
-            this.currentSpeaker = '莉莉絲';
-            this.currentLine = '……最後一頁了。王子正要替公主戴上戒指——說書人，你打算怎麼寫下去？';
+            return this.enterDream(8);
           } else {
             this.phase = 'ending';
             this.activeEndingId = 'normal';
@@ -1651,7 +1649,7 @@
       this.activeCgFile = null;
       this.activeCgFallback = null;
       if (finishedNum === 8) {
-        return this.enterDaytime();
+        return this.enterDream(7);
       }
       const n = this.getCurrentNight();
       if (n.triggersBossAfterClue && finishedNum === 7) {
@@ -1675,7 +1673,8 @@
       this.dreamAfterBeatIndex = 0;
       this.dreamSelectedChoice = null;
       this.lastDiscoveredDreamMemory = null;
-      const first = normalizeBeat(dream.beats[0], '旁白');
+      const firstRaw = Array.isArray(dream.beats) && dream.beats.length ? dream.beats[0] : (dream.enterBeats && dream.enterBeats[0]) || { speaker: '旁白', text: '' };
+      const first = normalizeBeat(firstRaw, '旁白');
       this.activeCgFile = first.cgFile;
       this.activeCgFallback = first.cgFallback;
       this.currentSpeaker = first.speaker;
@@ -1751,8 +1750,21 @@
       this.dreamSelectedChoice = null;
       this.activeCgFile = null;
       this.activeCgFallback = null;
+      if (num === 8) {
+        return { ok: true, heartDelta: 3, newlyDiscoveredMemory: memObj, snapshot: this.getSnapshot() };
+      }
       const snap = this.enterDaytime();
       return { ok: true, heartDelta: 3, newlyDiscoveredMemory: memObj, snapshot: snap };
+    }
+
+    enterPixelTrueEnding(endingId) {
+      const id = endingId === 'true_stay' ? 'true_stay' : 'true_wake';
+      this.activeEndingId = id;
+      this.dreamNum = null;
+      this.phase = 'pixel_ending';
+      this.currentSpeaker = '旁白';
+      this.currentLine = id === 'true_stay' ? '壁爐的火靜靜燃燒，這一夜不會天亮了。' : '心電圖的節拍漸漸平穩，清晨的光落進病房。';
+      return this.getSnapshot();
     }
 
     advanceDream() {

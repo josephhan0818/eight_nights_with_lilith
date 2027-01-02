@@ -30,6 +30,36 @@
       dreamNum: 3,
       title: '消失在無盡暗街',
       line: '你在岔路口跟丟了她。無邊的黑暗很快也吞沒了你的腳步。'
+    },
+    4: {
+      id: 'dream_death_4',
+      dreamNum: 4,
+      title: '落進雨幕的傘下',
+      line: '她淋濕消失在雨幕裡，車站燈箱熄滅，傘下只剩你一個人。'
+    },
+    5: {
+      id: 'dream_death_5',
+      dreamNum: 5,
+      title: '無聲廳堂的冰雕',
+      line: '火光熄滅，整間房徹底凍結，你們一起成了靜止的冰雕。'
+    },
+    6: {
+      id: 'dream_death_6',
+      dreamNum: 6,
+      title: '下一個面具人',
+      line: '冰冷的白色面具扣上了你的臉，工坊牆架上又多了一張沒有名字的臉。'
+    },
+    7: {
+      id: 'dream_death_7',
+      dreamNum: 7,
+      title: '熄燈的診療室',
+      line: '時鐘敲響最後一聲，房裡熄了燈。她望著空掉的對座說：果然，大家都會走。'
+    },
+    8: {
+      id: 'dream_death_8',
+      dreamNum: 8,
+      title: '換人坐上的椅子',
+      line: '你戴上了鳥嘴面具，坐在診療室椅子裡安靜等待下一個人推門進來。'
     }
   };
 
@@ -57,6 +87,46 @@
       icon: 'lamp',
       title: '夢境碎片 III：熄燈的長街',
       text: '她從緊閉房門前的走廊逃進漆黑長街。嘴裡說著不要追，心底卻盼著有人點亮下一盞路燈找到她。'
+    },
+    4: {
+      id: 'dream_4',
+      day: 4,
+      isDream: true,
+      icon: 'star',
+      title: '夢境碎片 IV：雨夜傘下與星光',
+      text: '傾盆大雨中第一次有人替她撐傘；車站燈亮起時，星星王子阿梅爾交出了兩頁溫暖的四星故事。'
+    },
+    5: {
+      id: 'dream_5',
+      day: 5,
+      isDream: true,
+      icon: 'crystal',
+      title: '夢境碎片 V：敲裂的冰封王座',
+      text: '冰雪女王雅莎用寒冰把自己封起來以防受傷；火光融碎冰柱後，兩頁浪漫的四星故事在春霧裡浮現。'
+    },
+    6: {
+      id: 'dream_6',
+      day: 6,
+      isDream: true,
+      icon: 'mask',
+      title: '夢境碎片 VI：面具工坊的名單',
+      text: '她戴上面具是因為不敢被看見；在工坊裡記住她們的名字後，路卡摘下面具留下了兩頁黑暗四星故事。'
+    },
+    7: {
+      id: 'dream_7',
+      day: 7,
+      isDream: true,
+      icon: 'magnifier',
+      title: '夢境碎片 VII：最後的診療室',
+      text: '暖黃診療室裡那杯剛好的熱茶，與辛德拉結案蓋章後拼出的兩頁荒謬四星故事。'
+    },
+    8: {
+      id: 'dream_8',
+      day: 8,
+      isDream: true,
+      icon: 'rose',
+      title: '夢境核心：恐懼的盡頭',
+      text: '你穿過言語泡泡與流淚面具的迷宮，在沉睡的她身旁親手用腳步寫下了最終結局。'
     }
   };
 
@@ -118,13 +188,18 @@
     drawPixelRect(ctx, x - 10, y - 4, 20, 6, '#050408');
     ctx.restore();
 
-    // 1) 若 Muse 已放入對應 Sprite Sheet，直接切 32×48 精準渲染
+    // 1) 若 Muse 已放入對應 Sprite Sheet，直接切 32×48 精準渲染（註：夢 1 門外聲音定案為無形體黑漆漆一片，不採人形精靈！）
     const fileMap = {
-      player_ghost: 'px-char-player-ghost.png',
       player_storyteller: 'px-char-player-storyteller.png',
       girl_daily: 'px-char-girl-daily.png',
       girl_clerk: 'px-char-girl-clerk.png',
-      shadow_guest: 'px-npc-shadow-guest.png'
+      shadow_guest: 'px-npc-shadow-guest.png',
+      king_armel: 'px-char-king-armel.png',
+      king_asha: 'px-char-king-asha.png',
+      king_luca: 'px-char-king-luca.png',
+      king_cindra: 'px-char-king-cindra.png',
+      boss_doctor: 'px-char-doctor.png',
+      lilith_pixel: 'px-char-lilith.png'
     };
     const sheet = fileMap[kind] ? bank.request(kind, fileMap[kind]) : null;
     if (sheet && sheet.naturalWidth >= 128 && sheet.naturalHeight >= 192) {
@@ -148,33 +223,24 @@
     const rLeg = moving ? Math.round(-step * 3) : 0;
     const by = py + bob;
 
-    if (kind === 'player_ghost') {
-      // 半透明冷青白「門外的聲音」小人
-      ctx.globalAlpha = 0.82 * alpha;
-      // 外發光輪廓
-      drawPixelRect(ctx, px + 7, by + 4, 18, 16, 'rgba(92,225,230,0.28)');
-      drawPixelRect(ctx, px + 6, by + 20, 20, 20, 'rgba(92,225,230,0.22)');
-      // 頭部剪影
-      drawPixelRect(ctx, px + 9, by + 6, 14, 14, '#DDF9FF');
-      drawPixelRect(ctx, px + 9, by + 6, 14, 4, '#7EE8F2');
-      if (dir !== 'up') {
-        const ex = dir === 'left' ? px + 10 : dir === 'right' ? px + 16 : px + 12;
-        drawPixelRect(ctx, ex, by + 13, 2, 3, '#102438');
-        if (dir === 'down') drawPixelRect(ctx, ex + 6, by + 13, 2, 3, '#102438');
-      }
-      // 斗篷身體（頂門時雙手上舉）
-      drawPixelRect(ctx, px + 8, by + 20, 16, 15, '#5CE1E6');
-      drawPixelRect(ctx, px + 10, by + 22, 12, 12, '#B6F5FA');
-      if (pose === 'push') {
-        drawPixelRect(ctx, px + 6, by + 14, 4, 10, '#EAFBFF');
-        drawPixelRect(ctx, px + 22, by + 14, 4, 10, '#EAFBFF');
-      }
-      // 腿部微漂浮
-      drawPixelRect(ctx, px + 10, by + 35 + lLeg, 4, 7, '#5CE1E6');
-      drawPixelRect(ctx, px + 18, by + 35 + rLeg, 4, 7, '#5CE1E6');
-    } else if (kind === 'player_storyteller') {
-      // 說書人：深黑大衣＋猩紅內襯剪影
-      // 頭髮與頭
+    if (kind === 'player_void' || kind === 'player_ghost') {
+      // 【2.1 定案更正】夢 1 門外的聲音：沒有形體、就是黑漆漆的一片（非半透明人影！）
+      const wisp = Math.round(Math.sin(walkPhase * 2.2) * 2);
+      ctx.globalAlpha = 0.96 * alpha;
+      // 外圍極暗紫黑殘影（讓黑影在深藍黑地板上依然保有清晰可讀邊緣）
+      drawPixelRect(ctx, px + 3, by + 10 + wisp, 26, 26, 'rgba(38, 18, 66, 0.55)');
+      drawPixelRect(ctx, px + 6, by + 7 - wisp, 20, 32, 'rgba(20, 12, 36, 0.72)');
+      // 核心無形體純黑墨霧塊（頂門／推桌時向周圍延展壓迫感）
+      const expand = pose === 'push' ? 3 : 0;
+      drawPixelRect(ctx, px + 5 - expand, by + 10 - expand, 22 + expand * 2, 24 + expand * 2, '#040307');
+      drawPixelRect(ctx, px + 8, by + 6, 16, 30, '#020205');
+      drawPixelRect(ctx, px + 3 + wisp, by + 16, 26, 14, '#050409');
+      // 浮動微黑霧像素碎粒
+      drawPixelRect(ctx, px + 4 - wisp, by + 8, 4, 4, '#08060f');
+      drawPixelRect(ctx, px + 24 + wisp, by + 28, 4, 4, '#08060f');
+      drawPixelRect(ctx, px + 14, by + 36 + Math.abs(wisp), 5, 4, '#050409');
+    } else if (kind === 'player_storyteller' || kind === 'player_umbrella' || kind === 'player_patient') {
+      // 說書人／撐傘人／病號服主角
       drawPixelRect(ctx, px + 8, by + 4, 16, 15, '#120E1A');
       if (dir !== 'up') {
         drawPixelRect(ctx, px + 10, by + 10, 12, 9, '#EDE4DC');
@@ -182,15 +248,107 @@
         drawPixelRect(ctx, ex, by + 13, 2, 2, '#14101C');
         if (dir === 'down') drawPixelRect(ctx, ex + 6, by + 13, 2, 2, '#14101C');
       }
-      // 大衣＋紅領口
-      drawPixelRect(ctx, px + 6, by + 19, 20, 18, '#1B1528');
-      drawPixelRect(ctx, px + 13, by + 19, 6, 14, '#D81B3B');
-      drawPixelRect(ctx, px + 8, by + 21, 5, 14, '#2A213D');
-      drawPixelRect(ctx, px + 19, by + 21, 5, 14, '#2A213D');
-      // 雙腳
-      drawPixelRect(ctx, px + 10, by + 37 + lLeg, 4, 7, '#0D0A12');
-      drawPixelRect(ctx, px + 18, by + 37 + rLeg, 4, 7, '#0D0A12');
-    } else if (kind === 'girl_daily' || kind === 'girl_clerk') {
+      if (kind === 'player_patient') {
+        drawPixelRect(ctx, px + 7, by + 19, 18, 18, '#DCE8F2');
+        drawPixelRect(ctx, px + 9, by + 21, 14, 14, '#BFD7EA');
+        drawPixelRect(ctx, px + 10, by + 37 + lLeg, 4, 7, '#A4C3D9');
+        drawPixelRect(ctx, px + 18, by + 37 + rLeg, 4, 7, '#A4C3D9');
+      } else {
+        drawPixelRect(ctx, px + 6, by + 19, 20, 18, '#1B1528');
+        drawPixelRect(ctx, px + 13, by + 19, 6, 14, '#D81B3B');
+        drawPixelRect(ctx, px + 8, by + 21, 5, 14, '#2A213D');
+        drawPixelRect(ctx, px + 19, by + 21, 5, 14, '#2A213D');
+        drawPixelRect(ctx, px + 10, by + 37 + lLeg, 4, 7, '#0D0A12');
+        drawPixelRect(ctx, px + 18, by + 37 + rLeg, 4, 7, '#0D0A12');
+      }
+      if (kind === 'player_umbrella') {
+        const lean = Math.round((spec.umbrellaLean || 0) * 10);
+        drawPixelRect(ctx, px + 15 + lean, by - 6, 2, 24, '#C8C2D8');
+        drawPixelRect(ctx, px - 6 + lean, by - 10, 44, 10, '#1D1830');
+        drawPixelRect(ctx, px - 2 + lean, by - 14, 36, 6, '#32294D');
+        drawPixelRect(ctx, px + 4 + lean, by - 12, 24, 2, '#FFD166');
+      }
+    } else if (kind === 'king_armel') {
+      // 星星王子阿梅爾：金髮白袍、金色星星飾品
+      drawPixelRect(ctx, px + 7, by + 3, 18, 13, '#FFD166');
+      drawPixelRect(ctx, px + 9, by + 5, 14, 4, '#FFF3B0');
+      drawPixelRect(ctx, px + 10, by + 10, 12, 9, '#F8EFE8');
+      drawPixelRect(ctx, px + 12, by + 13, 2, 2, '#5C3A12');
+      drawPixelRect(ctx, px + 18, by + 13, 2, 2, '#5C3A12');
+      drawPixelRect(ctx, px + 6, by + 19, 20, 20, '#F7F3EA');
+      drawPixelRect(ctx, px + 8, by + 20, 16, 17, '#FFFFFF');
+      drawPixelRect(ctx, px + 14, by + 22, 4, 4, '#FF7A45');
+      drawPixelRect(ctx, px + 12, by + 33, 8, 2, '#FFD166');
+      drawPixelRect(ctx, px + 10, by + 39 + lLeg, 4, 5, '#D9A84E');
+      drawPixelRect(ctx, px + 18, by + 39 + rLeg, 4, 5, '#D9A84E');
+    } else if (kind === 'king_asha') {
+      // 冰雪女王雅莎：銀冰髮冠、洋紅冰藍長裙、冰杖
+      drawPixelRect(ctx, px + 11, by, 10, 5, '#7AE7FF');
+      drawPixelRect(ctx, px + 6, by + 5, 20, 26, '#D8F3FF');
+      drawPixelRect(ctx, px + 10, by + 10, 12, 9, '#F9F3F6');
+      drawPixelRect(ctx, px + 12, by + 13, 2, 2, '#1A4B78');
+      drawPixelRect(ctx, px + 18, by + 13, 2, 2, '#1A4B78');
+      drawPixelRect(ctx, px + 6, by + 19, 20, 22, '#2B6E9E');
+      drawPixelRect(ctx, px + 10, by + 20, 12, 18, '#7AE7FF');
+      drawPixelRect(ctx, px + 13, by + 21, 6, 4, '#E6243C');
+      // 冰杖
+      drawPixelRect(ctx, px + 26, by + 8, 3, 30, '#A5F3FC');
+      drawPixelRect(ctx, px + 24, by + 4, 7, 6, '#E6243C');
+    } else if (kind === 'king_luca') {
+      // 殺手路卡：黑高帽、長大衣、白面具、黑玫瑰
+      drawPixelRect(ctx, px + 9, by - 4, 14, 10, '#09070F');
+      drawPixelRect(ctx, px + 5, by + 5, 22, 3, '#171024');
+      drawPixelRect(ctx, px + 10, by + 8, 12, 10, spec.unmasked ? '#181424' : '#F4F1FA');
+      if (!spec.unmasked) {
+        drawPixelRect(ctx, px + 12, by + 12, 2, 2, '#0A080C');
+        drawPixelRect(ctx, px + 18, by + 12, 2, 2, '#0A080C');
+      }
+      drawPixelRect(ctx, px + 5, by + 18, 22, 22, '#110B1C');
+      drawPixelRect(ctx, px + 13, by + 19, 6, 16, '#2D144A');
+      drawPixelRect(ctx, px + 8, by + 22, 5, 5, '#D81B3B'); // 黑紅玫瑰
+      drawPixelRect(ctx, px + 10, by + 40 + lLeg, 4, 5, '#07050C');
+      drawPixelRect(ctx, px + 18, by + 40 + rLeg, 4, 5, '#07050C');
+    } else if (kind === 'king_cindra') {
+      // 偵探辛德拉：灰偵探帽與大衣、黑領結、放大鏡
+      drawPixelRect(ctx, px + 6, by + 2, 20, 6, '#7C8594');
+      drawPixelRect(ctx, px + 4, by + 7, 24, 3, '#555E6E');
+      drawPixelRect(ctx, px + 10, by + 10, 12, 9, '#F5ECE4');
+      drawPixelRect(ctx, px + 12, by + 13, 2, 2, '#1E1B26');
+      drawPixelRect(ctx, px + 18, by + 13, 2, 2, '#1E1B26');
+      drawPixelRect(ctx, px + 6, by + 19, 20, 20, '#8A93A2');
+      drawPixelRect(ctx, px + 13, by + 19, 6, 4, '#14111A'); // 黑領結
+      drawPixelRect(ctx, px + 24, by + 22, 6, 6, '#F5B700'); // 放大鏡
+      drawPixelRect(ctx, px + 10, by + 39 + lLeg, 4, 5, '#2A2D38');
+      drawPixelRect(ctx, px + 18, by + 39 + rLeg, 4, 5, '#2A2D38');
+    } else if (kind === 'boss_doctor' || kind === 'medic_npc') {
+      // 醫生／醫護人員白袍（惡意醫生帶紫紅暗影／鳥嘴面具）
+      const isMalice = kind === 'boss_doctor';
+      drawPixelRect(ctx, px + 8, by + 4, 16, 14, isMalice && spec.masked ? '#E8E4F0' : '#1E1B26');
+      if (!isMalice || !spec.masked) {
+        drawPixelRect(ctx, px + 10, by + 10, 12, 9, '#F0E6DC');
+        drawPixelRect(ctx, px + 11, by + 13, 3, 2, isMalice ? '#E6243C' : '#1C2833');
+        drawPixelRect(ctx, px + 18, by + 13, 3, 2, isMalice ? '#E6243C' : '#1C2833');
+      } else {
+        drawPixelRect(ctx, px + 16, by + 12, 10, 4, '#FFFFFF'); // 鳥嘴面具
+        drawPixelRect(ctx, px + 12, by + 11, 3, 2, '#E6243C');
+      }
+      drawPixelRect(ctx, px + 6, by + 18, 20, 20, isMalice ? '#E8E4EE' : '#F4F9FC');
+      drawPixelRect(ctx, px + 13, by + 19, 6, 14, isMalice ? '#230A3B' : '#38BDF8');
+      drawPixelRect(ctx, px + 10, by + 38 + lLeg, 4, 6, '#1E2430');
+      drawPixelRect(ctx, px + 18, by + 38 + rLeg, 4, 6, '#1E2430');
+    } else if (kind === 'lilith_pixel') {
+      // 銀灰雙馬尾＋紅玫瑰的古堡莉莉絲像素小人（對照黑髮少女）
+      drawPixelRect(ctx, px + 5, by + 5, 22, 28, '#D2DCE8');
+      drawPixelRect(ctx, px + 10, by + 10, 12, 9, '#FBF3F6');
+      drawPixelRect(ctx, px + 12, by + 14, 2, 2, '#E6243C');
+      drawPixelRect(ctx, px + 18, by + 14, 2, 2, '#E6243C');
+      drawPixelRect(ctx, px + 6, by + 9, 4, 4, '#D81B3B'); // 左紅玫瑰
+      drawPixelRect(ctx, px + 22, by + 9, 4, 4, '#D81B3B'); // 右紅玫瑰
+      drawPixelRect(ctx, px + 7, by + 19, 18, 19, '#F5F0FA');
+      drawPixelRect(ctx, px + 12, by + 19, 8, 4, '#8A1C9E');
+      drawPixelRect(ctx, px + 10, by + 38 + lLeg, 4, 5, '#D81B3B');
+      drawPixelRect(ctx, px + 18, by + 38 + rLeg, 4, 5, '#D81B3B');
+    } else if (kind === 'girl_daily' || kind === 'girl_clerk' || kind === 'girl_patient') {
       // 黑髮少女（日常素服 or 超商青綠背心制服；絕無紅玫瑰與蝴蝶結！）
       const isClerk = kind === 'girl_clerk';
       const crouchY = pose === 'crouch' ? 7 : 0;
@@ -288,6 +446,62 @@
     } else if (icon === 'girl') {
       ctx.fillRect(x + 5, y + 2, s - 10, 5);
       ctx.fillRect(x + 4, y + 8, s - 8, s - 10);
+    } else if (icon === 'umbrella') {
+      ctx.fillRect(x + 2, y + 3, s - 4, 4);
+      ctx.fillRect(x + 4, y + 1, s - 8, 3);
+      ctx.fillRect(x + Math.floor(s / 2) - 1, y + 7, 2, s - 9);
+      ctx.fillRect(x + Math.floor(s / 2) - 1, y + s - 3, 4, 2);
+    } else if (icon === 'flame') {
+      ctx.fillRect(x + Math.floor(s / 2) - 1, y + 1, 2, 4);
+      ctx.fillRect(x + Math.floor(s / 2) - 3, y + 4, 6, 5);
+      ctx.fillRect(x + Math.floor(s / 2) - 4, y + 8, 8, 5);
+      ctx.fillStyle = '#FFF5D6';
+      ctx.fillRect(x + Math.floor(s / 2) - 2, y + 9, 4, 3);
+    } else if (icon === 'crystal') {
+      ctx.fillRect(x + Math.floor(s / 2) - 1, y + 1, 2, s - 2);
+      ctx.fillRect(x + Math.floor(s / 2) - 3, y + 4, 6, s - 8);
+      ctx.fillRect(x + 3, y + Math.floor(s / 2) - 1, s - 6, 2);
+    } else if (icon === 'mask' || icon === 'mask_tear') {
+      ctx.fillRect(x + 3, y + 2, s - 6, s - 5);
+      ctx.fillStyle = '#0A080C';
+      ctx.fillRect(x + 5, y + 5, 2, 2);
+      ctx.fillRect(x + s - 7, y + 5, 2, 2);
+      ctx.fillStyle = color;
+      ctx.fillRect(x + Math.floor(s / 2) - 1, y + 8, 4, 5);
+      if (icon === 'mask_tear') {
+        ctx.fillStyle = '#5CE1E6';
+        ctx.fillRect(x + 5, y + 8, 2, 4);
+        ctx.fillRect(x + s - 7, y + 8, 2, 4);
+      }
+    } else if (icon === 'page' || icon === 'book') {
+      ctx.fillRect(x + 3, y + 2, s - 6, s - 4);
+      ctx.fillStyle = '#0A080C';
+      ctx.fillRect(x + 5, y + 5, s - 10, 2);
+      ctx.fillRect(x + 5, y + 9, s - 10, 2);
+    } else if (icon === 'magnifier') {
+      ctx.fillRect(x + 3, y + 2, 8, 2);
+      ctx.fillRect(x + 3, y + 8, 8, 2);
+      ctx.fillRect(x + 2, y + 3, 2, 6);
+      ctx.fillRect(x + 10, y + 3, 2, 6);
+      ctx.fillRect(x + 10, y + 10, 4, 4);
+    } else if (icon === 'tea') {
+      ctx.fillRect(x + 3, y + 6, s - 7, 7);
+      ctx.fillRect(x + s - 4, y + 7, 2, 4);
+      ctx.fillRect(x + 5, y + 2, 2, 3);
+      ctx.fillRect(x + 9, y + 2, 2, 3);
+    } else if (icon === 'window' || icon === 'sun') {
+      ctx.fillRect(x + 2, y + 2, s - 4, s - 4);
+      ctx.fillStyle = '#0A080C';
+      ctx.fillRect(x + 4, y + 4, s - 8, s - 8);
+      ctx.fillStyle = color;
+      ctx.fillRect(x + Math.floor(s / 2) - 1, y + 2, 2, s - 4);
+      ctx.fillRect(x + 2, y + Math.floor(s / 2) - 1, s - 4, 2);
+    } else if (icon === 'heart' || icon === 'rose') {
+      ctx.fillRect(x + 3, y + 4, 4, 4);
+      ctx.fillRect(x + s - 7, y + 4, 4, 4);
+      ctx.fillRect(x + 3, y + 6, s - 6, 4);
+      ctx.fillRect(x + 5, y + 10, s - 10, 3);
+      ctx.fillRect(x + 7, y + 13, 2, 2);
     } else {
       // star / generic
       ctx.fillRect(x + Math.floor(s / 2) - 1, y + 1, 2, s - 2);
@@ -314,6 +528,9 @@
       this.onVoiceTrigger = options.onVoiceTrigger || (() => {});
       this.onMidCue = options.onMidCue || (() => {});
       this.onHudUpdate = options.onHudUpdate || (() => {});
+      this.onEndingComplete = options.onEndingComplete || (() => {});
+      this.onDream8Choice = options.onDream8Choice || (() => {});
+      this.endingMode = null;
 
       this.spriteBank = new PixelSpriteBank();
       this.relaxedMode = Boolean(options.relaxedMode);
@@ -400,6 +617,7 @@
 
     start(dreamNum, { heart = 0, relaxedMode = this.relaxedMode, holdForStory = false } = {}) {
       this.dreamNum = Number(dreamNum) || 1;
+      this.endingMode = null;
       this.heart = Number(heart || 0);
       this.relaxedMode = Boolean(relaxedMode);
       this.keys.clear();
@@ -497,7 +715,7 @@
         // 房間內圍牆（中央房間 x: 6..23, y: 3..14）
         this.roomBounds = { x1: 6 * TILE, y1: 4 * TILE, x2: 24 * TILE, y2: 14 * TILE };
         this.doorPos = { x: 15 * TILE, y: 4 * TILE };
-        this.player = { kind: 'player_ghost', x: 15 * TILE, y: 11 * TILE, dir: 'up', walkPhase: 0, moving: false, pose: 'idle', speed: 170 };
+        this.player = { kind: 'player_void', x: 15 * TILE, y: 11 * TILE, dir: 'up', walkPhase: 0, moving: false, pose: 'idle', speed: 170 };
         this.girl = { kind: 'girl_daily', x: 8.2 * TILE, y: 12.2 * TILE, dir: 'right', walkPhase: 0, moving: false, pose: 'crouch' };
         this.stageStep = 0; // 0 = hold door pad, 1 = push desk onto brace pad
         this.doorHp = 100;
@@ -572,7 +790,7 @@
           { kind: 'shadow_guest', x: 6 * TILE, y: 6.5 * TILE, dir: 'right', walkPhase: 0, moving: true, speed: 74, targetPadIdx: 0, messCooldown: 9.0 },
           { kind: 'shadow_guest', x: 26 * TILE, y: 11.5 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 68, targetPadIdx: 3, messCooldown: 13.0 }
         ];
-      } else {
+      } else if (num === 3) {
         // 夢 3《飯店走廊與暗街》：含蓄開場（緊閉房門→她衣著完整衝出走廊）→ 追逐＋踩路燈踏板開路
         this.mapW = 68 * TILE; // 2176 捲動長街
         this.mapH = 18 * TILE; // 576
@@ -617,6 +835,8 @@
           { id: 'd3_l3', x: 46 * TILE, y: 11.4 * TILE, r: 24, icon: 'lamp', color: '#FF9F43', mode: 'sequence', order: 2, active: false, lit: false, pressDepth: 0 },
           { id: 'd3_l4', x: 59 * TILE, y: 9 * TILE, r: 26, icon: 'lamp', color: '#FFD166', mode: 'sequence', order: 3, active: false, lit: false, pressDepth: 0 }
         ];
+      } else if (typeof this._buildDreamExt === 'function') {
+        this._buildDreamExt(num, timeScale);
       }
 
       // 初始相機對準玩家
@@ -839,12 +1059,18 @@
         return;
       }
 
+      if (this.endingMode && typeof this._updatePixelEnding === 'function') {
+        this._updatePixelEnding(dt);
+        return;
+      }
+
       // Active 遊玩階段
       this._movePlayer(dt);
 
       if (this.dreamNum === 1) this._updateDream1(dt);
       else if (this.dreamNum === 2) this._updateDream2(dt);
-      else this._updateDream3(dt);
+      else if (this.dreamNum === 3) this._updateDream3(dt);
+      else if (typeof this._updateDreamExt === 'function') this._updateDreamExt(dt);
 
       // 危險警告心跳加速
       if (this.dangerLevel > 0.65) {
@@ -901,6 +1127,8 @@
         this.girl.moving = true;
         this.girl.x += 135 * dt;
         this.girl.y += (9 * TILE - this.girl.y) * Math.min(1, dt * 3);
+      } else if (typeof this._updateIntroExt === 'function') {
+        this._updateIntroExt(dt);
       }
     }
 
@@ -1229,7 +1457,8 @@
       }
       this.onSuccess({
         dreamNum: this.dreamNum,
-        memory: MEMORY_FRAGMENTS[this.dreamNum]
+        memory: MEMORY_FRAGMENTS[this.dreamNum],
+        extra: this.extraSuccessMeta || null
       });
     }
 
@@ -1335,6 +1564,10 @@
     render() {
       const ctx = this.ctx;
       ctx.imageSmoothingEnabled = false;
+      if (this.endingMode && typeof this._renderPixelEnding === 'function') {
+        this._renderPixelEnding(ctx);
+        return;
+      }
       ctx.fillStyle = this.theme.bg;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
@@ -1467,6 +1700,8 @@
           drawPixelRect(ctx, p.x - 3, p.y - 54, 6, 36, '#2A233A');
           drawPixelRect(ctx, p.x - 9, p.y - 58, 18, 8, p.lit ? '#FFD166' : '#3B324D');
         }
+      } else if (typeof this._renderMapExt === 'function') {
+        this._renderMapExt(ctx);
       }
     }
 
@@ -1549,6 +1784,8 @@
           ctx.fillStyle = `rgba(180, 255, 235, ${flick})`;
           ctx.fillRect(this.cam.x, this.cam.y, LOGICAL_W, LOGICAL_H);
         }
+      } else if (typeof this._renderLightingExt === 'function') {
+        this._renderLightingExt(ctx);
       }
     }
 
@@ -1619,16 +1856,26 @@
       ctx.lineWidth = 2;
       ctx.strokeRect(bx, by, 210, 44);
 
-      const icon = this.dreamNum === 1 ? 'door' : this.dreamNum === 2 ? 'shelf' : 'lamp';
+      const icon =
+        this.dreamNum === 1 ? 'door'
+        : this.dreamNum === 2 ? 'shelf'
+        : this.dreamNum === 3 ? 'lamp'
+        : this.dreamNum === 4 ? 'star'
+        : this.dreamNum === 5 ? 'box'
+        : this.dreamNum === 6 ? 'girl'
+        : this.dreamNum === 7 ? 'clock'
+        : 'star';
       drawPixelIcon(ctx, icon, bx + 24, by + 22, 20, this.theme.accent);
 
       // 耐久 / 計時條
       const ratio =
         this.dreamNum === 1
           ? this.doorHp / 100
-          : this.dreamNum === 2
-            ? this.timerLeft / this.timerMax
-            : Math.min(this.chaseLink / 100, this.timerLeft / this.timerMax);
+          : this.dreamNum === 3
+            ? Math.min(this.chaseLink / 100, this.timerLeft / this.timerMax)
+            : this.dreamNum === 4
+              ? Math.min((this.dryness ?? 100) / 100, this.timerLeft / this.timerMax)
+              : this.timerLeft / Math.max(1, this.timerMax);
       const barX = bx + 46;
       const barY = by + 12;
       const barW = 148;
@@ -1642,21 +1889,30 @@
         ratio < 0.35 ? '#FF2E4C' : this.theme.accent
       );
 
-      // 進度燈點（代表任務踏板完成數）
-      const targetPads = this.dreamNum === 2 ? this.pads.slice(1) : this.pads;
+      // 進度燈點（代表任務踏板完成數；多踏板自動縮窄間距防溢出）
+      const targetPads =
+        typeof this._getHudProgressPads === 'function'
+          ? this._getHudProgressPads()
+          : this.dreamNum === 2
+            ? this.pads.slice(1)
+            : this.pads;
+      const count = Math.max(1, targetPads.length);
+      const stepW = Math.min(24, Math.floor(150 / count));
+      const boxW = Math.max(10, stepW - 5);
       targetPads.forEach((p, idx) => {
-        const px = barX + idx * 24;
+        const px = barX + idx * stepW;
         const py = by + 28;
-        drawPixelRect(ctx, px, py, 16, 10, p.lit ? '#FFD166' : p.active ? '#3B2F52' : '#181426');
+        drawPixelRect(ctx, px, py, boxW, 10, p.lit ? '#FFD166' : p.active ? '#3B2F52' : '#181426');
         ctx.strokeStyle = p.lit ? '#FFFFFF' : p.color;
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(px, py, 16, 10);
+        ctx.strokeRect(px, py, boxW, 10);
       });
     }
   }
 
   global.LILITH = global.LILITH || {};
   global.LILITH.PixelDreamGame = PixelDreamGame;
+  global.LILITH.PixelArt = { LOGICAL_W, LOGICAL_H, TILE, drawPixelRect, drawCharacterSprite, drawPixelIcon, DEATH_META, MEMORY_FRAGMENTS };
   global.LILITH.PIXEL_DREAM_DEATHS = DEATH_META;
   global.LILITH.PIXEL_DREAM_MEMORIES = MEMORY_FRAGMENTS;
 })(typeof window !== 'undefined' ? window : globalThis);

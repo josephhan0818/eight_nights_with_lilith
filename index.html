@@ -67,6 +67,14 @@
       </button>
     </nav>
 
+    <div id="title-blush-easter" class="title-blush-easter hidden">
+      <button id="btn-title-blush-peek" class="title-blush-peek-btn" type="button" title="她在偷看你……">
+        <span class="blush-glow" aria-hidden="true"></span>
+        <span class="blush-badge">✿ 偷看中</span>
+      </button>
+      <div id="title-blush-bubble" class="title-blush-bubble hidden" aria-live="polite"></div>
+    </div>
+
     <button id="btn-dev-toggle" class="dev-title-btn" type="button">DEV · 開發者模式</button>
   </section>
 
@@ -467,6 +475,20 @@
     </div>
   </div>
 
+  <!-- 5C. 四王擊敗全屏獲得四星故事卡演出 (#overlay-king-unlock) -->
+  <div id="overlay-king-unlock" class="overlay-king-unlock hidden" role="dialog" aria-modal="true" aria-label="獲得四星原創連載故事卡">
+    <div class="king-unlock-stage">
+      <div id="king-unlock-emblem" class="king-unlock-emblem"></div>
+      <div id="king-unlock-kicker" class="king-unlock-kicker">DREAM KING DEFEATED</div>
+      <h2 id="king-unlock-title" class="king-unlock-title"></h2>
+      <p id="king-unlock-line" class="king-unlock-line"></p>
+      <div id="king-unlock-cards" class="king-unlock-cards"></div>
+      <div class="king-unlock-actions">
+        <button id="btn-king-unlock-close" class="primary-action-btn" type="button">收進故事牌庫 ▸</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 6. 結局畫面（壞／一般／雙真結局） -->
   <section id="screen-ending" class="screen hidden theme-bad">
     <div id="ending-backdrop"></div>
@@ -562,6 +584,21 @@
       <div id="true-credits-sub" class="true-credits-sub"></div>
       <div id="true-credits-stinger" class="true-credits-stinger hidden"></div>
       <div id="true-credits-actions" class="ending-actions"></div>
+    </div>
+  </section>
+
+  <!-- 6E2. The End 故事書最後一頁終章畫面 (#screen-the-end，取代遊戲式「攻略完成」) -->
+  <section id="screen-the-end" class="screen hidden theme-wake" aria-label="The End">
+    <div id="the-end-petals" class="the-end-petals" aria-hidden="true"></div>
+    <div class="the-end-book-page">
+      <div id="the-end-portrait" class="the-end-portrait"></div>
+      <div id="the-end-hearts" class="the-end-hearts" aria-label="好感度進度"></div>
+      <h1 id="the-end-title" class="the-end-title">The End</h1>
+      <div id="the-end-stage" class="the-end-stage"></div>
+      <p id="the-end-quote" class="the-end-quote"></p>
+      <div id="the-end-rewards" class="the-end-rewards"></div>
+      <div id="the-end-actions" class="the-end-actions"></div>
+      <div id="the-end-skip-hint" class="the-end-skip-hint hidden">點擊任意處繼續</div>
     </div>
   </section>
 
@@ -661,6 +698,7 @@
   <script src="./src/video_manager.js"></script>
   <script src="./src/engine.js"></script>
   <script src="./src/pixel_dream.js"></script>
+  <script src="./src/pixel_dream_ext.js"></script>
   <script src="./src/ui.js"></script>
 </body>
 </html>

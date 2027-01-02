@@ -108,6 +108,9 @@
         btnTrailer: $('btn-trailer'),
         btnConfig: $('btn-config'),
         btnDevToggle: $('btn-dev-toggle'),
+        titleBlushEaster: $('title-blush-easter'),
+        btnTitleBlushPeek: $('btn-title-blush-peek'),
+        titleBlushBubble: $('title-blush-bubble'),
 
         screenNight: $('screen-night'),
         nightStageWrap: $('night-stage-wrap'),
@@ -226,6 +229,25 @@
         pixelStoryBadge: $('pixel-story-badge'),
         pixelStoryText: $('pixel-story-text'),
         pixelStoryActions: $('pixel-story-actions'),
+
+        overlayKingUnlock: $('overlay-king-unlock'),
+        kingUnlockEmblem: $('king-unlock-emblem'),
+        kingUnlockKicker: $('king-unlock-kicker'),
+        kingUnlockTitle: $('king-unlock-title'),
+        kingUnlockLine: $('king-unlock-line'),
+        kingUnlockCards: $('king-unlock-cards'),
+        btnKingUnlockClose: $('btn-king-unlock-close'),
+
+        screenTheEnd: $('screen-the-end'),
+        theEndPetals: $('the-end-petals'),
+        theEndPortrait: $('the-end-portrait'),
+        theEndHearts: $('the-end-hearts'),
+        theEndTitle: $('the-end-title'),
+        theEndStage: $('the-end-stage'),
+        theEndQuote: $('the-end-quote'),
+        theEndRewards: $('the-end-rewards'),
+        theEndActions: $('the-end-actions'),
+        theEndSkipHint: $('the-end-skip-hint'),
 
         screenEscape: $('screen-escape'),
         escapeBackdrop: $('escape-backdrop'),
@@ -931,6 +953,47 @@
         this.clearTutorialSpotlights();
         this.el.tutorialCoach.classList.add('hidden');
       });
+      if (this.el.btnTitleBlushPeek) {
+        const shyLines = [
+          '……別一直盯著我看啦。',
+          '故事都講完了，你怎麼還站在這裡偷看……',
+          '嗯？想再聽一次的話……也不是不行。',
+          '臉沒有紅，是壁爐的火太旺了……！',
+          '再多待一會兒……可以嗎？我的說書人。'
+        ];
+        this._blushQuoteIdx = 0;
+        this.el.btnTitleBlushPeek.addEventListener('click', () => {
+          this.audio.unlock();
+          this.audio.playResonanceChime();
+          this.audio.playVoiceRandom(['vo-react-moved-01', 'vo-react-moved-02', 'vo-react-happy-01']);
+          if (this.el.titleBlushBubble) {
+            this.el.titleBlushBubble.textContent = shyLines[this._blushQuoteIdx % shyLines.length];
+            this._blushQuoteIdx++;
+            this.el.titleBlushBubble.classList.remove('hidden');
+            this.el.titleBlushEaster.classList.remove('is-blushing');
+            void this.el.titleBlushEaster.offsetWidth;
+            this.el.titleBlushEaster.classList.add('is-blushing');
+          }
+        });
+      }
+      if (this.el.btnKingUnlockClose) {
+        this.el.btnKingUnlockClose.addEventListener('click', () => {
+          this.audio.playClick();
+          if (this.el.overlayKingUnlock) this.el.overlayKingUnlock.classList.add('hidden');
+          const done = this._kingUnlockOnDone;
+          this._kingUnlockOnDone = null;
+          if (done) done();
+        });
+      }
+      if (this.el.screenTheEnd) {
+        this.el.screenTheEnd.addEventListener('click', e => {
+          if (e.target.closest('button')) return;
+          if (this.el.theEndSkipHint && !this.el.theEndSkipHint.classList.contains('hidden')) {
+            this.audio.playClick();
+            this.showTitle();
+          }
+        });
+      }
       this.el.btnDevPrev.addEventListener('click', () => {
         this.audio.playClick();
         this.engine.devStepBeat(-1);
@@ -1327,12 +1390,21 @@
         this.el.screenFakeCredits,
         this.el.screenStayVideo,
         this.el.screenWakeEpilogue,
-        this.el.screenTrueCredits
+        this.el.screenTrueCredits,
+        this.el.screenTheEnd
       ];
       screens.forEach(s => {
         if (s && s !== keepScreen) s.classList.add('hidden');
       });
       if (keepScreen) keepScreen.classList.remove('hidden');
+      if (this.el.screenPixelDream && keepScreen !== this.el.screenPixelDream) {
+        this.el.screenPixelDream.classList.remove('is-pixel-ending');
+      }
+      if (this.el.overlayKingUnlock) this.el.overlayKingUnlock.classList.add('hidden');
+      if (Array.isArray(this._theEndTimers)) {
+        this._theEndTimers.forEach(t => clearTimeout(t));
+        this._theEndTimers = [];
+      }
 
       this.el.overlayMetaReward.classList.add('hidden');
       this.el.overlayChoice.classList.add('hidden');
@@ -1595,6 +1667,11 @@
       const meta = this.getEffectiveMeta();
       const totalEnd = WORLD_DATA.GALLERY_ENDINGS.length;
       this.el.gallerySub.textContent = `結局 ${meta.unlockedEndings.length}/${totalEnd} · 記憶 ${meta.discoveredMemories.length}/16`;
+      if (this.el.titleBlushEaster) {
+        const showBlush = Boolean(meta.theEndComplete && !locked);
+        this.el.titleBlushEaster.classList.toggle('hidden', !showBlush);
+        if (this.el.titleBlushBubble) this.el.titleBlushBubble.classList.add('hidden');
+      }
       this.syncDevModeUI();
 
       if (showRewardPopup) {
@@ -1842,6 +1919,8 @@
         this.renderDaytime(snap);
       } else if (snap.phase === 'dream' || snap.phase === 'dream_choice' || snap.phase === 'dream_after') {
         this.renderDream(snap);
+      } else if (snap.phase === 'pixel_ending') {
+        this.renderPixelEnding(snap);
       } else if (snap.phase === 'escape_intro' || snap.phase === 'escape_run') {
         this.renderEscape(snap);
       } else if (snap.phase === 'truth_dossier') {
@@ -3208,8 +3287,8 @@
         return;
       }
 
-      // 夢 1–3 已升級為「上帝視角像素探索」（擋門教學／深夜超商擺貨／飯店走廊暗街追逐）
-      if (dream.day >= 1 && dream.day <= 3 && global.LILITH.PixelDreamGame && this.el.pixelDreamCanvas) {
+      // 夢 1–8 全數升級為「上帝視角像素探索」（夢 1–3 記憶教學、夢 4–7 四王戰、夢 8 惡意醫生真魔王戰）
+      if (dream.day >= 1 && dream.day <= 8 && global.LILITH.PixelDreamGame && this.el.pixelDreamCanvas) {
         this.renderPixelDream(snap, dream.day);
         return;
       }
@@ -3359,70 +3438,111 @@
       this.el.pixelStoryBox.classList.remove('hidden');
     }
 
-    renderPixelDream(snap, dreamNum) {
-      this.hideAllScreens(this.el.screenPixelDream);
-      this.hidePixelStoryBox();
-      this.audio.setAmbientMode('dream');
-      this.audio.setBgmDuck(0.84);
-      this.audio.setBgmStage('dream');
-
-      if (this.el.btnPxRelaxed) {
-        this.el.btnPxRelaxed.classList.toggle('active', Boolean(this.config.pixelRelaxedMode));
-      }
-      const dreamSpec = (STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[dreamNum]) || null;
-
-      if (!this.pixelDream) {
-        const PixelDreamGame = global.LILITH.PixelDreamGame;
-        this.pixelDream = new PixelDreamGame(this.el.pixelDreamCanvas, {
-          audio: this.audio,
-          relaxedMode: Boolean(this.config.pixelRelaxedMode),
-          onDeathRecorded: deathMeta => {
-            Storage.recordDreamDeath(deathMeta);
-          },
-          onVoiceTrigger: voiceId => {
-            this.audio.playVoice(voiceId);
-          },
-          onMidCue: num => {
-            const ds = STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[num];
-            if (ds && ds.midCue) this.showPixelAmbientToast(ds.midCue);
-          },
-          onSuccess: ({ dreamNum: clearedNum, memory }) => {
-            Storage.recordDreamCleared(clearedNum);
-            const ds = STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[clearedNum];
-            const postBeats = ds && Array.isArray(ds.beats) ? ds.beats : [];
-            let finished = false;
-            const finishToDaytime = () => {
-              if (finished) return;
-              finished = true;
-              if (this.pixelDream) this.pixelDream.stop();
-              const res = this.engine.finishPixelDream(clearedNum, memory);
-              if (res && res.newlyDiscoveredMemory) {
-                Storage.recordMemory(res.newlyDiscoveredMemory);
+    ensurePixelDreamInstance() {
+      if (this.pixelDream) return this.pixelDream;
+      const PixelDreamGame = global.LILITH.PixelDreamGame;
+      this.pixelDream = new PixelDreamGame(this.el.pixelDreamCanvas, {
+        audio: this.audio,
+        relaxedMode: Boolean(this.config.pixelRelaxedMode),
+        onDeathRecorded: deathMeta => {
+          Storage.recordDreamDeath(deathMeta);
+        },
+        onVoiceTrigger: voiceId => {
+          this.audio.playVoice(voiceId);
+        },
+        onMidCue: num => {
+          if (num === 'dream8_stage3') {
+            this.showPixelAmbientToast('惡意散去了。用雙腳踩住左側「敲醒她」或右側「留在夢裡」三秒，寫下你的選擇。');
+            return;
+          }
+          const ds = STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[num];
+          if (ds && ds.midCue) this.showPixelAmbientToast(ds.midCue);
+        },
+        onDream8Choice: choiceId => {
+          Storage.recordDreamCleared(8);
+          const mem8 = global.LILITH.PIXEL_DREAM_MEMORIES && global.LILITH.PIXEL_DREAM_MEMORIES[8];
+          const res = this.engine.finishPixelDream(8, mem8);
+          if (res && res.newlyDiscoveredMemory) Storage.recordMemory(res.newlyDiscoveredMemory);
+          this.engine.enterPixelTrueEnding(choiceId);
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase();
+        },
+        onEndingComplete: endingId => {
+          this.renderTheEndScreen({ endingId });
+        },
+        onSuccess: ({ dreamNum: clearedNum, memory, extra }) => {
+          Storage.recordDreamCleared(clearedNum);
+          const ds = STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[clearedNum];
+          const rawBeats = ds && Array.isArray(ds.beats) ? ds.beats.slice() : [];
+          if (clearedNum === 6 && extra && typeof extra.dream6Removed === 'number') {
+            rawBeats.unshift({
+              speaker: '旁白',
+              text:
+                extra.dream6Removed >= (extra.dream6Worn || 0)
+                  ? '你一次次把鳥嘴面具從臉上摘了下來——不再躲藏，也不再害怕被人看見真正的模樣。'
+                  : '在長廊盡頭，你終究留下了幾張冰冷的面具。有時躲在面具後面，確實比較不會受傷。'
+            });
+          }
+          let finished = false;
+          const finishToDaytime = () => {
+            if (finished) return;
+            finished = true;
+            if (this.pixelDream) this.pixelDream.stop();
+            const res = this.engine.finishPixelDream(clearedNum, memory);
+            if (res && res.newlyDiscoveredMemory) {
+              Storage.recordMemory(res.newlyDiscoveredMemory);
+            }
+            const day = this.engine.getCurrentDay();
+            this.playChapterTransition(
+              { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳 · 夢境保護成功 ＋3 好感' },
+              () => {
+                Storage.saveAuto(this.engine);
+                this.renderCurrentPhase();
               }
-              const day = this.engine.getCurrentDay();
-              this.playChapterTransition(
-                { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳 · 夢境保護成功 ＋3 好感' },
-                () => {
-                  Storage.saveAuto(this.engine);
-                  this.renderCurrentPhase();
-                }
-              );
-            };
+            );
+          };
 
-            // 通關後在像素場景上完整保留演出原本的劇情文本！
-            if (postBeats.length) {
+          const runPostBeats = () => {
+            if (rawBeats.length) {
               this.startPixelStorySequence({
                 badge: ds.title || `夢境 ${clearedNum}`,
-                beats: postBeats,
+                beats: rawBeats,
                 finalLabel: '醒來・迎來清晨 ▸',
                 onDone: finishToDaytime
               });
             } else {
               finishToDaytime();
             }
+          };
+
+          // 夢 4–7 擊敗四王：先播放全屏四星原創連載卡浮現演出，再接原版夢境劇情文本！
+          if (ds && ds.kingId) {
+            const unlockRes = this.engine.unlockDreamKing(ds.kingId);
+            Storage.recordKingDefeated(ds.kingId);
+            if (unlockRes && unlockRes.king) {
+              this.showKingCardUnlockCinema(unlockRes, runPostBeats);
+              return;
+            }
           }
-        });
+          runPostBeats();
+        }
+      });
+      return this.pixelDream;
+    }
+
+    renderPixelDream(snap, dreamNum) {
+      this.hideAllScreens(this.el.screenPixelDream);
+      this.el.screenPixelDream.classList.remove('is-pixel-ending');
+      this.hidePixelStoryBox();
+      this.audio.setAmbientMode('dream');
+      this.audio.setBgmDuck(0.84);
+      this.audio.setBgmStage(dreamNum === 8 ? 'stage3' : 'dream');
+
+      if (this.el.btnPxRelaxed) {
+        this.el.btnPxRelaxed.classList.toggle('active', Boolean(this.config.pixelRelaxedMode));
       }
+      const dreamSpec = (STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[dreamNum]) || null;
+      this.ensurePixelDreamInstance();
 
       const enterBeats = dreamSpec && Array.isArray(dreamSpec.enterBeats) ? dreamSpec.enterBeats : [];
       this.pixelDream.start(dreamNum, {
@@ -3440,6 +3560,177 @@
             if (this.pixelDream) this.pixelDream.releaseStoryHold();
           }
         });
+      }
+    }
+
+    renderPixelEnding(snap) {
+      this.hideAllScreens(this.el.screenPixelDream);
+      this.el.screenPixelDream.classList.add('is-pixel-ending');
+      this.hidePixelStoryBox();
+      const isWake = (snap.activeEndingId || 'true_wake') !== 'true_stay';
+      this.audio.setAmbientMode(isWake ? 'morning' : 'fireplace');
+      this.audio.setBgmDuck(0.88);
+      this.audio.setBgmStage('stage4');
+      this.ensurePixelDreamInstance();
+      this.pixelDream.startEnding(isWake ? 'true_wake' : 'true_stay', { heart: snap.heart || 0 });
+    }
+
+    showKingCardUnlockCinema({ firstTime, king }, onDone = null) {
+      if (!this.el.overlayKingUnlock || !king) {
+        if (onDone) onDone();
+        return;
+      }
+      this._kingUnlockOnDone = onDone;
+      this.audio.playResonanceChime();
+      this.audio.playDiscovery();
+
+      const VICTORY_LINES = {
+        armel: '星星王子阿梅爾微笑著舉起掌心，兩道溫暖星光落入你的故事書，化作全新的四星連載。',
+        asha: '冰雪女王雅莎以冰杖輕敲三下，冰面裂開柔和春霧，兩張浪漫四星故事卡浮出水面。',
+        luca: '殺手路卡緩緩摘下白色面具單膝跪地，手中名單化為微光，凝成兩張黑暗四星故事卡。',
+        cindra: '偵探辛德拉俐落蓋下結案印章，紅線交織的線索牆拼出了兩張荒謬四星故事卡。'
+      };
+
+      this.el.overlayKingUnlock.dataset.suit = king.suit;
+      this.el.kingUnlockEmblem.innerHTML = SVG.kingIconSVG ? SVG.kingIconSVG(king.id, 56) : '';
+      this.el.kingUnlockKicker.textContent = firstTime
+        ? `FOUR-STAR SERIAL UNLOCKED · ${king.suit}四星牌庫解禁`
+        : 'GOLDEN SEAL REPLAY · 金邊重溫獎勵';
+      this.el.kingUnlockTitle.textContent = `${king.name} · 考驗通過`;
+      this.el.kingUnlockLine.textContent = firstTime
+        ? VICTORY_LINES[king.id] || '兩張四星原創連載故事卡已收進你的牌庫。'
+        : `你再次通過了${king.name}的考驗，金邊印記微亮——好感度額外 ＋1。`;
+
+      const cards = ((STORY_DATA.STORIES && STORY_DATA.STORIES[king.suit]) || []).filter(c => (c.tier || STORY_DATA.getTierFromValue(c.v)) === 4);
+      this.el.kingUnlockCards.innerHTML = '';
+      if (firstTime) {
+        cards.forEach((c, idx) => {
+          const cardEl = document.createElement('div');
+          cardEl.className = `king-cinema-card suit-${c.suit}`;
+          cardEl.style.animationDelay = `${0.06 + idx * 0.14}s`;
+          const artHtml = SVG.cardSilhouetteSVG ? SVG.cardSilhouetteSVG({ ...c, serialRead: idx === 0 ? 1 : 8 }) : '';
+          cardEl.innerHTML = `
+            <span class="king-card-pt">4</span>
+            <div class="king-card-art">${artHtml}</div>
+            <div class="king-card-meta">
+              <div class="king-card-role">${idx === 0 ? '起始章 · 第 1 章' : '最終章 · 第 8 章'}</div>
+              <div class="king-card-title">${c.title}</div>
+            </div>
+          `;
+          this.el.kingUnlockCards.appendChild(cardEl);
+        });
+      } else {
+        this.el.kingUnlockCards.innerHTML = `<div class="king-replay-seal">✦ 已收集四王金印 · 好感度 ＋1 ✦</div>`;
+      }
+
+      this.el.btnKingUnlockClose.textContent = firstTime ? '收進故事牌庫 ▸' : '繼續夢境尾聲 ▸';
+      this.el.overlayKingUnlock.classList.remove('hidden');
+    }
+
+    renderTheEndScreen({ endingId = 'true_wake', forceComplete = null, heartOverride = null } = {}) {
+      this.hideAllScreens(this.el.screenTheEnd);
+      const isWake = endingId !== 'true_stay';
+      const metaPrev = Storage.getMeta();
+      const effectiveHeart = heartOverride !== null ? heartOverride : Math.max(this.engine.heart || 0, metaPrev.bestHeart || 0);
+      const kingsSet = new Set([...(this.engine.defeatedKings || []), ...(metaPrev.defeatedKings || [])]);
+      const complete = forceComplete !== null ? Boolean(forceComplete) : effectiveHeart >= 150 && kingsSet.size >= 4;
+
+      Storage.recordTheEnd({ endingId: isWake ? 'true_wake' : 'true_stay', complete, heart: effectiveHeart });
+      this.audio.setAmbientMode(isWake ? 'morning' : 'fireplace');
+      this.audio.setBgmDuck(0.86);
+      this.audio.setBgmStage('stage4');
+
+      this.el.screenTheEnd.className = `screen ${isWake ? 'theme-wake' : 'theme-stay'} ${complete ? 'is-complete' : 'is-partial'}`;
+
+      // 含淚微笑特寫縮圖（使用實際存在於 assets/ 的含淚微笑差分圖）
+      this.el.theEndPortrait.innerHTML = `<img src="./assets/${isWake ? 'cg-lilith-ring-smile.webp' : 'cg-lilith-ring-moved.webp'}" alt="" class="the-end-portrait-img">`;
+
+      // 6 顆愛心逐顆點亮（對應六階段好感度，傾心全滿 6 顆爆發花瓣）
+      const stageObj = STORY_DATA.getAffectionStage ? STORY_DATA.getAffectionStage(effectiveHeart) : { index: 0, name: '警戒' };
+      const litHearts = complete ? 6 : Math.min(5, (stageObj.index || 0) + 1);
+      this.el.theEndHearts.innerHTML = '';
+      for (let i = 0; i < 6; i++) {
+        const span = document.createElement('span');
+        span.className = 'the-end-heart-slot';
+        span.innerHTML = '♥';
+        this.el.theEndHearts.appendChild(span);
+      }
+
+      this._theEndTimers = [];
+      const heartEls = this.el.theEndHearts.querySelectorAll('.the-end-heart-slot');
+      for (let i = 0; i < litHearts; i++) {
+        const t = setTimeout(() => {
+          if (heartEls[i]) heartEls[i].classList.add('is-lit');
+          if (this.audio && this.audio.playPadStep) this.audio.playPadStep(i);
+          if (i === 5 && complete) {
+            this.spawnTheEndPetals(isWake ? 26 : 32);
+          }
+        }, 380 + i * 320);
+        this._theEndTimers.push(t);
+      }
+
+      this.el.theEndTitle.textContent = 'The End';
+      this.el.theEndStage.textContent = complete ? '傾心' : `${stageObj.name}（好感 ${effectiveHeart} / 150）`;
+      this.el.theEndQuote.textContent = isWake
+        ? '謝謝你，我的說書人。'
+        : '今晚的故事，就永遠不要講到最後一頁吧。';
+
+      const earnedTitle = isWake ? '她選擇的人' : '永夜的說書人';
+      if (complete) {
+        this.el.theEndRewards.innerHTML = `
+          <div class="the-end-reward-badge">✦ 完整版 The End · 金色愛心達成 ✦</div>
+          <div class="the-end-reward-grid">
+            <div class="ter-chip"><span>解鎖稱號</span><b>說書人 → ${earnedTitle}</b></div>
+            <div class="ter-chip"><span>四王故事集</span><b>${Math.max(4, kingsSet.size)} / 4 集齊</b></div>
+            <div class="ter-chip"><span>隱藏小劇場</span><b>主畫面已解鎖臉紅偷看互動</b></div>
+          </div>
+        `;
+      } else {
+        const missingKings = 4 - kingsSet.size;
+        const missingHeart = Math.max(0, 150 - effectiveHeart);
+        this.el.theEndRewards.innerHTML = `
+          <div class="the-end-partial-note">
+            <b>還差一點</b> —— 距離完整版 The End（傾心 150 ＋ 集齊夢境四王）尚差：
+            ${missingHeart > 0 ? `<span class="gap-pill">♥ 好感 ＋${missingHeart}</span>` : ''}
+            ${missingKings > 0 ? `<span class="gap-pill">♛ 夢境之王 ${missingKings} 位</span>` : ''}
+          </div>
+        `;
+      }
+
+      this.el.theEndActions.innerHTML = '';
+      this.el.theEndActions.appendChild(
+        this.makeActionBtn('GALLERY · 開啟全解鎖圖鑑', () => {
+          this.audio.playClick();
+          this.openModal('gallery');
+        })
+      );
+      this.el.theEndActions.appendChild(
+        this.makeActionBtn('TITLE · 回到標題畫面', () => {
+          this.audio.playClick();
+          this.showTitle();
+        })
+      );
+
+      // 停留 3 秒後開放點任意處跳過
+      if (this.el.theEndSkipHint) {
+        this.el.theEndSkipHint.classList.add('hidden');
+        const skipReady = setTimeout(() => {
+          if (this.el.theEndSkipHint) this.el.theEndSkipHint.classList.remove('hidden');
+        }, 3000);
+        this._theEndTimers.push(skipReady);
+      }
+    }
+
+    spawnTheEndPetals(count = 24) {
+      if (!this.el.theEndPetals) return;
+      this.el.theEndPetals.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'fall-petal';
+        p.style.left = `${Math.random() * 100}%`;
+        p.style.animationDuration = `${4.2 + Math.random() * 4.5}s`;
+        p.style.animationDelay = `${(-Math.random() * 3).toFixed(2)}s`;
+        this.el.theEndPetals.appendChild(p);
       }
     }
 
@@ -4472,11 +4763,11 @@
 
       this.el.trueCreditsActions.innerHTML = '';
       this.el.trueCreditsActions.appendChild(
-        this.makeActionBtn('前往結局終章 ▸', () => {
+        this.makeActionBtn('翻開最後一頁 · The End ▸', () => {
           this.audio.playChapterBell();
           this.engine.finishTrueCredits();
           Storage.saveAuto(this.engine);
-          this.renderCurrentPhase();
+          this.renderTheEndScreen({ endingId: snap.activeEndingId || 'true_wake' });
         })
       );
     }
@@ -4683,8 +4974,33 @@
           rightPage.appendChild(nav);
         }
       } else {
-        // 遺留物與物品分頁：左頁清單、右頁詳細圖文考據頁
-        const allItems = [...data.relics, ...data.keepsakes];
+        // 遺留物、拾獲線索與四王印記分頁：左頁清單、右頁詳細圖文考據頁
+        const metaCur = this.getEffectiveMeta();
+        const kingsList = Object.values(STORY_DATA.DREAM_KINGS || {}).map(k => {
+          const owned = (this.engine.defeatedKings || []).includes(k.id) || (metaCur.defeatedKings || []).includes(k.id);
+          const readCh = Math.max(
+            Number((this.engine.serialProgress && this.engine.serialProgress[k.id]) || 0),
+            Number((metaCur.serialProgress && metaCur.serialProgress[k.id]) || 0)
+          );
+          return {
+            id: `king_${k.id}`,
+            kingId: k.id,
+            category: 'king',
+            owned,
+            day: k.dreamNum,
+            name: k.name,
+            subtitle: `${k.suit}四星連載 · 已讀 ${readCh} / 8 章`,
+            ability: owned
+              ? `已解禁${k.suit}色 4★ 原創連載卡（《${k.chapters[0].title}》／《${k.chapters[k.chapters.length - 1].title}》）`
+              : `於夢境 ${k.dreamNum} 通過考驗解鎖`,
+            detail: owned
+              ? k.chapters
+                  .map((ch, idx) => (idx < readCh ? `第 ${ch.num} 章《${ch.title}》：${ch.line || ''}` : `第 ${ch.num} 章：尚未講到這一章`))
+                  .join('\n')
+              : '尚未在夢境中與這位角色交會。'
+          };
+        });
+        const allItems = [...data.relics, ...data.keepsakes, ...kingsList];
         const ownedItems = allItems.filter(it => it.owned);
         if (!this.notebookSelectedItemId || !allItems.some(it => it.id === this.notebookSelectedItemId && it.owned)) {
           this.notebookSelectedItemId = ownedItems.length ? ownedItems[0].id : null;
@@ -4707,7 +5023,9 @@
             const iconHtml =
               item.category === 'relic'
                 ? SVG.skillIconSVG(item.icon, 24)
-                : `<span class="nb-day-tag">D${item.day}</span>`;
+                : item.category === 'king' && SVG.kingIconSVG
+                  ? SVG.kingIconSVG(item.kingId, 22)
+                  : `<span class="nb-day-tag">D${item.day}</span>`;
             btn.innerHTML = `
               <span class="nb-item-icon">${item.owned ? iconHtml : '<span class="nb-lock-mark">？</span>'}</span>
               <span class="nb-item-meta">
@@ -4727,25 +5045,37 @@
           });
         };
 
+        const ownedKingsCount = kingsList.filter(k => k.owned).length;
         addGroup(`核心遺留物（${ownedRelics} / ${data.relics.length}）`, data.relics);
+        addGroup(`夢境四王與四星連載（${ownedKingsCount} / 4）`, kingsList);
         addGroup(`白天拾獲線索（${ownedKeepsakes} / ${data.keepsakes.length}）`, data.keepsakes);
         leftPage.appendChild(listWrap);
 
         const selected = allItems.find(it => it.id === this.notebookSelectedItemId && it.owned);
         if (selected) {
+          const detailIcon =
+            selected.category === 'relic'
+              ? SVG.skillIconSVG(selected.icon, 44)
+              : selected.category === 'king' && SVG.kingIconSVG
+                ? SVG.kingIconSVG(selected.kingId, 42)
+                : `<span class="nb-day-tag lg">DAY ${selected.day}</span>`;
+          const detailKicker =
+            selected.category === 'relic'
+              ? 'RELIC · 遺留物詳情'
+              : selected.category === 'king'
+                ? 'DREAM KING · 四星原創連載'
+                : 'CLUE ITEM · 拾獲紀錄';
           rightPage.innerHTML = `
             <div class="nb-detail-head">
-              <div class="nb-detail-icon-box">
-                ${selected.category === 'relic' ? SVG.skillIconSVG(selected.icon, 44) : `<span class="nb-day-tag lg">DAY ${selected.day}</span>`}
-              </div>
+              <div class="nb-detail-icon-box">${detailIcon}</div>
               <div>
-                <div class="nb-page-kicker">${selected.category === 'relic' ? 'RELIC · 遺留物詳情' : 'CLUE ITEM · 拾獲紀錄'}</div>
+                <div class="nb-page-kicker">${detailKicker}</div>
                 <h3 class="nb-entry-heading nb-detail-name">${selected.name}</h3>
               </div>
             </div>
-            ${selected.ability ? `<div class="nb-detail-ability"><b>能力效果：</b>${selected.ability}</div>` : ''}
+            ${selected.ability ? `<div class="nb-detail-ability"><b>${selected.category === 'king' ? '收錄狀態：' : '能力效果：'}</b>${selected.ability}</div>` : ''}
             ${selected.subtitle && selected.category !== 'relic' ? `<div class="nb-detail-ability"><b>紀錄標題：</b>${selected.subtitle}</div>` : ''}
-            <p class="nb-entry-prose">${selected.detail}</p>
+            <p class="nb-entry-prose" style="white-space:pre-line;">${selected.detail}</p>
             ${selected.flavor && selected.flavor !== selected.detail ? `<p class="nb-detail-flavor">${selected.flavor}</p>` : ''}
             <div class="nb-page-num">ARCHIVE</div>
           `;
@@ -5425,7 +5755,50 @@
       };
 
       if (this.devTab === 'endings') {
-        addSection('真結局與隱藏背德結局演出', [
+        addSection('新版像素真結局與 The End 終章直達', [
+          {
+            label: '像素真結局一：醫院病房甦醒',
+            sub: '黑屏心電圖 → 拖點滴架下床走近簾子 → 拉開簾子對視 → 醫護衝入 → The End',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              this.engine.heart = Math.max(this.engine.heart, 155);
+              this.engine.defeatedKings = ['armel', 'asha', 'luca', 'cindra'];
+              this.engine.enterPixelTrueEnding('true_wake');
+              this.renderCurrentPhase();
+            }
+          },
+          {
+            label: '像素真結局二：永夜古堡壁爐',
+            sub: '像素古堡壁爐並肩翻書 → 花瓣飄落 → The End',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              this.engine.heart = Math.max(this.engine.heart, 155);
+              this.engine.defeatedKings = ['armel', 'asha', 'luca', 'cindra'];
+              this.engine.enterPixelTrueEnding('true_stay');
+              this.renderCurrentPhase();
+            }
+          },
+          {
+            label: 'The End 終章（完整版・傾心＋四王）',
+            sub: '6 顆愛心逐亮＋花瓣爆發＋解鎖主頁臉紅彩蛋',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              this.renderTheEndScreen({ endingId: 'true_wake', forceComplete: true, heartOverride: 160 });
+            }
+          },
+          {
+            label: 'The End 終章（未滿階「還差一點」）',
+            sub: '檢視未滿傾心／缺王時的缺口提示',
+            onClick: () => {
+              this.closeModal();
+              this.renderTheEndScreen({ endingId: 'true_wake', forceComplete: false, heartOverride: 88 });
+            }
+          }
+        ]);
+        addSection('原版 CG 真結局與隱藏背德結局演出', [
           {
             label: '唯一真結局：完整流程',
             sub: '戴上戒指白光轉場 → 醫院床前甦醒全屏 → 5 份結案檔案 → 白晝片尾',
@@ -5480,26 +5853,62 @@
           }))
         );
       } else if (this.devTab === 'nights') {
-        addSection('像素夢境探索試玩（夢 1–3 可玩版 · 上帝視角踏板玩法）', [
+        addSection('像素夢境探索全 8 夢（上帝視角踏板・四王戰・惡意醫生真魔王）', [
           {
             label: '像素夢 1 · 反鎖的房門',
-            sub: '擋門教學夢：頂門踏板（hold）→ 推書桌壓踏板（push）',
+            sub: '無形體漆黑聲音：頂門踏板（hold）→ 推書桌壓踏板（push）',
             accent: true,
             onClick: () => this.devJumpToDream(1)
           },
           {
             label: '像素夢 2 · 深夜便利商店',
             sub: '超商制服的她：搬貨踩亮 4 貨架踏板、防影子客人搗亂',
-            accent: true,
             onClick: () => this.devJumpToDream(2)
           },
           {
             label: '像素夢 3 · 飯店走廊與暗街',
             sub: '含蓄逃出走廊 → 追逐並點亮 4 盞岔路路燈踏板',
-            accent: true,
             onClick: () => this.devJumpToDream(3)
+          },
+          {
+            label: '像素夢 4 · 雨街護送（阿梅爾王戰）',
+            sub: '撐傘避雨同時踏板 → 車站 4 顆星星依序點亮 → 獲溫暖四星',
+            accent: true,
+            onClick: () => this.devJumpToDream(4)
+          },
+          {
+            label: '像素夢 5 · 冰封融冰（雅莎王戰）',
+            sub: '冰面滑行取火融冰 → 閃避冰錐融 4 冰柱 → 獲浪漫四星',
+            accent: true,
+            onClick: () => this.devJumpToDream(5)
+          },
+          {
+            label: '像素夢 6A · 面具工坊（路卡王戰）',
+            sub: '摘/戴面具長廊 → 撿拾 5 張名字紙頁 → 獲黑暗四星',
+            accent: true,
+            onClick: () => this.devJumpToDream(6)
+          },
+          {
+            label: '像素夢 7A · 最後的診療室（辛德拉王戰）',
+            sub: '暖光話題踏板 → 4 步線索牆邏輯推理＋熱茶延時 → 獲荒謬四星',
+            accent: true,
+            onClick: () => this.devJumpToDream(7)
+          },
+          {
+            label: '像素夢 8 · 惡意醫生真魔王戰',
+            sub: '言語泡泡反駁 → 流淚面具迷宮 → 雙腳踩 3 秒決定雙真結局',
+            accent: true,
+            onClick: () => this.devJumpToDream(8)
           }
         ]);
+        addSection('四王全屏獲卡演出預覽', Object.values(STORY_DATA.DREAM_KINGS || {}).map(k => ({
+          label: `預覽獲卡 · ${k.name}`,
+          sub: `${k.suit}四星雙卡 3D 翻卡演出`,
+          onClick: () => {
+            this.closeModal();
+            this.showKingCardUnlockCinema({ firstTime: true, king: k }, null);
+          }
+        })));
         addSection('序章、八夜牌局與 BOSS 戰（自動補滿 4 遺留物＆心動 50）', [
           {
             label: '序章・監牢審判',
@@ -5866,8 +6275,9 @@
       this.hidePixelStoryBox();
       if (this.pixelDream) this.pixelDream.stop();
       this.engine.resetState();
-      this.engine.nightIndex = Math.min(5, Math.max(0, dreamNum - 1));
-      this.engine.heart = 30;
+      this.engine.nightIndex = Math.min(7, Math.max(0, dreamNum - 1));
+      this.engine.heart = dreamNum >= 8 ? 155 : 48;
+      if (dreamNum >= 8) this.engine.defeatedKings = ['armel', 'asha', 'luca', 'cindra'];
       this.engine.enterDream(dreamNum);
       this.playDreamFadeTransition(() => {
         this.renderCurrentPhase();
