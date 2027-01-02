@@ -476,9 +476,153 @@
       </svg>`;
   }
 
+  // 六階段開花玫瑰（0 警戒花苞 → 5 傾心盛放金暈，用於頂欄好感度按鈕與詳情頁）
+  function bloomingRoseSVG(stageIndex = 0, size = 34) {
+    const st = Math.max(0, Math.min(5, Number(stageIndex) || 0));
+    if (st === 0) {
+      return `
+        <svg class="icon-bloom-rose stage-0" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M32 12 L42 28 L38 46 L32 52 L26 46 L22 28 Z" fill="#3a1628" stroke="#0a080c" stroke-width="3.5"/>
+          <path d="M22 44 L14 35 L25 40 Z" fill="#1e1228" stroke="#0a080c" stroke-width="2.5"/>
+          <path d="M42 44 L50 35 L39 40 Z" fill="#1e1228" stroke="#0a080c" stroke-width="2.5"/>
+          <path d="M32 16 L36 30 L32 42 L28 30 Z" fill="#6b1a32" stroke="#0a080c" stroke-width="2"/>
+        </svg>`;
+    }
+    if (st === 1) {
+      return `
+        <svg class="icon-bloom-rose stage-1" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M18 48 L12 36 L25 41 Z" fill="#260b42" stroke="#0a080c" stroke-width="2.8"/>
+          <path d="M46 48 L52 36 L39 41 Z" fill="#260b42" stroke="#0a080c" stroke-width="2.8"/>
+          <path d="M32 10 L45 24 L42 46 L32 52 L22 46 L19 24 Z" fill="#9a1326" stroke="#0a080c" stroke-width="3.5"/>
+          <path d="M32 15 L39 27 L35 41 L29 41 L25 27 Z" fill="#d91e36" stroke="#0a080c" stroke-width="2.5"/>
+          <path d="M32 20 L35 29 L32 35 L29 29 Z" fill="#ff5c77"/>
+        </svg>`;
+    }
+    if (st === 2) {
+      return `
+        <svg class="icon-bloom-rose stage-2" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M14 48 L22 39 L18 54 Z" fill="#260b42" stroke="#0a080c" stroke-width="2.8"/>
+          <path d="M50 48 L42 39 L46 54 Z" fill="#260b42" stroke="#0a080c" stroke-width="2.8"/>
+          <path d="M32 8 L48 20 L48 42 L32 52 L16 42 L16 20 Z" fill="#b8162c" stroke="#0a080c" stroke-width="3.5"/>
+          <path d="M32 14 L42 24 L40 40 L32 45 L24 40 L22 24 Z" fill="#e6243c" stroke="#0a080c" stroke-width="2.8"/>
+          <path d="M32 21 L37 28 L34 36 L30 36 L27 28 Z" fill="#ff758f" stroke="#0a080c" stroke-width="2"/>
+        </svg>`;
+    }
+    if (st === 3) {
+      return roseSVG('red', size);
+    }
+    if (st === 4) {
+      return `
+        <svg class="icon-bloom-rose stage-4" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="28" fill="rgba(230,36,60,0.22)"/>
+          ${roseInner({ outer: '#e6243c', mid: '#ff5c77', core: '#7a0a16', leaf: '#2e104d', stroke: '#0a080c' })}
+          <circle cx="32" cy="29" r="3.5" fill="#ffd166"/>
+        </svg>`;
+    }
+    return `
+      <svg class="icon-bloom-rose stage-5" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="29" fill="rgba(255,209,102,0.24)" stroke="#ffd166" stroke-width="2.4"/>
+        ${roseInner({ outer: '#e6243c', mid: '#ff6b86', core: '#ffd166', leaf: '#2e104d', stroke: '#0a080c' })}
+        <path d="M32 3 L34 9 L32 11 L30 9 Z M57 22 L53 26 L51 24 L54 20 Z M7 22 L11 26 L13 24 L10 20 Z" fill="#ffd166"/>
+      </svg>`;
+  }
+
+  // 四王專屬極簡剪影徽章（星星／冰晶／面具／放大鏡）
+  function kingIconSVG(kingId, size = 26, unlocked = true) {
+    const col = !unlocked
+      ? '#6b637c'
+      : kingId === 'armel'
+        ? '#ff7a45'
+        : kingId === 'asha'
+          ? '#7ae7ff'
+          : kingId === 'luca'
+            ? '#c77dff'
+            : '#f5b700';
+    const acc = !unlocked ? '#362f44' : '#fff5e0';
+    if (kingId === 'armel') {
+      return `<svg class="king-icon-svg ${unlocked ? 'is-on' : 'is-off'}" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,2 20,12 30,13 22,20 25,30 16,24 7,30 10,20 2,13 12,12" fill="${col}" stroke="#0a080c" stroke-width="2.2"/><circle cx="16" cy="16" r="3" fill="${acc}"/></svg>`;
+    }
+    if (kingId === 'asha') {
+      return `<svg class="king-icon-svg ${unlocked ? 'is-on' : 'is-off'}" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,2 24,10 24,22 16,30 8,22 8,10" fill="${col}" stroke="#0a080c" stroke-width="2.2"/><path d="M16 6V26 M7 11L25 21 M25 11L7 21" stroke="${acc}" stroke-width="2"/></svg>`;
+    }
+    if (kingId === 'luca') {
+      return `<svg class="king-icon-svg ${unlocked ? 'is-on' : 'is-off'}" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 12C6 7 10 4 16 4C22 4 26 7 26 12L23 23L16 29L9 23Z" fill="${col}" stroke="#0a080c" stroke-width="2.2"/><polygon points="16,15 26,20 16,23" fill="${acc}" stroke="#0a080c" stroke-width="1.6"/><circle cx="12" cy="13" r="2.2" fill="#0a080c"/><circle cx="20" cy="13" r="2.2" fill="#0a080c"/></svg>`;
+    }
+    return `<svg class="king-icon-svg ${unlocked ? 'is-on' : 'is-off'}" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="14" r="9" fill="${col}" stroke="#0a080c" stroke-width="2.4"/><circle cx="14" cy="14" r="5" fill="#181224"/><line x1="20.5" y1="20.5" x2="29" y2="29" stroke="${acc}" stroke-width="4" stroke-linecap="round"/></svg>`;
+  }
+
+  // 塔羅書封大圖剪影（佔卡面約 80%、細金邊、4★ 連載隨章節 1..8 動態變化）
+  function cardSilhouetteSVG(card) {
+    const suit = card.suit || '黑暗';
+    const tier = card.tier || 1;
+    const ch = Math.max(1, Number(card.serialRead || 0) || 1);
+    const palette = {
+      黑暗: { fg: '#12051f', hi: '#c77dff', rim: '#f5b700', glow: 'rgba(157,78,221,0.34)' },
+      浪漫: { fg: '#1f050d', hi: '#ff6b86', rim: '#ffd166', glow: 'rgba(230,36,60,0.34)' },
+      溫暖: { fg: '#200b04', hi: '#ff9248', rim: '#ffd166', glow: 'rgba(255,122,69,0.34)' },
+      荒謬: { fg: '#181204', hi: '#f5b700', rim: '#fff0a6', glow: 'rgba(245,183,0,0.32)' }
+    }[suit] || { fg: '#12051f', hi: '#c77dff', rim: '#f5b700', glow: 'rgba(157,78,221,0.3)' };
+
+    let art = '';
+    if (tier === 4 && card.kingId === 'armel') {
+      // 阿梅爾：星星數隨章節遞增 1..8
+      let stars = '';
+      const pts = [[32,34],[78,28],[54,52],[26,76],[84,72],[58,92],[38,112],[76,108]];
+      for (let i = 0; i < Math.min(8, ch); i++) {
+        const [sx, sy] = pts[i];
+        stars += `<polygon points="${sx},${sy-7} ${sx+2.4},${sy-2} ${sx+7},${sy} ${sx+2.4},${sy+2} ${sx},${sy+7} ${sx-2.4},${sy+2} ${sx-7},${sy} ${sx-2.4},${sy-2}" fill="${palette.rim}"/>`;
+      }
+      art = `<circle cx="56" cy="70" r="36" fill="${palette.glow}"/><path d="M56 122 L38 78 L56 46 L74 78 Z" fill="${palette.fg}" stroke="${palette.rim}" stroke-width="2"/><circle cx="56" cy="38" r="11" fill="${palette.fg}" stroke="${palette.rim}" stroke-width="2"/>${stars}`;
+    } else if (tier === 4 && card.kingId === 'asha') {
+      // 雅莎：冰裂逐章擴大
+      let cracks = '';
+      for (let i = 0; i < Math.min(8, ch); i++) {
+        const a = (i * Math.PI) / 4;
+        const x2 = (56 + Math.cos(a) * (18 + ch * 3.5)).toFixed(1);
+        const y2 = (68 + Math.sin(a) * (18 + ch * 3.5)).toFixed(1);
+        cracks += `<line x1="56" y1="68" x2="${x2}" y2="${y2}" stroke="${ch >= 7 ? '#ff6b86' : '#7ae7ff'}" stroke-width="2"/>`;
+      }
+      art = `<polygon points="56,16 88,46 82,118 30,118 24,46" fill="${palette.fg}" stroke="${ch >= 7 ? '#ff6b86' : '#7ae7ff'}" stroke-width="2.2"/><polygon points="56,28 74,48 56,88 38,48" fill="${palette.glow}"/>${cracks}`;
+    } else if (tier === 4 && card.kingId === 'luca') {
+      // 路卡：面具逐章龜裂
+      let cracks = '';
+      if (ch >= 2) cracks += `<polyline points="56,26 52,48 60,68" stroke="#ffd166" stroke-width="2" fill="none"/>`;
+      if (ch >= 4) cracks += `<polyline points="52,48 36,60 30,80" stroke="#ff4d6d" stroke-width="2" fill="none"/>`;
+      if (ch >= 6) cracks += `<polyline points="60,68 78,56 84,84" stroke="#ffd166" stroke-width="2.2" fill="none"/>`;
+      if (ch >= 8) cracks += `<polygon points="48,18 64,18 56,120" fill="rgba(255,245,220,0.45)"/>`;
+      art = `<path d="M26 42 C26 22 40 16 56 16 C72 16 86 22 86 42 L78 96 L56 122 L34 96 Z" fill="${palette.fg}" stroke="${palette.hi}" stroke-width="2.2"/><polygon points="56,56 92,76 56,86" fill="${palette.hi}" stroke="#0a080c" stroke-width="2"/><circle cx="43" cy="52" r="5" fill="#e6243c"/><circle cx="67" cy="52" r="5" fill="#e6243c"/>${cracks}`;
+    } else if (tier === 4 && card.kingId === 'cindra') {
+      // 辛德拉：線索牆紅金網格逐章拼滿
+      let web = '';
+      const nodes = [[26,34],[86,32],[32,76],[82,74],[56,52],[40,108],[74,108],[56,24]];
+      for (let i = 0; i < Math.min(8, ch); i++) {
+        const [x1, y1] = nodes[i];
+        const [x2, y2] = nodes[(i + 1) % nodes.length];
+        web += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${i % 2 ? '#f5b700' : '#e6243c'}" stroke-width="1.8"/><circle cx="${x1}" cy="${y1}" r="3.2" fill="#ffd166"/>`;
+      }
+      art = `${web}<circle cx="52" cy="64" r="24" fill="${palette.fg}" stroke="${palette.rim}" stroke-width="3"/><circle cx="52" cy="64" r="16" fill="${palette.glow}"/><line x1="68" y1="80" x2="90" y2="108" stroke="${palette.rim}" stroke-width="6" stroke-linecap="round"/>`;
+    } else if (suit === '黑暗') {
+      art = `<circle cx="56" cy="58" r="34" fill="${palette.glow}"/><path d="M68 24 A34 34 0 1 0 86 84 A26 26 0 0 1 68 24 Z" fill="${palette.hi}" stroke="${palette.fg}" stroke-width="3"/><path d="M20 124 L36 74 L48 92 L60 66 L74 96 L92 124 Z" fill="${palette.fg}" stroke="${palette.rim}" stroke-width="1.4"/>`;
+    } else if (suit === '浪漫') {
+      art = `<circle cx="56" cy="60" r="34" fill="${palette.glow}"/><path d="M56 22 L76 38 L84 62 L70 86 L56 96 L42 86 L28 62 L36 38 Z" fill="${palette.hi}" stroke="${palette.fg}" stroke-width="3"/><path d="M56 36 L68 48 L64 72 L48 72 L44 48 Z" fill="${palette.fg}" stroke="${palette.rim}" stroke-width="1.6"/><line x1="56" y1="96" x2="56" y2="124" stroke="${palette.rim}" stroke-width="2.5"/>`;
+    } else if (suit === '溫暖') {
+      art = `<circle cx="56" cy="66" r="36" fill="${palette.glow}"/><path d="M56 18 C74 42 88 58 88 80 A32 32 0 0 1 24 80 C24 62 35 48 45 36 C45 48 52 54 56 56 C54 42 54 30 56 18 Z" fill="${palette.hi}" stroke="${palette.fg}" stroke-width="3"/><path d="M56 56 C66 68 72 78 72 88 A16 16 0 0 1 40 88 C40 78 46 68 56 56 Z" fill="${palette.rim}"/>`;
+    } else {
+      art = `<circle cx="56" cy="62" r="34" fill="${palette.glow}"/><polygon points="56,16 66,48 98,58 66,68 56,104 46,68 14,58 46,48" fill="${palette.hi}" stroke="${palette.fg}" stroke-width="3"/><polygon points="56,36 62,54 80,58 62,64 56,82 50,64 32,58 50,54" fill="${palette.fg}"/>`;
+    }
+
+    return `<svg class="card-tarot-svg" viewBox="0 0 112 136" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect x="4" y="4" width="104" height="128" rx="4" fill="none" stroke="${palette.rim}" stroke-width="1.2" opacity="0.45"/>
+      ${art}
+    </svg>`;
+  }
+
   const api = {
     roseSVG,
     roseBudSVG,
+    bloomingRoseSVG,
+    kingIconSVG,
+    cardSilhouetteSVG,
     badEndEmblemSVG,
     moonBadgeSVG,
     sunBadgeSVG,

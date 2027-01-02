@@ -13,6 +13,9 @@
     sfxVolume: 0.65,
     voiceVolume: 0.85,
     pixelRelaxedMode: false,
+    fourStarWeight: 0.07,
+    fourStarPityStep: 0.05,
+    fourStarPityMax: 0.20,
     typeSpeed: 26, // ms per char
     autoDelay: 1800,
     videoBgEnabled: true,
@@ -29,6 +32,10 @@
     playedStoryIds: [],
     dreamDeaths: [],
     dreamCleared: [false, false, false, false, false, false, false, false],
+    defeatedKings: [], // ['armel', 'asha', 'luca', 'cindra']
+    serialProgress: { armel: 0, asha: 0, luca: 0, cindra: 0 },
+    theEndComplete: false,
+    earnedTitles: ['說書人'],
     bestHeart: 0,
     clearedOnce: false
   };
@@ -128,6 +135,7 @@
 
     getMeta() {
       const m = safeRead(KEYS.META, {});
+      const sp = m.serialProgress && typeof m.serialProgress === 'object' ? m.serialProgress : {};
       return {
         unlockedEndings: Array.isArray(m.unlockedEndings) ? m.unlockedEndings : [],
         discoveredMemories: Array.isArray(m.discoveredMemories) ? m.discoveredMemories : [],
@@ -137,9 +145,58 @@
           Array.isArray(m.dreamCleared) && m.dreamCleared.length === 8
             ? m.dreamCleared.slice()
             : [false, false, false, false, false, false, false, false],
+        defeatedKings: Array.isArray(m.defeatedKings) ? m.defeatedKings.slice() : [],
+        serialProgress: {
+          armel: Number(sp.armel || 0),
+          asha: Number(sp.asha || 0),
+          luca: Number(sp.luca || 0),
+          cindra: Number(sp.cindra || 0)
+        },
+        theEndComplete: Boolean(m.theEndComplete),
+        earnedTitles: Array.isArray(m.earnedTitles) && m.earnedTitles.length ? m.earnedTitles.slice() : ['說書人'],
         bestHeart: typeof m.bestHeart === 'number' ? m.bestHeart : 0,
         clearedOnce: Boolean(m.clearedOnce)
       };
+    },
+
+    recordKingDefeated(kingId) {
+      if (!kingId) return this.getMeta();
+      const meta = this.getMeta();
+      if (!meta.defeatedKings.includes(kingId)) {
+        meta.defeatedKings.push(kingId);
+        safeWrite(KEYS.META, meta);
+      }
+      return meta;
+    },
+
+    recordSerialProgress(serialMap = {}) {
+      const meta = this.getMeta();
+      let changed = false;
+      for (const k of ['armel', 'asha', 'luca', 'cindra']) {
+        const val = Math.min(8, Number(serialMap[k] || 0));
+        if (val > (meta.serialProgress[k] || 0)) {
+          meta.serialProgress[k] = val;
+          changed = true;
+        }
+      }
+      if (changed) safeWrite(KEYS.META, meta);
+      return meta;
+    },
+
+    recordTheEnd({ endingId = 'true_wake', complete = false, heart = 0 } = {}) {
+      const meta = this.getMeta();
+      if (endingId && !meta.unlockedEndings.includes(endingId)) {
+        meta.unlockedEndings.push(endingId);
+      }
+      if (heart > meta.bestHeart) meta.bestHeart = heart;
+      meta.clearedOnce = true;
+      if (complete) {
+        meta.theEndComplete = true;
+        const title = endingId === 'true_stay' ? '永夜的說書人' : '她選擇的人';
+        if (!meta.earnedTitles.includes(title)) meta.earnedTitles.push(title);
+      }
+      safeWrite(KEYS.META, meta);
+      return meta;
     },
 
     recordDreamDeath(deathObj) {
@@ -340,7 +397,13 @@
         unlockedEndings,
         discoveredMemories,
         playedStoryIds,
-        bestHeart: 54,
+        dreamDeaths: [],
+        dreamCleared: [true, true, true, true, true, true, true, true],
+        defeatedKings: ['armel', 'asha', 'luca', 'cindra'],
+        serialProgress: { armel: 8, asha: 8, luca: 8, cindra: 8 },
+        theEndComplete: true,
+        earnedTitles: ['說書人', '她選擇的人', '永夜的說書人'],
+        bestHeart: 160,
         clearedOnce: true
       };
     },

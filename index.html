@@ -86,39 +86,59 @@
     <div id="stage-juice-banner" class="stage-juice-banner hidden" aria-live="polite"></div>
     <div id="boss-break-flash" class="boss-break-flash hidden" aria-hidden="true"></div>
 
-    <!-- 頂部極簡 HUD -->
+    <!-- 頂部極簡圖示化 HUD（DAY N 置中框 / 滿足度計量條 50·75·100 / 偏愛 icon / 好感玫瑰開花 / 純 icon 工具鈕） -->
     <header id="night-hud">
-      <div class="hud-badge-cluster">
+      <div class="hud-day-frame" id="hud-day-frame" title="目前章節">
         <div id="hud-moon-slot"></div>
-        <div class="hud-night-meta">
+        <span id="hud-day-label" class="hud-day-label">DAY 1</span>
+        <div class="hud-night-meta hidden">
           <span id="hud-night-name" class="hud-night-name">第一夜・試探</span>
           <span id="hud-scene-sub" class="hud-scene-sub">大廳 · NIGHT 1</span>
         </div>
       </div>
 
-      <div class="hud-heart-box">
-        <div class="hud-total-heart" title="累積心動值">
-          <span id="hud-total-rose"></span>
-          <span id="hud-heart-val" class="heart-num">0</span>
+      <div class="hud-center-cluster">
+        <!-- 滿足度計量條（0–100%，附 50/75/100 刻度與百分比；達 100% 發光點擊可結算） -->
+        <div id="hud-sat-wrap" class="hud-sat-wrap" role="button" tabindex="0" title="今晚滿足度（達 100% 點擊可結算）">
+          <span id="hud-sat-label" class="hud-sat-label hidden">今晚滿意度</span>
+          <div id="hud-progress" class="hud-progress" aria-label="今晚滿足度"></div>
+          <span id="hud-sat-pct" class="hud-sat-pct">0%</span>
         </div>
-        <span id="hud-sat-label" class="hud-sat-label">今晚滿意度</span>
-        <div id="hud-progress" class="hud-progress" aria-label="今晚滿意度"></div>
-      </div>
 
-      <!-- 常駐大型「今晚主題」焦點徽章（整晚不消失） -->
-      <div id="hud-theme-badge" class="hud-theme-badge suit-荒謬">
-        <span class="hud-theme-kicker" id="hud-theme-kicker">今晚主題</span>
-        <span class="hud-theme-val" id="hud-theme-val">✦ 荒謬</span>
+        <!-- 今晚偏愛情緒純 icon（無分類文字，hover 顯示提示） -->
+        <div id="hud-theme-badge" class="hud-theme-badge suit-荒謬" title="今晚偏愛情緒">
+          <span class="hud-theme-kicker hidden" id="hud-theme-kicker">今晚偏愛</span>
+          <span class="hud-theme-val" id="hud-theme-val"></span>
+        </div>
+
+        <!-- 好感度六階段開花玫瑰圖示（點擊開啟好感與四王詳情） -->
+        <button id="hud-affection-btn" class="hud-affection-btn" type="button" title="好感度（點擊查看莉莉絲對你的看法）">
+          <span id="hud-total-rose"></span>
+          <span id="hud-heart-val" class="heart-num hidden">0</span>
+        </button>
       </div>
 
       <div class="hud-right-tools">
-        <div class="hud-deck-pill">餘書 <b id="hud-deck-count">24</b></div>
-        <button id="btn-dev-night" class="hud-btn dev-hud-btn hidden" type="button">DEV</button>
-        <button id="btn-notebook-night" class="hud-btn notebook-hud-btn" type="button">筆記本</button>
-        <button id="btn-rules" class="hud-btn" type="button">規則</button>
-        <button id="btn-to-title" class="hud-btn" type="button">標題</button>
+        <div class="hud-deck-pill" title="剩餘故事書數量">
+          <svg class="hud-tool-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11C12.2 4 13 4.8 13 6V19.5C12.3 18.8 11.4 18.5 10.2 18.5H5.5C4.7 18.5 4 17.8 4 17V5.5Z" fill="#ffd166" stroke="#0a080c" stroke-width="1.8"/><path d="M20 5.5C20 4.7 19.3 4 18.5 4H13C11.8 4 11 4.8 11 6V19.5C11.7 18.8 12.6 18.5 13.8 18.5H18.5C19.3 18.5 20 17.8 20 17V5.5Z" fill="#f5b700" stroke="#0a080c" stroke-width="1.8"/></svg>
+          <b id="hud-deck-count">24</b>
+        </div>
+        <button id="btn-dev-night" class="hud-btn dev-hud-btn hidden" type="button" title="開發者模式">DEV</button>
+        <button id="btn-notebook-night" class="hud-icon-btn notebook-hud-btn" type="button" title="說書人的筆記本" aria-label="筆記本">
+          <svg class="hud-tool-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5" fill="#2c163f" stroke="#ffd166" stroke-width="1.8"/><line x1="9" y1="3" x2="9" y2="21" stroke="#ffd166" stroke-width="1.6"/><line x1="12" y1="8" x2="16.5" y2="8" stroke="#f2efe9" stroke-width="1.6"/><line x1="12" y1="12" x2="16.5" y2="12" stroke="#f2efe9" stroke-width="1.6"/></svg>
+        </button>
+        <button id="btn-rules" class="hud-icon-btn" type="button" title="規則與今晚紀錄 (R)" aria-label="規則">
+          <svg class="hud-tool-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#1c0d29" stroke="#ffd166" stroke-width="1.8"/><path d="M9.7 9.4A2.5 2.5 0 1 1 13.6 11.5C12.7 12.1 12 12.6 12 13.8" fill="none" stroke="#fff5e0" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.2" fill="#ffd166"/></svg>
+        </button>
+        <button id="btn-night-menu" class="hud-icon-btn" type="button" title="選單（存檔／讀檔／設定／標題）" aria-label="選單">
+          <svg class="hud-tool-svg" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7" stroke="#f2efe9" stroke-width="2.2" stroke-linecap="round"/><line x1="4" y1="12" x2="20" y2="12" stroke="#ffd166" stroke-width="2.2" stroke-linecap="round"/><line x1="4" y1="17" x2="20" y2="17" stroke="#f2efe9" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+        <button id="btn-to-title" class="hud-btn hidden" type="button">標題</button>
       </div>
     </header>
+
+    <!-- 100% 滿意度破防花瓣光暈層 -->
+    <div id="sat-break-fx" class="sat-break-fx hidden" aria-hidden="true"></div>
 
     <!-- 規則與紀錄抽屜（搭配全畫面一次性標示圖解） -->
     <aside id="rules-drawer" class="hidden" aria-label="規則與紀錄">
@@ -195,17 +215,20 @@
       <div id="tut-actions" class="tut-actions hidden"></div>
     </aside>
 
-    <!-- 下方對話框（極簡純淨：名字牌＋你剛說的話＋她的回應） -->
-    <section id="dialogue-panel" aria-live="polite">
+    <!-- 下方對話區（無框底部深色漸層＋兩行白字襯線體＋句尾閃爍三角；點整個對話區往下推進） -->
+    <section id="dialogue-panel" class="is-frameless-dialogue" aria-live="polite">
       <div class="dialogue-top-row">
         <div id="dialogue-speaker" class="nameplate-brush">莉莉絲</div>
       </div>
       <div id="dialogue-your-line" class="dialogue-your-line hidden"></div>
-      <div id="dialogue-text" class="dialogue-text" title="點擊可立即顯示全文"></div>
+      <div class="dialogue-text-wrap">
+        <div id="dialogue-text" class="dialogue-text" title="點擊對話區繼續"></div>
+        <span id="dialogue-next-caret" class="dialogue-next-caret hidden" aria-hidden="true">▾</span>
+      </div>
       <div id="dialogue-intuition" class="dialogue-intuition hidden"></div>
       <div class="dialogue-bottom-row">
         <div id="dialogue-action-area"></div>
-        <div class="quick-sys-bar" aria-label="快捷系統選單">
+        <div class="quick-sys-bar hidden" aria-label="快捷系統選單">
           <button type="button" data-sys="save">SAVE</button><span class="slash">/</span>
           <button type="button" data-sys="load">LOAD</button><span class="slash">/</span>
           <button type="button" data-sys="auto" id="btn-auto">AUTO</button><span class="slash">/</span>

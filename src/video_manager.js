@@ -26,6 +26,22 @@
     bored: {
       label: '經典・不滿別開臉（2K 原畫）',
       file: './assets/lilith-master-bored-nofang.webp'
+    },
+    sat0: {
+      label: '經典・滿足度 0%（冷淡不滿）',
+      file: './assets/lilith-classic-sat0.webp'
+    },
+    sat50: {
+      label: '經典・滿足度 50%（平靜微動）',
+      file: './assets/lilith-classic-sat50.webp'
+    },
+    sat75: {
+      label: '經典・滿足度 75%（害羞心動）',
+      file: './assets/lilith-classic-sat75.webp'
+    },
+    sat100: {
+      label: '經典・滿足度 100%（防線被擊破）',
+      file: './assets/lilith-classic-sat100.webp'
     }
   };
 
@@ -49,6 +65,22 @@
     bored: {
       label: '斗篷・冷淡（2K 原畫）',
       file: './assets/lilith-cloak-stage-bored.webp'
+    },
+    sat0: {
+      label: '斗篷・滿足度 0%（冷淡不滿）',
+      file: './assets/lilith-cloak-stage-sat0.webp'
+    },
+    sat50: {
+      label: '斗篷・滿足度 50%（平靜微動）',
+      file: './assets/lilith-cloak-stage-sat50.webp'
+    },
+    sat75: {
+      label: '斗篷・滿足度 75%（害羞心動）',
+      file: './assets/lilith-cloak-stage-sat75.webp'
+    },
+    sat100: {
+      label: '斗篷・滿足度 100%（掩面指縫偷看）',
+      file: './assets/lilith-cloak-stage-sat100.webp'
     }
   };
 
@@ -72,6 +104,22 @@
     bored: {
       label: '晚禮服・委屈（2K 原畫）',
       file: './assets/lilith-wedding-stage-bored.webp'
+    },
+    sat0: {
+      label: '晚禮服・滿足度 0%（冷淡失落）',
+      file: './assets/lilith-wedding-stage-sat0.webp'
+    },
+    sat50: {
+      label: '晚禮服・滿足度 50%（平靜微笑）',
+      file: './assets/lilith-wedding-stage-sat50.webp'
+    },
+    sat75: {
+      label: '晚禮服・滿足度 75%（害羞心動）',
+      file: './assets/lilith-wedding-stage-sat75.webp'
+    },
+    sat100: {
+      label: '晚禮服・滿足度 100%（淚水溢出）',
+      file: './assets/lilith-wedding-stage-sat100.webp'
     }
   };
 
@@ -159,6 +207,9 @@
 
       this.targetExpr = 'neutral';
       this.activeSpriteKey = 'neutral';
+      this.prevSpriteKey = null;
+      this.crossfadeTimer = null;
+      this.blushCap = 1.0;
       this.isBlinking = false;
       this.blinkTimer = null;
       this.blinkCloseTimer = null;
@@ -508,9 +559,15 @@
       this.scheduleBlinkIfNeutral();
     }
 
-    setExpression(nextExpr, { immediate = false } = {}) {
+    setBlushCap(cap = 1.0) {
+      this.blushCap = Math.max(0.2, Math.min(1.0, Number(cap) || 1.0));
+      this.applyVisibility();
+    }
+
+    setExpression(nextExpr, { immediate = false, crossfade = false } = {}) {
       const target = MASTER_SPRITES[nextExpr] && nextExpr !== 'blink' ? nextExpr : 'neutral';
       const prev = this.targetExpr;
+      const isSatTier = /^sat(0|50|75|100)$/.test(target);
 
       if (!immediate && target === prev && !this.activeTransition) {
         this.applyVisibility();
@@ -521,7 +578,7 @@
       }
 
       const outfitCfg = OUTFIT_SPRITES[this.currentOutfit] || OUTFIT_SPRITES.classic;
-      const canAnimateTransition = Boolean(this.enabled && this.transitionsEnabled && outfitCfg.supportsTransitions);
+      const canAnimateTransition = Boolean(this.enabled && this.transitionsEnabled && outfitCfg.supportsTransitions && !isSatTier);
 
       // 支援中途順向折返：若正在 neutral <-> expr 半途被玩家打斷並切回反方向，直接從當前幀折返！
       const curTr = this.activeTransition;
@@ -545,7 +602,25 @@
       this.stopBlinkLoop();
       this.targetExpr = target;
 
+      // 滿足度四檔位跨檔（0/50/75/100）採用 0.58s 柔順交叉淡入，絕不硬切跳閃！
+      if ((isSatTier || crossfade) && !immediate && effectivePrev && effectivePrev !== target) {
+        if (this.crossfadeTimer) {
+          clearTimeout(this.crossfadeTimer);
+          this.crossfadeTimer = null;
+        }
+        this.prevSpriteKey = this.activeSpriteKey || effectivePrev;
+        this.activeSpriteKey = target;
+        this.applyVisibility({ animateCrossfade: true });
+        this.crossfadeTimer = setTimeout(() => {
+          this.prevSpriteKey = null;
+          this.crossfadeTimer = null;
+          this.applyVisibility();
+        }, 620);
+        return;
+      }
+
       if (!canAnimateTransition || immediate || effectivePrev === target) {
+        this.prevSpriteKey = null;
         this.activeSpriteKey = target;
         this.applyVisibility();
         this.scheduleBlinkIfNeutral();
@@ -590,7 +665,7 @@
       this.scheduleBlinkIfNeutral();
     }
 
-    applyVisibility() {
+    applyVisibility({ animateCrossfade = false } = {}) {
       const showingTrans = Boolean(this.activeTransition && this.activeTransition.started);
 
       const displaySpriteKey =
@@ -599,12 +674,49 @@
           : this.activeSpriteKey;
 
       const resolvedKey = this.spriteReady[displaySpriteKey] ? displaySpriteKey : 'neutral';
+      const prevKey =
+        this.prevSpriteKey && this.prevSpriteKey !== resolvedKey && this.spriteReady[this.prevSpriteKey]
+          ? this.prevSpriteKey
+          : null;
+
+      // 低好感時稍微壓低 sat75 / sat100 強烈紅潤對比（表現「她還沒卸下防備」）
+      const isHighBlush = resolvedKey === 'sat75' || resolvedKey === 'sat100';
+      const satFilter = isHighBlush && this.blushCap < 0.85
+        ? `saturate(${(0.76 + this.blushCap * 0.28).toFixed(2)})`
+        : '';
 
       const useEmptyBg = showingTrans && this.transBgReady;
       Object.entries(this.outfitSpriteImgs).forEach(([outfitKey, map]) => {
         const isActiveOutfit = outfitKey === this.currentOutfit;
         Object.entries(map).forEach(([key, img]) => {
-          img.style.visibility = !useEmptyBg && isActiveOutfit && key === resolvedKey ? 'visible' : 'hidden';
+          const isCur = !useEmptyBg && isActiveOutfit && key === resolvedKey;
+          const isPrev = !useEmptyBg && isActiveOutfit && key === prevKey;
+          if (isCur) {
+            img.style.visibility = 'visible';
+            img.style.zIndex = prevKey ? '2' : '1';
+            img.style.filter = satFilter;
+            if (animateCrossfade && prevKey) {
+              img.style.transition = 'none';
+              img.style.opacity = '0';
+              void img.offsetWidth;
+              img.style.transition = 'opacity 0.58s ease';
+              img.style.opacity = '1';
+            } else {
+              img.style.transition = 'none';
+              img.style.opacity = '1';
+            }
+          } else if (isPrev) {
+            img.style.visibility = 'visible';
+            img.style.zIndex = '1';
+            img.style.transition = 'none';
+            img.style.opacity = '1';
+          } else {
+            img.style.visibility = 'hidden';
+            img.style.zIndex = '0';
+            img.style.transition = 'none';
+            img.style.opacity = '0';
+            img.style.filter = '';
+          }
         });
       });
       if (this.transBgImg) {

@@ -8034,3 +8034,815 @@ button:disabled {
 .config-credits-meta a:hover {
   color: #fff;
 }
+
+
+/* ==========================================================================
+   16. 說故事介面定案改造（DAY N 置中框 / 滿足度計量條 / 六階好感玫瑰 / 無框對話 / 塔羅卡內 Hover）
+   ========================================================================== */
+.ui-suit-svg {
+  width: 22px;
+  height: 22px;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.ui-suit-svg.hud-mood-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.ui-suit-svg.card-suit-mini {
+  width: 17px;
+  height: 17px;
+}
+
+.ui-suit-svg.inline-sun,
+.ui-suit-svg.modal-suit-svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* 頂部 HUD：極簡圖示化三欄配置 */
+#night-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 18px;
+  background: linear-gradient(to bottom, rgba(8, 5, 16, 0.92), rgba(8, 5, 16, 0.45) 75%, rgba(8, 5, 16, 0));
+}
+
+.hud-day-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 5px 16px 5px 10px;
+  background: rgba(14, 9, 26, 0.88);
+  border: 2px solid rgba(245, 183, 0, 0.7);
+  box-shadow: 3px 3px 0 #07050c;
+  min-width: 128px;
+}
+
+.hud-day-frame #hud-moon-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-day-label {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #fff5e0;
+  line-height: 1;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+.hud-center-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 滿足度計量條（50 / 75 / 100 刻度＋百分比；達 100% 金紅脈動可點結算） */
+.hud-sat-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: rgba(12, 8, 22, 0.86);
+  border: 2px solid rgba(245, 183, 0, 0.45);
+  box-shadow: 3px 3px 0 #07050c;
+  cursor: pointer;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.15s ease;
+}
+
+.hud-sat-wrap:hover {
+  border-color: #ffd166;
+  transform: translateY(-1px);
+}
+
+.hud-sat-wrap.is-full {
+  border-color: #ffd166;
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.65), 0 0 32px rgba(230, 36, 60, 0.45);
+  animation: satFullPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes satFullPulse {
+  0%, 100% { box-shadow: 0 0 14px rgba(255, 209, 102, 0.55), 0 0 24px rgba(230, 36, 60, 0.35); }
+  50% { box-shadow: 0 0 24px rgba(255, 209, 102, 0.9), 0 0 40px rgba(230, 36, 60, 0.6); }
+}
+
+.sat-meter-track {
+  position: relative;
+  width: clamp(160px, 22vw, 280px);
+  height: 15px;
+  background: #171024;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.sat-meter-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 0.52s cubic-bezier(0.22, 1, 0.36, 1), background 0.4s ease;
+  background: linear-gradient(90deg, #6b1d45, #b51748);
+}
+
+.sat-meter-track.tier-50 .sat-meter-fill {
+  background: linear-gradient(90deg, #b51748, #e6243c);
+}
+
+.sat-meter-track.tier-75 .sat-meter-fill {
+  background: linear-gradient(90deg, #e6243c, #ff6b86, #ffd166);
+}
+
+.sat-meter-track.tier-100 .sat-meter-fill {
+  background: linear-gradient(90deg, #e6243c, #ff8fa3, #ffd166, #fff6cc);
+}
+
+.sat-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 245, 224, 0.65);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sat-tick.tick-50 { left: 50%; }
+.sat-tick.tick-75 { left: 75%; }
+.sat-tick.tick-100 { right: 0; background: #ffd166; }
+
+.hud-sat-pct {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  min-width: 44px;
+  text-align: right;
+  color: #fff5e0;
+  letter-spacing: 0.04em;
+}
+
+.hud-sat-wrap.is-full .hud-sat-pct {
+  color: #ffd166;
+}
+
+/* 今晚偏愛純 icon 徽章（無分類文字、清除舊版偽元素避免雙圖示疊影） */
+#hud-theme-badge.hud-theme-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(16, 10, 28, 0.94) !important;
+  background-image: none !important;
+  border: 2px solid #ffd166 !important;
+  box-shadow: 0 0 12px rgba(245, 183, 0, 0.35), 2px 2px 0 #07050c !important;
+  flex-direction: row;
+  min-width: 42px !important;
+  max-width: 42px !important;
+  overflow: visible;
+}
+
+#hud-theme-badge.hud-theme-badge::before,
+#hud-theme-badge.hud-theme-badge::after {
+  display: none !important;
+  content: none !important;
+}
+
+#hud-theme-badge.suit-黑暗 { border-color: #c77dff; box-shadow: 0 0 14px rgba(157, 78, 221, 0.5); }
+#hud-theme-badge.suit-浪漫 { border-color: #ff6b86; box-shadow: 0 0 14px rgba(230, 36, 60, 0.55); }
+#hud-theme-badge.suit-溫暖 { border-color: #ff9248; box-shadow: 0 0 14px rgba(255, 122, 69, 0.55); }
+#hud-theme-badge.suit-荒謬 { border-color: #ffd166; box-shadow: 0 0 14px rgba(245, 183, 0, 0.55); }
+
+/* 頂欄好感度六階段開花玫瑰按鈕 */
+.hud-affection-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(16, 10, 28, 0.9);
+  border: 2px solid rgba(230, 36, 60, 0.72);
+  box-shadow: 2px 2px 0 #07050c;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hud-affection-btn:hover {
+  transform: scale(1.08);
+  border-color: #ffd166;
+  box-shadow: 0 0 14px rgba(230, 36, 60, 0.55);
+}
+
+.hud-affection-btn.is-max {
+  border-color: #ffd166;
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.65);
+}
+
+/* 頂欄右上：純 icon 工具鈕與書本計數 */
+.hud-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-deck-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  background: rgba(14, 9, 26, 0.88);
+  border: 2px solid rgba(245, 183, 0, 0.55);
+  color: #fff5e0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.hud-icon-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 9, 26, 0.88);
+  border: 2px solid rgba(245, 183, 0, 0.55);
+  box-shadow: 2px 2px 0 #07050c;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.hud-icon-btn:hover {
+  transform: translateY(-1px);
+  border-color: #ffd166;
+  background: rgba(42, 18, 56, 0.94);
+}
+
+.hud-tool-svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+/* 100% 滿足度破防花瓣光暈層 */
+.sat-break-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 209, 102, 0.26), rgba(230, 36, 60, 0.14) 45%, transparent 72%);
+  animation: satHaloFlash 1.45s ease-out forwards;
+}
+
+@keyframes satHaloFlash {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.sat-break-petal {
+  position: absolute;
+  width: 14px;
+  height: 10px;
+  background: linear-gradient(135deg, #ff6b86, #e6243c 60%, #ffd166);
+  clip-path: polygon(50% 0%, 100% 40%, 78% 100%, 22% 100%, 0% 40%);
+  animation: satPetalBurst 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes satPetalBurst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5) rotate(0deg); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.25) rotate(var(--rot)); }
+}
+
+/* ==========================================================================
+   無框底部漸層對話區（兩行白字襯線體＋呼吸閃爍三角；點整個對話區往下）
+   ========================================================================== */
+#dialogue-panel.is-frameless-dialogue {
+  background: linear-gradient(to top, rgba(6, 4, 12, 0.94) 0%, rgba(6, 4, 12, 0.78) 64%, rgba(6, 4, 12, 0) 100%) !important;
+  border: none !important;
+  border-image: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 26px clamp(24px, 7vw, 120px) 16px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  transform: none !important;
+  border-radius: 0 !important;
+}
+
+#dialogue-panel.is-frameless-dialogue::before,
+#dialogue-panel.is-frameless-dialogue::after {
+  display: none !important;
+}
+
+#dialogue-panel.is-frameless-dialogue .dialogue-top-row {
+  display: none !important;
+}
+
+#dialogue-panel.is-frameless-dialogue.is-clickable-advance {
+  cursor: pointer;
+}
+
+#dialogue-panel.is-frameless-dialogue .dialogue-your-line {
+  display: inline-block;
+  background: rgba(6, 4, 14, 0.68);
+  border-left: 3px solid rgba(255, 209, 102, 0.85);
+  padding: 3px 12px 3px 10px;
+  margin-bottom: 6px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffe2b3;
+  text-shadow: 0 2px 8px #000;
+}
+
+.dialogue-text-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+#dialogue-panel.is-frameless-dialogue .dialogue-text {
+  font-family: var(--font-display) !important;
+  font-size: clamp(19px, 1.85vw, 24px) !important;
+  font-weight: 700 !important;
+  line-height: 1.62 !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.96), 0 0 4px rgba(0, 0, 0, 0.95) !important;
+  min-height: 64px;
+  max-width: 960px;
+  overflow: visible !important;
+}
+
+.dialogue-next-caret {
+  display: inline-block;
+  font-size: 20px;
+  color: #ffd166;
+  line-height: 1;
+  margin-bottom: 6px;
+  text-shadow: 0 0 10px rgba(255, 209, 102, 0.85);
+  animation: caretBreath 1.15s ease-in-out infinite;
+}
+
+@keyframes caretBreath {
+  0%, 100% { opacity: 0.35; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(4px); }
+}
+
+#dialogue-panel.is-frameless-dialogue .dialogue-bottom-row {
+  margin-top: 6px;
+  min-height: 0;
+}
+
+/* 有手牌時：抬高扇形手牌確保外側卡名 100% 不切邊，對話區上移留出充足呼吸間距 */
+#hand-dock.has-cards {
+  bottom: 10px !important;
+  padding-bottom: 12px !important;
+}
+
+#screen-night.has-hand #dialogue-panel.is-frameless-dialogue {
+  bottom: 224px !important;
+  padding-bottom: 12px !important;
+}
+
+/* 清除彈窗邊角舊白三角裝飾避免碰觸四王卡片 */
+#modal-card::before,
+#modal-card::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* ==========================================================================
+   塔羅書封剪影卡牌＋右上圓形金點徽章＋卡內 80% 黑底 Hover 兩行介紹
+   ========================================================================== */
+#hand-dock .story-card.tarot-card {
+  position: relative;
+  width: 146px;
+  height: 196px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 2px solid rgba(245, 183, 0, 0.52);
+  background: linear-gradient(160deg, #210d35, #0e0616);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(255, 232, 163, 0.25);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, z-index 0s;
+}
+
+#hand-dock .story-card.tarot-card.suit-黑暗 { background: linear-gradient(160deg, #2f0d4d, #12061e); }
+#hand-dock .story-card.tarot-card.suit-浪漫 { background: linear-gradient(160deg, #5e0e25, #1e050d); }
+#hand-dock .story-card.tarot-card.suit-溫暖 { background: linear-gradient(160deg, #64230e, #200a04); }
+#hand-dock .story-card.tarot-card.suit-荒謬 { background: linear-gradient(160deg, #4b3907, #191204); }
+
+#hand-dock .story-card.tarot-card.card-fav-glow {
+  border-color: #ffd166;
+  box-shadow: 0 0 0 1.5px rgba(255, 209, 102, 0.9), 0 0 18px rgba(255, 209, 102, 0.45), 0 10px 24px rgba(0, 0, 0, 0.78);
+}
+
+#hand-dock .story-card.tarot-card.is-four-star {
+  border-width: 2.5px;
+  border-color: #ffe066;
+}
+
+#hand-dock .story-card.tarot-card:hover,
+#hand-dock .story-card.tarot-card:focus-visible {
+  transform: translateY(-48px) scale(1.22) rotate(0deg) !important;
+  z-index: 65 !important;
+  border-color: #fff0a6 !important;
+  box-shadow: 0 0 0 2px #ffd166, 0 18px 40px rgba(0, 0, 0, 0.9), 0 0 28px rgba(255, 209, 102, 0.55) !important;
+}
+
+.card-art-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.card-tarot-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 右上角圓形金色點數徽章（1–4 分） */
+.card-point-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b0, #f5b700 62%, #9a6d00);
+  border: 2px solid #0a080c;
+  color: #140d04;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.card-king-seal {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 4;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(10, 6, 18, 0.86);
+  border: 1.5px solid #ffd166;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 卡底標題（半透明黑底確保清晰不糊） */
+.card-title-strip {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  padding: 7px 6px 8px;
+  background: rgba(6, 4, 12, 0.84);
+  border-top: 1px solid rgba(255, 209, 102, 0.35);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 4px #000;
+  transition: opacity 0.18s ease;
+}
+
+/* 21:03 定案：滑鼠 Hover 時故事介紹直接浮在卡牌下半部面上（墊約 85% 半透明黑底，絕不另跳卡外） */
+.card-hover-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 24%;
+  z-index: 6;
+  padding: 10px 9px 8px;
+  background: rgba(6, 5, 12, 0.86);
+  border-top: 2px solid rgba(255, 209, 102, 0.78);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+#hand-dock .story-card.tarot-card:hover .card-hover-sheet,
+#hand-dock .story-card.tarot-card:focus-visible .card-hover-sheet {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#hand-dock .story-card.tarot-card:hover .card-title-strip,
+#hand-dock .story-card.tarot-card:focus-visible .card-title-strip {
+  opacity: 0;
+}
+
+.card-hover-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #ffd166;
+  line-height: 1.25;
+  margin-bottom: 4px;
+  text-shadow: 0 1px 4px #000;
+}
+
+.card-hover-intro {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.46;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 1px 3px #000;
+}
+
+.card-hover-icons {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.card-hover-pts {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f5b700;
+  color: #140d04;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-serial-pip {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe066;
+}
+
+/* ==========================================================================
+   好感度六階段詳情彈窗 / 選單 / 卡片全文預覽 / 圖鑑四王列
+   ========================================================================== */
+.aff-modal-layout {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.aff-portrait-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aff-portrait-img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: 50% 24%;
+  border: 2px solid #ffd166;
+}
+
+.aff-rose-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(26, 12, 36, 0.9);
+  border: 1.5px solid rgba(230, 36, 60, 0.7);
+  font-family: var(--font-display);
+  font-weight: 900;
+  color: #fff5e0;
+}
+
+.aff-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 14px;
+  color: #d6cee2;
+  margin-bottom: 10px;
+}
+
+.aff-meta-row b { color: #ffd166; }
+
+.aff-quote-box {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  background: rgba(22, 10, 34, 0.85);
+  border-left: 3.5px solid #e6243c;
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: #fff5f8;
+}
+
+.aff-stage-bar {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.aff-stage-pip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  background: rgba(18, 12, 28, 0.82);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  color: #8c7fa3;
+}
+
+.aff-stage-pip.is-on {
+  border-color: rgba(230, 36, 60, 0.75);
+  color: #ffd0dc;
+}
+
+.aff-stage-pip.is-cur {
+  border-color: #ffd166;
+  background: rgba(74, 14, 34, 0.9);
+  color: #ffffff;
+}
+
+.aff-pip-heart { font-size: 16px; color: #ff4d6d; }
+.aff-pip-name { font-weight: 800; }
+.aff-pip-min { font-size: 10.5px; opacity: 0.75; }
+
+.aff-next-hint {
+  font-size: 12.5px;
+  color: #ffd166;
+  margin-bottom: 12px;
+}
+
+.aff-kings-grid,
+.gallery-kings-strip {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.aff-king-pill,
+.gallery-king-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: rgba(16, 10, 28, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  font-size: 12.5px;
+}
+
+.aff-king-pill.is-on,
+.gallery-king-card.unlocked {
+  border-color: rgba(255, 209, 102, 0.7);
+}
+
+.aff-king-pill b,
+.gallery-king-card b {
+  display: block;
+  color: #fff5e0;
+}
+
+.aff-king-pill span,
+.gallery-king-card span {
+  font-size: 11.5px;
+  color: #b7aac8;
+}
+
+.night-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.card-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card-preview-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: #d6cee2;
+}
+
+.card-preview-pts {
+  padding: 2px 10px;
+  background: #f5b700;
+  color: #140d04;
+  font-weight: 900;
+  border-radius: 99px;
+}
+
+.card-preview-hover {
+  margin: 0;
+  padding: 10px 14px;
+  background: rgba(18, 10, 30, 0.88);
+  border-left: 3px solid #ffd166;
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #ffe8a3;
+}
+
+.card-preview-story {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  line-height: 1.82;
+  color: #f4eff8;
+}
+
+.serial-ch-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.serial-ch-list li {
+  font-size: 13px;
+  color: #f4eff8;
+}
+
+.serial-ch-list li.is-unread {
+  color: #7d7291;
+}
+
+.serial-ch-list li b {
+  margin-right: 8px;
+  color: #ffd166;
+}
+
+.serial-ch-list li.is-unread b {
+  color: #8f84a6;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  #hand-dock .story-card.tarot-card {
+    width: 112px;
+    height: 148px;
+  }
+  #screen-night.has-hand #dialogue-panel.is-frameless-dialogue {
+    bottom: 152px !important;
+  }
+  .aff-modal-layout {
+    grid-template-columns: 1fr;
+  }
+}

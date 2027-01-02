@@ -83,6 +83,9 @@
       this.activeTitleCoverStage = null;
 
       this.cacheDom();
+      if (this.engine && typeof this.engine.applyFourStarConfig === 'function') {
+        this.engine.applyFourStarConfig(this.config);
+      }
       this.initStaticArt();
       this.initVideoStage();
       this.bindEvents();
@@ -117,8 +120,13 @@
         stageJuiceBanner: $('stage-juice-banner'),
         bossBreakFlash: $('boss-break-flash'),
         hudMoonSlot: $('hud-moon-slot'),
+        hudDayFrame: $('hud-day-frame'),
+        hudDayLabel: $('hud-day-label'),
         hudNightName: $('hud-night-name'),
         hudSceneSub: $('hud-scene-sub'),
+        hudSatWrap: $('hud-sat-wrap'),
+        hudSatPct: $('hud-sat-pct'),
+        hudAffectionBtn: $('hud-affection-btn'),
         hudTotalRose: $('hud-total-rose'),
         hudHeartVal: $('hud-heart-val'),
         hudSatLabel: $('hud-sat-label'),
@@ -130,7 +138,9 @@
         btnDevNight: $('btn-dev-night'),
         btnNotebookNight: $('btn-notebook-night'),
         btnRules: $('btn-rules'),
+        btnNightMenu: $('btn-night-menu'),
         btnToTitle: $('btn-to-title'),
+        satBreakFx: $('sat-break-fx'),
         rulesDrawer: $('rules-drawer'),
         btnOpenVisualRules: $('btn-open-visual-rules'),
         rulesSkillsList: $('rules-skills-list'),
@@ -163,6 +173,7 @@
         dialogueSpeaker: $('dialogue-speaker'),
         dialogueYourLine: $('dialogue-your-line'),
         dialogueText: $('dialogue-text'),
+        dialogueNextCaret: $('dialogue-next-caret'),
         dialogueIntuition: $('dialogue-intuition'),
         dialogueActionArea: $('dialogue-action-area'),
         btnAuto: $('btn-auto'),
@@ -571,20 +582,59 @@
 
     applyCardPlayJuice(res) {
       if (!res || !res.ok || res.needsSkillCheck) return;
-      if (res.maskedWin) {
+      if (res.serialEvent) {
+        Storage.recordSerialProgress(this.engine.serialProgress);
+        const ev = res.serialEvent;
         this.audio.playResonanceChime();
-        this.triggerStageJuice('resonance', '✦ 猜心識破 ＋1 心動');
+        this.triggerStageJuice(
+          'resonance',
+          `✦ ${ev.kingName} · 第 ${ev.chapterNum}/${ev.chapterTotal} 章《${ev.chapterTitle}》${ev.isKeyChapter ? '（好感 +5）' : ''}`
+        );
+      } else if (res.satTier === 'sat100' && res.crossedTier) {
+        this.audio.playResonanceChime();
+        this.triggerStageJuice('resonance', '✦ 滿足度 100% · 防線觸動');
+      } else if (res.maskedWin) {
+        this.audio.playResonanceChime();
+        this.triggerStageJuice('resonance', '✦ 猜心識破 ＋2 好感');
       } else if (res.resonance) {
         this.audio.playResonanceChime();
         this.triggerStageJuice('resonance', '✦ 觸動心弦');
       } else if (res.win && res.streak >= 2) {
-        this.triggerStageJuice('win', `♥ 連環共鳴 ×${res.streak}`);
+        this.triggerStageJuice('win', `✦ 連環共鳴 ×${res.streak}`);
       } else if (res.win) {
-        this.triggerStageJuice('win');
+        this.triggerStageJuice('win', res.satDelta > 0 ? `+${res.satDelta}%` : '');
+      } else if (res.satDelta > 0) {
+        this.triggerStageJuice('win', `+${res.satDelta}%`);
       } else {
         this.triggerStageJuice('lose');
       }
+      if (res.satTier === 'sat100' && res.crossedTier) {
+        this.triggerSatBreakthroughFx();
+      }
       this.playCardPlayVoice(res);
+    }
+
+    triggerSatBreakthroughFx() {
+      const fx = this.el.satBreakFx;
+      if (!fx) return;
+      fx.innerHTML = '';
+      for (let i = 0; i < 18; i++) {
+        const p = document.createElement('span');
+        p.className = 'sat-break-petal';
+        p.style.left = `${10 + Math.random() * 80}%`;
+        p.style.top = `${12 + Math.random() * 48}%`;
+        p.style.setProperty('--dx', `${(Math.random() - 0.5) * 220}px`);
+        p.style.setProperty('--dy', `${-40 - Math.random() * 140}px`);
+        p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 260)}deg`);
+        p.style.animationDelay = `${(Math.random() * 0.22).toFixed(2)}s`;
+        fx.appendChild(p);
+      }
+      fx.classList.remove('hidden');
+      if (this._satFxTimer) clearTimeout(this._satFxTimer);
+      this._satFxTimer = setTimeout(() => {
+        fx.classList.add('hidden');
+        fx.innerHTML = '';
+      }, 1500);
     }
 
     playVoiceOnce(cueKey, voiceIdOrList, opts = {}) {
@@ -982,6 +1032,27 @@
           this.layoutRulesVisualGuide();
         }
       });
+      if (this.el.btnNightMenu) {
+        this.el.btnNightMenu.addEventListener('click', () => {
+          this.audio.playClick();
+          this.openModal('night_menu');
+        });
+      }
+      if (this.el.hudAffectionBtn) {
+        this.el.hudAffectionBtn.addEventListener('click', () => {
+          this.audio.playClick();
+          this.openModal('affection');
+        });
+      }
+      if (this.el.hudSatWrap) {
+        this.el.hudSatWrap.addEventListener('click', () => {
+          const snap = this.engine.getSnapshot();
+          if (snap.phase === 'pre' || snap.phase === 'respond' || snap.phase === 'boss_pre' || snap.phase === 'boss_respond') {
+            this.audio.playClick();
+            this.promptEarlySettle();
+          }
+        });
+      }
       this.el.btnToTitle.addEventListener('click', () => {
         this.audio.playClick();
         Storage.saveAuto(this.engine);
@@ -1015,10 +1086,17 @@
         this.showTitle();
       });
 
-      // 對話框點擊：打字中立即完成；白天打字完成後再點一次自動收起對話框
-      this.el.dialogueText.addEventListener('click', () => {
-        if (this.typingTimer) this.finishTypingNow();
-      });
+      // 無框對話區點擊：打字中立即補完全文；打字結束後點擊整個對話區即往下推進！
+      if (this.el.dialoguePanel) {
+        this.el.dialoguePanel.addEventListener('click', e => {
+          if (e.target && e.target.closest && e.target.closest('button, a, input')) return;
+          if (this.typingTimer) {
+            this.finishTypingNow();
+            return;
+          }
+          this.advanceDialogueAreaClick();
+        });
+      }
       this.el.dayText.addEventListener('click', () => {
         if (this.typingTimer) {
           this.finishTypingNow();
@@ -1178,6 +1256,10 @@
             primaryBtn = this.el.vnChoiceStack.querySelector('.vn-choice-btn');
           } else if (!this.el.screenNight.classList.contains('hidden')) {
             primaryBtn = this.el.dialogueActionArea.querySelector('.primary-action-btn, .vn-choice-btn');
+            if (!primaryBtn) {
+              this.advanceDialogueAreaClick();
+              return;
+            }
           } else if (!this.el.screenDay.classList.contains('hidden')) {
             if (this.dayDialogueOpen) {
               this.dismissDayDialogue();
@@ -1887,14 +1969,45 @@
         this.el.nightClueBanner.className = 'hidden';
       }
 
-      // 依章節切換 2K 造型（1–2 夜斗篷裝 / 3–6 夜經典裝 / 7–8 夜白色晚禮服）與表情
+      // 依章節切換 2K 造型（1–2 夜斗篷裝 / 3–6 夜經典裝 / 7–8 夜白色晚禮服）與滿足度四檔位表情（交叉淡入）
+      const aff = snap.affectionStage || STORY_DATA.getAffectionStage(snap.heart || 0);
+      const useSatExpr =
+        !isPrologue &&
+        !isBoss &&
+        !isClue &&
+        snap.phase !== 'stay_pre' &&
+        snap.phase !== 'failed' &&
+        snap.phase !== 'true_choice';
       if (this.videoMgr) {
         this.videoMgr.setOutfit(snap.outfit);
-        this.videoMgr.setExpression(snap.expr, { immediate: Boolean(opts.immediateExpr) });
+        if (typeof this.videoMgr.setBlushCap === 'function') {
+          this.videoMgr.setBlushCap(aff.blushCap);
+        }
+        const targetExpr = useSatExpr ? (snap.satTier || 'sat0') : snap.expr;
+        this.videoMgr.setExpression(targetExpr, {
+          immediate: Boolean(opts.immediateExpr),
+          crossfade: useSatExpr
+        });
       }
 
-      // 頂部 HUD
-      this.el.hudMoonSlot.innerHTML = SVG.moonBadgeSVG(isPrologue ? 1 : n.moonPhase, 46);
+      // 頂部極簡圖示化 HUD：左上 月亮＋DAY N 同框置中（不重複顯示夜名副標）
+      this.el.hudMoonSlot.innerHTML = SVG.moonBadgeSVG(isPrologue ? 1 : n.moonPhase, 38);
+      if (this.el.hudDayLabel) {
+        this.el.hudDayLabel.textContent = isPrologue
+          ? 'PROLOGUE'
+          : isBoss
+            ? 'BOSS'
+            : `DAY ${n.num}`;
+      }
+      if (this.el.hudDayFrame) {
+        this.el.hudDayFrame.title = isPrologue
+          ? STORY_EVENTS.PROLOGUE.title
+          : isBoss
+            ? STORY_EVENTS.BOSS_DRACULA.name
+            : isClue && clue
+              ? clue.title
+              : n.name;
+      }
       if (isPrologue) {
         this.el.hudNightName.textContent = STORY_EVENTS.PROLOGUE.title;
         this.el.hudSceneSub.textContent = STORY_EVENTS.PROLOGUE.sceneName;
@@ -1906,35 +2019,38 @@
         this.el.hudSceneSub.textContent = clue.sceneLabel;
       } else {
         this.el.hudNightName.textContent = n.name;
-        this.el.hudSceneSub.textContent = `${n.sceneName} · NIGHT ${n.num}`;
+        this.el.hudSceneSub.textContent = `${n.sceneName} · DAY ${n.num}`;
       }
 
+      // 好感度六階段開花玫瑰按鈕
+      if (this.el.hudTotalRose) {
+        this.el.hudTotalRose.innerHTML = SVG.bloomingRoseSVG(aff.index, 32);
+      }
+      if (this.el.hudAffectionBtn) {
+        this.el.hudAffectionBtn.title = `好感度：${aff.name}（${snap.heart}）· 點擊查看`;
+        this.el.hudAffectionBtn.classList.toggle('is-max', aff.isMax);
+      }
       this.el.hudHeartVal.textContent = String(snap.heart);
       this.el.hudDeckCount.textContent = String(snap.deckCount);
 
-      // 常駐大型「今晚主題」焦點徽章（深夜線索時隱藏，其餘整晚常駐）
+      // 今晚偏愛情緒純 icon（無分類文字，hover 顯示提示）
       if (this.el.btnNotebookNight) {
         this.el.btnNotebookNight.classList.toggle('hidden', Boolean(isPrologue));
       }
       const showThemeBadge = !isClue && snap.phase !== 'prologue_unmask' && snap.phase !== 'true_choice';
       if (showThemeBadge && snap.mood) {
         this.el.hudThemeBadge.className = `hud-theme-badge suit-${snap.mood}`;
-        this.el.hudThemeKicker.textContent = isBoss ? '守護主題' : '今晚偏愛';
-        this.el.hudThemeVal.innerHTML = `${STORY_DATA.getSuitIconHtml(snap.mood, 'hud-sun')}<span>${snap.mood}</span>`;
+        this.el.hudThemeBadge.title = `${isBoss ? '守護情緒' : '今晚偏愛'}：${snap.mood}（${(STORY_DATA.SUIT_META[snap.mood] && STORY_DATA.SUIT_META[snap.mood].hint) || ''}）`;
+        this.el.hudThemeVal.innerHTML = STORY_DATA.getSuitIconHtml(snap.mood, 'hud-mood-icon');
       } else {
         this.el.hudThemeBadge.className = 'hud-theme-badge hidden';
       }
 
-      // 本場打動進度（一般夜晚：TRIGGER 平塗極簡剪影愛心；魔王戰：5 格扣血式血量條，成功 1 個故事扣 1 格！）
+      // 中央滿足度實際計量條（0–100%，50/75/100 刻度＋百分比；魔王戰保留 5 格扣血式血量條）
       const req = snap.activeReq || n.req;
       const scoredNewHit = snap.scoreCount > this.prevScoreCount;
-      const poppedIndex = scoredNewHit ? snap.scoreCount - 1 : -1;
-      if (this.el.hudSatLabel) {
-        this.el.hudSatLabel.textContent = isBoss ? '心魔血量' : '今晚滿意度';
-        this.el.hudSatLabel.classList.toggle('is-boss-hp', Boolean(isBoss));
-      }
       this.el.hudProgress.classList.toggle('is-boss-hp', Boolean(isBoss));
-      this.el.hudProgress.setAttribute('aria-label', isBoss ? '心魔血量' : '今晚滿意度');
+      this.el.hudProgress.setAttribute('aria-label', isBoss ? '心魔血量' : '今晚滿足度');
 
       if (isBoss) {
         const remainingHp = Math.max(0, req - snap.scoreCount);
@@ -1945,20 +2061,30 @@
           const justHit = i === justDrainedIndex;
           hpHtml += `<span class="boss-hp-seg ${alive ? 'alive' : 'drained'} ${justHit ? 'just-hit' : ''}" aria-hidden="true"></span>`;
         }
-        hpHtml += `</div><span class="boss-hp-num">${remainingHp} / ${req}</span>`;
+        hpHtml += `</div>`;
         this.el.hudProgress.innerHTML = hpHtml;
+        if (this.el.hudSatPct) this.el.hudSatPct.textContent = `${remainingHp}/${req}`;
+        if (this.el.hudSatWrap) this.el.hudSatWrap.classList.remove('is-full');
       } else {
-        let pipHtml = '';
-        for (let i = 0; i < req; i++) {
-          const isOn = i < snap.scoreCount;
-          const isPop = i === poppedIndex;
-          const heartSrc = isOn ? './assets/ui/ui-heart-filled.webp' : './assets/ui/ui-heart-empty.webp';
-          pipHtml += `<span class="progress-pip ui-heart-pip ${isOn ? 'on' : ''} ${isPop ? 'pop' : ''}" aria-hidden="true"><img class="pip-heart-img" src="${heartSrc}" alt=""></span>`;
+        const satPct = isPrologue
+          ? Math.min(100, Math.round((snap.scoreCount / Math.max(1, req)) * 100))
+          : Math.max(0, Math.min(100, Math.round(snap.satisfaction || 0)));
+        const tierCls = satPct >= 100 ? 'tier-100' : satPct >= 75 ? 'tier-75' : satPct >= 50 ? 'tier-50' : 'tier-0';
+        this.el.hudProgress.innerHTML = `
+          <div class="sat-meter-track ${tierCls}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${satPct}">
+            <div class="sat-meter-fill" style="width:${satPct}%"></div>
+            <span class="sat-tick tick-50" title="50%"></span>
+            <span class="sat-tick tick-75" title="75%"></span>
+            <span class="sat-tick tick-100" title="100%"></span>
+          </div>
+        `;
+        if (this.el.hudSatPct) this.el.hudSatPct.textContent = `${satPct}%`;
+        if (this.el.hudSatWrap) {
+          this.el.hudSatWrap.classList.toggle('is-full', satPct >= 100);
+          this.el.hudSatWrap.title = satPct >= 100
+            ? '滿足度已達 100%！點擊此計量條直接結算今夜'
+            : `今晚滿足度 ${satPct}%（50 / 75 / 100 跨檔變換表情；點擊可提前結算）`;
         }
-        if (snap.scoreCount > req) {
-          pipHtml += `<span class="progress-bonus">+${snap.scoreCount - req}</span>`;
-        }
-        this.el.hudProgress.innerHTML = pipHtml;
       }
       this.prevScoreCount = snap.scoreCount;
 
@@ -2413,18 +2539,13 @@
           );
         }
       } else if (snap.phase === 'pre') {
-        area.appendChild(
-          this.makeActionBtn(snap.log.length ? '繼續聊天 ▸' : '開始聊天 ▸', () => {
-            this.audio.playClick();
-            this.lastPlayerChoiceEcho = null;
-            this.engine.revealMood();
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase();
-          })
-        );
-        area.appendChild(this.makeEarlySettleBtn(snap));
+        if ((snap.satisfaction || 0) >= 100) {
+          area.appendChild(this.makeEarlySettleBtn(snap));
+        }
       } else if (snap.phase === 'respond' || snap.phase === 'boss_respond') {
-        area.appendChild(this.makeEarlySettleBtn(snap));
+        if ((snap.satisfaction || 0) >= 100) {
+          area.appendChild(this.makeEarlySettleBtn(snap));
+        }
       } else if (snap.phase === 'skill_check') {
         // 同階判定環啟動中，不顯示其他干擾鈕
       } else if (snap.phase === 'discard') {
@@ -2626,6 +2747,39 @@
           this.renderCurrentPhase({ immediateExpr: true });
         }
       );
+      // 同步無框對話區點擊狀態與句尾呼吸閃爍小三角
+      const clickablePhases = ['prologue_intro', 'prologue_pre', 'prologue_unmask', 'intro', 'pre', 'night_clear', 'clue', 'boss_intro', 'boss_pre', 'boss_clear', 'failed', 'boss_failed', 'stay_pre'];
+      const hasVnChoice = Boolean(this.el.overlayVnChoice && !this.el.overlayVnChoice.classList.contains('hidden'));
+      const isClickableAdvance = clickablePhases.includes(snap.phase) && !hasVnChoice;
+      if (this.el.dialoguePanel) {
+        this.el.dialoguePanel.classList.toggle('is-clickable-advance', isClickableAdvance);
+      }
+      if (this.el.dialogueNextCaret) {
+        this.el.dialogueNextCaret.classList.toggle('hidden', !isClickableAdvance);
+      }
+    }
+
+    // 無框對話區點擊統一往下推進（不再依賴「繼續聊天」按鈕）
+    advanceDialogueAreaClick() {
+      if (this.el.overlayVnChoice && !this.el.overlayVnChoice.classList.contains('hidden')) return;
+      const snap = this.engine.getSnapshot();
+      if (snap.phase === 'pre') {
+        this.audio.playClick();
+        this.lastPlayerChoiceEcho = null;
+        this.engine.revealMood();
+        Storage.saveAuto(this.engine);
+        this.renderCurrentPhase();
+        return;
+      }
+      if (snap.phase === 'respond' && (snap.satisfaction || 0) >= 100) {
+        this.audio.playClick();
+        this.promptEarlySettle();
+        return;
+      }
+      const primaryBtn = this.el.dialogueActionArea && this.el.dialogueActionArea.querySelector('.primary-action-btn');
+      if (primaryBtn && !primaryBtn.disabled) {
+        primaryBtn.click();
+      }
     }
 
     renderHand(snap) {
@@ -2653,37 +2807,42 @@
       const isVoidInLead = isResponding && snap.statement && !snap.hand.some(c => c.suit === snap.statement.suit);
       const n = snap.hand.length;
       const mid = (n - 1) / 2;
-      const maxAngle = Math.min(18, n * 2.15);
-      const overlap = n <= 6 ? -10 : n <= 8 ? -20 : n <= 10 ? -34 : -46;
+      const maxAngle = Math.min(16, n * 2.0);
+      const overlap = n <= 6 ? -8 : n <= 8 ? -18 : n <= 10 ? -32 : -44;
 
       dock.innerHTML = '';
       dock.scrollLeft = 0;
       snap.hand.forEach((card, i) => {
         const norm = mid === 0 ? 0 : (i - mid) / mid;
         const rot = (norm * maxAngle).toFixed(2);
-        const yDrop = Math.round(Math.pow(Math.abs(i - mid), 1.6) * (n > 8 ? 2.4 : 3.4));
-        const isInteractive = snap.phase === 'discard' || (isResponding && card.legal);
+        const yDrop = Math.round(Math.pow(Math.abs(i - mid), 1.45) * (n > 8 ? 1.1 : 1.5));
+        const isPlayable = snap.phase === 'discard' || (isResponding && card.legal);
+        const canInspectInPre = snap.phase === 'pre' || snap.phase === 'prologue_pre' || snap.phase === 'boss_pre';
         const isFav = card.suit === snap.mood;
 
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `story-card suit-${card.suit}`;
+        btn.className = `story-card tarot-card suit-${card.suit}`;
         if (isResponding && card.legal) btn.classList.add('legal');
+        if (isFav) btn.classList.add('card-fav-glow');
         if (isVoidInLead && isFav) btn.classList.add('trump-glow');
         if (snap.phase === 'discard') btn.classList.add('discardable');
-        btn.disabled = !isInteractive;
+        if (card.tier === 4) btn.classList.add('is-four-star');
+        if (!isPlayable && !canInspectInPre) btn.classList.add('is-dimmed');
+        btn.disabled = isResponding && !card.legal;
         btn.style.setProperty('--fan-rot', `${rot}deg`);
         btn.style.setProperty('--fan-y', `${yDrop}px`);
         btn.style.setProperty('--fan-overlap', `${overlap}px`);
         btn.style.setProperty('--fan-z', String(i + 1));
 
-        const pipsHtml = STORY_DATA.getTierPipsHtml(card.suit, card.tier, 'card-sun');
-        const tierLabel = card.tierLabel || STORY_DATA.getTierLabel(card.suit, card.tier);
+        const suitIcon = STORY_DATA.getSuitIconHtml(card.suit, 'card-suit-mini');
         const shownTitle = card.displayTitle || card.title;
-        if (card.summary) {
-          btn.title = `《${shownTitle}》\n${card.summary}`;
-        }
-        const favText = snap.isBoss ? '★ 守護主題' : '★ 今晚偏愛';
+        const hoverIntro = card.hoverIntro || card.line || '';
+        const serialBadge =
+          card.tier === 4 && card.serialTotal
+            ? `<span class="card-serial-pip">${SVG.kingIconSVG(card.kingId, 16, true)}<span>${card.serialRead || 0}/${card.serialTotal}</span></span>`
+            : '';
+
         let tutPill = '';
         if (snap.phase === 'prologue_respond' && !this.tutorialDismissed) {
           const isTarget1 = snap.log.length === 0 && card.id === '荒謬_6';
@@ -2698,15 +2857,22 @@
             btn.classList.add('tut-card-dimmed');
           }
         }
+
         btn.innerHTML = `
           ${tutPill}
-          <div class="card-head">
-            <span class="card-pips">${pipsHtml}</span>
-            <span class="card-tier-tag">${tierLabel}</span>
+          <div class="card-art-layer">${SVG.cardSilhouetteSVG(card)}</div>
+          <span class="card-point-badge" aria-label="${card.tier} 分">${card.tier}</span>
+          ${card.tier === 4 && card.kingId ? `<span class="card-king-seal">${SVG.kingIconSVG(card.kingId, 20, true)}</span>` : ''}
+          <div class="card-title-strip">${shownTitle}</div>
+          <div class="card-hover-sheet">
+            <div class="card-hover-title">${shownTitle}</div>
+            <div class="card-hover-intro">${hoverIntro}</div>
+            <div class="card-hover-icons">
+              <span class="card-hover-suit">${suitIcon}</span>
+              <span class="card-hover-pts">${card.tier}</span>
+              ${serialBadge}
+            </div>
           </div>
-          <div class="card-title">《${shownTitle}》</div>
-          <div class="card-line">${card.line}</div>
-          ${isFav ? `<span class="card-fav-tag">${favText}</span>` : ''}
         `;
 
         btn.addEventListener('mouseenter', () => {
@@ -2734,6 +2900,10 @@
             this.applyCardPlayJuice(res);
             Storage.saveAuto(this.engine);
             this.renderCurrentPhase();
+          } else if (canInspectInPre) {
+            this.audio.playPageFlip();
+            this.previewCardObj = card;
+            this.openModal('card_preview');
           }
         });
 
@@ -4638,7 +4808,142 @@
       } else if (kind === 'dev') {
         this.el.modalTitle.innerHTML = `${SVG.roseSVG('blue', 24)} <span>DEV · 開發者全劇情與結局總控台</span>`;
         this.renderDevModalBody();
+      } else if (kind === 'affection') {
+        const aff = STORY_DATA.getAffectionStage(this.engine.heart || 0);
+        this.el.modalTitle.innerHTML = `${SVG.bloomingRoseSVG(aff.index, 26)} <span>好感度 · ${aff.name}</span>`;
+        this.renderAffectionModalBody();
+      } else if (kind === 'night_menu') {
+        this.el.modalTitle.innerHTML = `${SVG.roseSVG('red', 24)} <span>選單 · SYSTEM MENU</span>`;
+        this.renderNightMenuModalBody();
+      } else if (kind === 'card_preview') {
+        const c = this.previewCardObj;
+        this.el.modalTitle.innerHTML = `${STORY_DATA.getSuitIconHtml(c ? c.suit : '黑暗', 'modal-suit-svg')} <span>${c ? `《${c.displayTitle || c.title}》` : '故事全文'}</span>`;
+        this.renderCardPreviewModalBody();
       }
+    }
+
+    renderAffectionModalBody() {
+      const snap = this.engine.getSnapshot();
+      const aff = STORY_DATA.getAffectionStage(snap.heart || 0);
+      const body = this.el.modalBody;
+      const meta = this.getEffectiveMeta();
+      const defeated = Array.from(new Set([...(meta.defeatedKings || []), ...(snap.defeatedKings || [])]));
+      const quoteIdx = Math.floor((snap.nightIndex + snap.log.length) % aff.quotes.length);
+      const viewQuote = aff.quotes[quoteIdx] || aff.quotes[0];
+      const portraitSrc =
+        snap.outfit === 'cloak'
+          ? './assets/lilith-cloak-stage-sat75.webp'
+          : snap.outfit === 'wedding'
+            ? './assets/lilith-wedding-stage-sat75.webp'
+            : './assets/lilith-classic-sat75.webp';
+
+      const stageHearts = STORY_DATA.AFFECTION_STAGES.map(s => {
+        const reached = snap.heart >= s.min;
+        const isCurrent = s.index === aff.index;
+        return `<div class="aff-stage-pip ${reached ? 'is-on' : ''} ${isCurrent ? 'is-cur' : ''}">
+          <span class="aff-pip-heart">${reached ? '♥' : '♡'}</span>
+          <span class="aff-pip-name">${s.name}</span>
+          <span class="aff-pip-min">${s.min}</span>
+        </div>`;
+      }).join('');
+
+      const kingsRow = STORY_DATA.DREAM_KING_ORDER.map(kid => {
+        const k = STORY_DATA.DREAM_KINGS[kid];
+        const on = defeated.includes(kid);
+        const ch = Math.max(Number((meta.serialProgress && meta.serialProgress[kid]) || 0), Number((snap.serialProgress && snap.serialProgress[kid]) || 0));
+        return `<div class="aff-king-pill ${on ? 'is-on' : 'is-off'}">
+          ${SVG.kingIconSVG(kid, 24, on)}
+          <div>
+            <b>${on ? k.name : `夢境 ${k.dreamNum} · ？？？`}</b>
+            <span>${on ? `四星連載 ${ch}/8 章` : '擊敗夢境之王解鎖 4★'}</span>
+          </div>
+        </div>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="aff-modal-layout">
+          <div class="aff-portrait-col">
+            <img class="aff-portrait-img" src="${portraitSrc}" alt="莉莉絲">
+            <div class="aff-rose-badge">${SVG.bloomingRoseSVG(aff.index, 42)}<span>${aff.name} · ${snap.heart}</span></div>
+          </div>
+          <div class="aff-info-col">
+            <div class="aff-meta-row">
+              <span>稱呼：<b>${aff.address}</b></span>
+              <span>看法：<b>${aff.viewSummary}</b></span>
+            </div>
+            <blockquote class="aff-quote-box">${viewQuote}</blockquote>
+            <div class="aff-stage-bar">${stageHearts}</div>
+            <div class="aff-next-hint">${aff.isMax ? '已達最高階段「傾心」· 滿足真結局與四王收集即可解鎖完整版 The End！' : `距離下一階段「${aff.nextStage.name}」還需 ${aff.nextStage.min - snap.heart} 好感`}</div>
+            <div class="aff-kings-grid">${kingsRow}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    renderNightMenuModalBody() {
+      const body = this.el.modalBody;
+      const snap = this.engine.getSnapshot();
+      const canSettle = snap.phase === 'pre' || snap.phase === 'respond' || snap.phase === 'boss_pre' || snap.phase === 'boss_respond';
+      body.innerHTML = `
+        <div class="night-menu-grid">
+          <button type="button" class="dev-jump-btn" id="nm-save">SAVE · 儲存進度<span>寫入 6 組存檔欄位</span></button>
+          <button type="button" class="dev-jump-btn" id="nm-load">LOAD · 讀取進度<span>從存檔恢復</span></button>
+          <button type="button" class="dev-jump-btn ${this.autoMode ? 'accent' : ''}" id="nm-auto">AUTO · 自動播放<span>目前：${this.autoMode ? '開啟中' : '關閉'}</span></button>
+          <button type="button" class="dev-jump-btn" id="nm-skip">SKIP · 略過本段<span>跳過目前開場／獨白</span></button>
+          <button type="button" class="dev-jump-btn" id="nm-config">CONFIG · 系統設定<span>音量、語音、四星機率與立繪預覽</span></button>
+          ${canSettle ? '<button type="button" class="dev-jump-btn accent" id="nm-settle">提前結算今晚<span>依目前滿足度直接結算</span></button>' : ''}
+          <button type="button" class="dev-jump-btn" id="nm-title">返回標題畫面<span>自動儲存目前進度後離開</span></button>
+        </div>
+      `;
+      body.querySelector('#nm-save').addEventListener('click', () => { this.audio.playClick(); this.openModal('save'); });
+      body.querySelector('#nm-load').addEventListener('click', () => { this.audio.playClick(); this.openModal('load'); });
+      body.querySelector('#nm-auto').addEventListener('click', () => { this.audio.playClick(); this.toggleAuto(); this.renderNightMenuModalBody(); });
+      body.querySelector('#nm-skip').addEventListener('click', () => { this.audio.playClick(); this.closeModal(); this.handleSkip(); });
+      body.querySelector('#nm-config').addEventListener('click', () => { this.audio.playClick(); this.openModal('config'); });
+      const settleBtn = body.querySelector('#nm-settle');
+      if (settleBtn) {
+        settleBtn.addEventListener('click', () => { this.audio.playClick(); this.closeModal(); this.promptEarlySettle(); });
+      }
+      body.querySelector('#nm-title').addEventListener('click', () => {
+        this.audio.playClick();
+        this.closeModal();
+        Storage.saveAuto(this.engine);
+        this.showTitle();
+      });
+    }
+
+    renderCardPreviewModalBody() {
+      const card = this.previewCardObj;
+      const body = this.el.modalBody;
+      if (!card) return;
+      let serialHtml = '';
+      if (card.tier === 4 && card.kingId && STORY_DATA.DREAM_KINGS[card.kingId]) {
+        const king = STORY_DATA.DREAM_KINGS[card.kingId];
+        const readCount = Number((this.engine.serialProgress && this.engine.serialProgress[card.kingId]) || 0);
+        serialHtml = `
+          <div class="card-preview-serial">
+            <h4>${SVG.kingIconSVG(card.kingId, 20, true)} ${king.name} · 8 章原創連載（已讀 ${readCount} / 8 章）</h4>
+            <ol class="serial-ch-list">
+              ${king.chapters.map(ch => {
+                const unlocked = ch.num <= readCount;
+                return `<li class="${unlocked ? 'is-read' : 'is-unread'}"><b>第 ${ch.num} 章・${unlocked ? ch.title : '？？？'}</b><span>${unlocked ? ch.line : '於牌局打出此四星連載卡即可往下推進章節'}</span></li>`;
+              }).join('')}
+            </ol>
+          </div>
+        `;
+      }
+      body.innerHTML = `
+        <div class="card-preview-body">
+          <div class="card-preview-meta">
+            <span>${STORY_DATA.getSuitIconHtml(card.suit, 'modal-suit-svg')} ${card.suit}</span>
+            <span class="card-preview-pts">${card.tier} 分故事</span>
+            <span>${card.note || ''}</span>
+          </div>
+          <p class="card-preview-hover">${card.hoverIntro || ''}</p>
+          <div class="card-preview-story">${card.summary || card.line || ''}</div>
+          ${serialHtml}
+        </div>
+      `;
     }
 
     closeModal() {
@@ -4831,19 +5136,47 @@
           grid.appendChild(el);
         });
       } else {
+        // 四王印記橫列（灰剪影＝未擊敗；亮色＝已擊敗解鎖該色兩張四星連載卡）
+        const defeated = Array.from(new Set([...(meta.defeatedKings || []), ...(this.engine.defeatedKings || [])]));
+        const kingsStrip = document.createElement('div');
+        kingsStrip.className = 'gallery-kings-strip';
+        STORY_DATA.DREAM_KING_ORDER.forEach(kid => {
+          const k = STORY_DATA.DREAM_KINGS[kid];
+          const on = defeated.includes(kid);
+          const ch = Number((meta.serialProgress && meta.serialProgress[kid]) || 0);
+          const pill = document.createElement('div');
+          pill.className = `gallery-king-card ${on ? 'unlocked' : 'locked'}`;
+          pill.innerHTML = `
+            ${SVG.kingIconSVG(kid, 28, on)}
+            <div>
+              <b>${on ? k.name : `夢境 ${k.dreamNum} 之王`}</b>
+              <span>${on ? `${k.suit} 4★ 已解鎖 · 連載 ${ch}/8 章` : `前往夢境 ${k.dreamNum} 擊敗解鎖`}</span>
+            </div>
+          `;
+          kingsStrip.appendChild(pill);
+        });
+        box.appendChild(kingsStrip);
+
         for (const suit of STORY_DATA.SUITS) {
           STORY_DATA.STORIES[suit].forEach(st => {
             const id = `${suit}_${st.v}`;
-            const seen = meta.playedStoryIds.includes(id);
             const tier = st.tier || STORY_DATA.getTierFromValue(st.v);
-            const tLabel = STORY_DATA.getTierLabel(suit, tier);
-            const tPipsHtml = STORY_DATA.getTierPipsHtml(suit, tier, 'inline-sun');
+            const is4StarLocked = tier === 4 && st.kingId && !defeated.includes(st.kingId);
+            const seen = !is4StarLocked && meta.playedStoryIds.includes(id);
+            const kingObj = st.kingId ? STORY_DATA.DREAM_KINGS[st.kingId] : null;
             const el = document.createElement('div');
-            el.className = `gallery-item ${seen ? 'unlocked' : 'locked'}`;
-            el.innerHTML = `
-              <b>${tPipsHtml} ${tLabel} · ${seen ? `《${st.title}》` : '？？？'}</b>
-              <div class="slot-meta">${seen ? `${st.summary ? `<b>大綱：</b>${st.summary}<br>` : ''}${st.line}<br>${st.note}` : '在夜晚交談中講過此故事後收錄'}</div>
-            `;
+            el.className = `gallery-item ${is4StarLocked ? 'locked king-locked' : seen ? 'unlocked' : 'locked'}`;
+            if (is4StarLocked && kingObj) {
+              el.innerHTML = `
+                <b>${SVG.kingIconSVG(st.kingId, 20, false)} 4 分 · 未解鎖四星卡背</b>
+                <div class="slot-meta">前往 <b>夢境 ${kingObj.dreamNum}</b> 擊敗對應之王後收入牌庫</div>
+              `;
+            } else {
+              el.innerHTML = `
+                <b>${STORY_DATA.getSuitIconHtml(suit, 'inline-sun')} ${tier} 分 · ${seen ? `《${st.title}》` : '？？？'}</b>
+                <div class="slot-meta">${seen ? `${st.hoverIntro ? `<b>${st.hoverIntro}</b><br>` : ''}${st.summary || st.line}` : '在夜晚交談中講過此故事後收錄'}</div>
+              `;
+            }
             grid.appendChild(el);
           });
         }
@@ -4898,20 +5231,24 @@
           <input id="cfg-allskills" type="checkbox" ${cfg.allSkillsMode ? 'checked' : ''}>
         </div>
         <div class="config-row">
+          <label for="cfg-4star">四星故事希望機率（${Math.round((cfg.fourStarWeight ?? 0.07) * 100)}%，連兩夜未出每夜保底 +5%）</label>
+          <input id="cfg-4star" type="range" min="3" max="20" value="${Math.round((cfg.fourStarWeight ?? 0.07) * 100)}">
+        </div>
+        <div class="config-row">
           <label for="cfg-devmode">開發者模式（解鎖全圖鑑、開啟各結局與劇情一鍵跳轉）</label>
           <input id="cfg-devmode" type="checkbox" ${cfg.devMode ? 'checked' : ''}>
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-            <b>2K 原畫與無損逐格動畫狀態（目前：${this.videoMgr && this.videoMgr.getOutfit() === 'cloak' ? '斗篷裝 1–2夜' : this.videoMgr && this.videoMgr.getOutfit() === 'wedding' ? '白色晚禮服 7–8夜' : '經典裝 3–6夜'}）</b>
+            <b>2K 原畫與四檔位滿足度差分（目前：${this.videoMgr && this.videoMgr.getOutfit() === 'cloak' ? '斗篷裝 1–2夜' : this.videoMgr && this.videoMgr.getOutfit() === 'wedding' ? '白色晚禮服 7–8夜' : '經典裝 3–6夜'}）</b>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="mini-btn" data-preview-outfit="cloak">切斗篷裝</button>
               <button type="button" class="mini-btn" data-preview-outfit="classic">切經典裝</button>
               <button type="button" class="mini-btn" data-preview-outfit="wedding">切晚禮服</button>
-              <button type="button" class="mini-btn" data-preview-expr="neutral">預覽安靜</button>
-              <button type="button" class="mini-btn" data-preview-expr="moved">預覽動容</button>
-              <button type="button" class="mini-btn" data-preview-expr="happy">預覽微笑</button>
-              <button type="button" class="mini-btn" data-preview-expr="bored">預覽冷淡</button>
+              <button type="button" class="mini-btn" data-preview-expr="sat0">滿足 0%</button>
+              <button type="button" class="mini-btn" data-preview-expr="sat50">滿足 50%</button>
+              <button type="button" class="mini-btn" data-preview-expr="sat75">滿足 75%</button>
+              <button type="button" class="mini-btn" data-preview-expr="sat100">滿足 100%</button>
               <button type="button" class="mini-btn" id="btn-reprobe">重新偵測</button>
             </div>
           </div>
@@ -4990,6 +5327,14 @@
       });
       body.querySelector('#cfg-allskills').addEventListener('change', e => {
         this.config = Storage.saveConfig({ ...this.config, allSkillsMode: e.target.checked });
+      });
+      body.querySelector('#cfg-4star').addEventListener('input', e => {
+        const w = Number(e.target.value) / 100;
+        this.config = Storage.saveConfig({ ...this.config, fourStarWeight: w });
+        if (this.engine && typeof this.engine.applyFourStarConfig === 'function') {
+          this.engine.applyFourStarConfig(this.config);
+        }
+        body.querySelector('label[for="cfg-4star"]').textContent = `四星故事希望機率（${e.target.value}%，連兩夜未出每夜保底 +5%）`;
       });
       body.querySelector('#cfg-devmode').addEventListener('change', e => {
         this.toggleDevMode(e.target.checked);
@@ -5424,6 +5769,7 @@
                 this.engine.endBossBattle();
               } else {
                 const req = this.engine.getCurrentNight().req;
+                this.engine.satisfaction = 100;
                 this.engine.scorePile = new Array(req).fill({ suit: '溫暖', v: 8, tier: 4 });
                 this.engine.endNight();
               }
@@ -5884,37 +6230,49 @@
       }
     }
 
+    promptEarlySettle() {
+      const curSnap = this.engine.getSnapshot();
+      const isBoss = curSnap.isBoss;
+      const curReq = curSnap.activeReq || (curSnap.night && curSnap.night.req) || 1;
+      const satPct = Math.round(curSnap.satisfaction || 0);
+      const isMet = isBoss ? curSnap.scoreCount >= curReq : satPct >= 100;
+      this.openConfirmDialog({
+        danger: !isMet,
+        kicker: isMet ? 'SETTLE · 結束今晚' : 'WARNING · 滿足度尚未達 100%',
+        title: isMet ? '確定要結束今晚的講述嗎？' : '確定要提前結束講述嗎？',
+        desc: isBoss
+          ? isMet
+            ? `心魔血量已清空。確定立即進入下一幕？`
+            : `心魔尚未擊破，現在結束將直接落敗。`
+          : isMet
+            ? `今晚滿足度已達 100%！現在結算將直接過關並迎向深夜，剩餘手牌不再累積額外好感。`
+            : `目前滿足度僅有 ${satPct}%，還沒讓她聽夠。現在停下來將直接失敗並進入今晚結局。`,
+        cancelLabel: isMet ? '繼續多聊幾段' : '先繼續講故事',
+        okLabel: isMet ? '確定結束並過關 ▸' : '確定結束結算',
+        onConfirm: () => {
+          this.lastPlayerChoiceEcho = null;
+          this.engine.finishNightEarly();
+          Storage.saveAuto(this.engine);
+          this.renderCurrentPhase({ immediateExpr: true });
+        }
+      });
+    }
+
     makeEarlySettleBtn(snap) {
+      const isBoss = snap.isBoss;
       const req = snap.activeReq || (snap.night && snap.night.req) || 1;
-      const satisfied = snap.scoreCount >= req;
+      const satPct = Math.round(snap.satisfaction || 0);
+      const satisfied = isBoss ? snap.scoreCount >= req : satPct >= 100;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `early-settle-btn${satisfied ? ' satisfied' : ''}`;
-      btn.textContent = satisfied ? '滿意度已滿・直接結算 ▸' : '結束講述（直接結算）';
+      btn.textContent = satisfied ? '滿足度 100%・直接結算 ▸' : '結束講述（直接結算）';
       btn.title = satisfied
-        ? '今晚滿意度已經夠了，可提前結束聊天直接過關'
-        : '提前結束今晚講述並直接結算（滿意度未滿將進入今晚結局）';
+        ? '今晚滿足度已達 100%，可提前結束聊天直接過關'
+        : '提前結束今晚講述並直接結算（滿足度未達 100% 將進入今晚結局）';
       btn.addEventListener('click', () => {
         this.audio.playClick();
-        const curSnap = this.engine.getSnapshot();
-        const curReq = curSnap.activeReq || (curSnap.night && curSnap.night.req) || 1;
-        const isMet = curSnap.scoreCount >= curReq;
-        this.openConfirmDialog({
-          danger: !isMet,
-          kicker: isMet ? 'SETTLE EARLY · 提早結算' : 'WARNING · 滿意度尚未達標',
-          title: isMet ? '確定要結束今晚的講述嗎？' : '確定要提前結束講述嗎？',
-          desc: isMet
-            ? `目前滿意度已達標（${curSnap.scoreCount} / ${curReq} ♥）。現在結算將直接過關並進入下一幕，剩餘手牌不再累積額外心動值。`
-            : `目前滿意度僅有 ${curSnap.scoreCount} / ${curReq} ♥，還沒讓她聽夠。現在停下來將直接失敗並進入今晚結局。`,
-          cancelLabel: isMet ? '繼續多講幾段' : '先繼續講故事',
-          okLabel: isMet ? '確定結束並過關 ▸' : '確定結束結算',
-          onConfirm: () => {
-            this.lastPlayerChoiceEcho = null;
-            this.engine.finishNightEarly();
-            Storage.saveAuto(this.engine);
-            this.renderCurrentPhase({ immediateExpr: true });
-          }
-        });
+        this.promptEarlySettle();
       });
       return btn;
     }

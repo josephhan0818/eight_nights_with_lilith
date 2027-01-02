@@ -61,7 +61,21 @@
 
     resetState() {
       this.nightIndex = 0; // 0..7
-      this.heart = 0;
+      this.heart = 0; // 跨夜累積好感度（六階段：0 警戒 / 20 試探 / 45 好奇 / 75 親近 / 110 依賴 / 150 傾心）
+      this.satisfaction = 0; // 當晚滿足度計量條（0–100%，達 100% 過關）
+      this.lastSatDelta = 0;
+      this.lastSatTier = 'sat0'; // sat0 | sat50 | sat75 | sat100
+      this.defeatedKings = []; // ['armel', 'asha', 'luca', 'cindra']（未打敗前對應四星卡不進牌庫！）
+      this.serialProgress = { armel: 0, asha: 0, luca: 0, cindra: 0 }; // 四王原創連載 0..8 章
+      this.lastSerialEvent = null;
+      this.nightsWithout4StarWish = 0;
+      this.saw4StarWishTonight = false;
+      this.fourStarConfig = {
+        weight: 0.07,
+        pityStep: 0.05,
+        pityMax: 0.20,
+        satGain: { 1: 10, 2: 15, 3: 22, 4: 40 }
+      };
       this.hand = [];
       this.deck = [];
       this.bossDeck = [];
@@ -203,14 +217,67 @@
     hydrateCard(raw) {
       if (!raw) return null;
       const tier = raw.tier || this.storyData.getTierFromValue(raw.v);
+      const suitList = this.storyData && this.storyData.STORIES && this.storyData.STORIES[raw.suit];
+      const master = suitList ? suitList[(Number(raw.v) || 1) - 1] : null;
+      const kingId = raw.kingId || (master && master.kingId) || null;
+      const kingObj = kingId && this.storyData.DREAM_KINGS ? this.storyData.DREAM_KINGS[kingId] : null;
+      const readCh = kingId ? Number((this.serialProgress && this.serialProgress[kingId]) || 0) : 0;
+      const nextChIdx = kingObj ? Math.min(kingObj.chapters.length - 1, readCh) : 0;
+      const nextChapter = kingObj ? kingObj.chapters[nextChIdx] : null;
       return {
         ...raw,
         tier,
-        displayTitle: raw.displayTitle || raw.title,
+        kind: raw.kind || (master && master.kind) || (tier <= 2 ? 'classic' : tier === 3 ? 'variant' : 'serial'),
+        kingId,
+        kingName: kingObj ? kingObj.name : null,
+        kingIcon: kingObj ? kingObj.icon : null,
+        serialRole: raw.serialRole || (master && master.serialRole) || null,
+        serialRead: readCh,
+        serialTotal: kingObj ? kingObj.chapters.length : 0,
+        nextChapterTitle: nextChapter ? nextChapter.title : null,
+        nextChapterNum: nextChapter ? nextChapter.num : 0,
+        displayTitle: raw.displayTitle || raw.title || (master && master.title) || '',
+        hoverIntro: raw.hoverIntro || (master && master.hoverIntro) || raw.summary || '',
+        summary: raw.summary || (master && master.summary) || '',
+        line: raw.line || (master && master.line) || '',
+        note: raw.note || (master && master.note) || '',
         tierLabel: this.storyData.getTierLabel(raw.suit, tier),
         tierShort: this.storyData.getTierShortLabel(raw.suit, tier),
         tierPips: this.storyData.getTierPips(raw.suit, tier)
       };
+    }
+
+    isKingUnlocked(kingId) {
+      if (!kingId) return true;
+      if (this.allSkillsMode || this.isBoss) return true;
+      return Array.isArray(this.defeatedKings) && this.defeatedKings.includes(kingId);
+    }
+
+    getUnlocked4StarSuits() {
+      const map = (this.storyData && this.storyData.SUIT_TO_KING) || {};
+      return this.storyData.SUITS.filter(s => this.isKingUnlocked(map[s]));
+    }
+
+    unlockDreamKing(kingId) {
+      if (!kingId || !this.storyData.DREAM_KINGS || !this.storyData.DREAM_KINGS[kingId]) {
+        return { firstTime: false, king: null };
+      }
+      const king = this.storyData.DREAM_KINGS[kingId];
+      const firstTime = !this.defeatedKings.includes(kingId);
+      if (firstTime) {
+        this.defeatedKings.push(kingId);
+      } else {
+        // 已擊敗重玩：給 +1 好感小獎勵，不重複掉卡
+        this.heart += 1;
+      }
+      return { firstTime, king };
+    }
+
+    applyFourStarConfig(cfg = {}) {
+      if (!cfg) return;
+      if (typeof cfg.fourStarWeight === 'number') this.fourStarConfig.weight = Math.max(0.01, Math.min(0.4, cfg.fourStarWeight));
+      if (typeof cfg.fourStarPityStep === 'number') this.fourStarConfig.pityStep = Math.max(0, Math.min(0.15, cfg.fourStarPityStep));
+      if (typeof cfg.fourStarPityMax === 'number') this.fourStarConfig.pityMax = Math.max(0.05, Math.min(0.5, cfg.fourStarPityMax));
     }
 
     buildFullDeck() {
@@ -219,6 +286,10 @@
         for (let v = 1; v <= 8; v++) {
           const st = this.storyData.STORIES[suit][v - 1];
           const tier = st.tier || this.storyData.getTierFromValue(v);
+          // 未擊敗對應夢境之王前，該顏色 4★ 故事卡絕不進入牌庫（防死局且強化夢境收集回報！）
+          if (tier === 4 && st.kingId && !this.isKingUnlocked(st.kingId)) {
+            continue;
+          }
           const titlePool = Array.isArray(st.altTitles) && st.altTitles.length ? st.altTitles : [st.title];
           cards.push(
             this.hydrateCard({
@@ -226,8 +297,12 @@
               suit,
               v,
               tier,
+              kind: st.kind,
+              kingId: st.kingId || null,
+              serialRole: st.serialRole || null,
               title: st.title,
               displayTitle: pickRandom(titlePool, this.rng),
+              hoverIntro: st.hoverIntro || '',
               line: st.line,
               summary: st.summary || '',
               note: st.note
@@ -236,6 +311,51 @@
         }
       }
       return shuffleArray(cards, this.rng);
+    }
+
+    // 依第三節規格抽取莉莉絲當輪願望：1★ 27% / 2★ 33% / 3★ 33% / 4★ 7%（連續 2 夜未見每夜 +5% 保底至 20%），未收集顏色四星權重歸零防死局
+    drawWeightedStatement() {
+      if (!this.deck.length && this.discard.length) {
+        this.deck = shuffleArray(this.discard.splice(0), this.rng);
+      }
+      if (!this.deck.length) return null;
+
+      const unlocked4Suits = this.getUnlocked4StarSuits();
+      const base4 = this.fourStarConfig.weight || 0.07;
+      const pityBonus = Math.max(0, this.nightsWithout4StarWish - 1) * (this.fourStarConfig.pityStep || 0.05);
+      const eff4 = unlocked4Suits.length ? Math.min(this.fourStarConfig.pityMax || 0.2, base4 + pityBonus) : 0;
+      const rem = 1 - eff4;
+      const w1 = 0.27 / 0.93 * rem;
+      const w2 = 0.33 / 0.93 * rem;
+      const w3 = 0.33 / 0.93 * rem;
+
+      const r = this.rng();
+      let wantedTier = 1;
+      if (r < w1) wantedTier = 1;
+      else if (r < w1 + w2) wantedTier = 2;
+      else if (r < w1 + w2 + w3) wantedTier = 3;
+      else wantedTier = 4;
+
+      if (wantedTier === 4) {
+        this.saw4StarWishTonight = true;
+      }
+
+      // 優先從牌庫挑出符合目標星級（且 4★ 限定已解鎖顏色）的牌
+      let idx = this.deck.findIndex(c => {
+        const t = c.tier || this.storyData.getTierFromValue(c.v);
+        if (t !== wantedTier) return false;
+        if (t === 4 && !unlocked4Suits.includes(c.suit)) return false;
+        return true;
+      });
+      if (idx === -1) {
+        idx = this.deck.findIndex(c => {
+          const t = c.tier || this.storyData.getTierFromValue(c.v);
+          return t < 4 || unlocked4Suits.includes(c.suit);
+        });
+      }
+      if (idx === -1) idx = this.deck.length - 1;
+      const [picked] = this.deck.splice(idx, 1);
+      return picked;
     }
 
     sortHand() {
@@ -419,7 +539,12 @@
 
       const n = this.getCurrentNight();
       this.mood = n.mood;
-      this.expr = 'neutral';
+      this.satisfaction = 0;
+      this.lastSatDelta = 0;
+      this.lastSatTier = 'sat0';
+      this.lastSerialEvent = null;
+      this.saw4StarWishTonight = false;
+      this.expr = 'sat0';
       this.streak = 0;
       this.deck = this.buildFullDeck();
       this.bossDeck = [];
@@ -507,12 +632,13 @@
 
     enterPrePhase() {
       this.phase = 'pre';
-      this.expr = 'neutral';
+      this.expr = this.storyData.getSatisfactionTier ? this.storyData.getSatisfactionTier(this.satisfaction) : 'sat0';
       this.lastPlayedCard = null;
       this.pendingCheck = null;
       this.activeCgFile = null;
       this.lastResonance = null;
       this.lastMaskedWin = false;
+      this.lastSerialEvent = null;
       this.currentSpeaker = '莉莉絲';
       const intuitionMap = this.storyData && this.storyData.NIGHT_INTUITION_WHISPERS;
       this.currentIntuition =
@@ -744,15 +870,15 @@
       this.lastMaskedWin = false;
 
       const curNight = this.getCurrentNight();
-      const nextStmt = this.drawOneCardWithReshuffle();
+      const nextStmt = this.drawWeightedStatement();
       if (!nextStmt) {
         this.endNight();
         return { ok: true, ended: true, snapshot: this.getSnapshot() };
       }
       this.statement = this.hydrateCard(nextStmt);
 
-      // 第八夜敘事機制：距離達標只剩最後一顆心時，她主動放水遞出溫柔的一星話題
-      if (this.nightIndex === 7 && this.scorePile.length === curNight.req - 1 && this.hand.length > 0) {
+      // 第八夜敘事機制：距離達標只剩最後一段滿足度（>= 80%）時，她主動放水遞出溫柔的一星話題
+      if (this.nightIndex === 7 && this.satisfaction >= 80 && this.satisfaction < 100 && this.hand.length > 0) {
         const handSuits = Array.from(new Set(this.hand.map(c => c.suit)));
         const gentleSuit = handSuits.includes(this.mood) ? this.mood : handSuits[0];
         this.statement = this.hydrateCard({
@@ -763,13 +889,13 @@
           gentleYield: true
         });
         this.phase = 'respond';
-        this.expr = 'moved';
+        this.expr = this.storyData.getSatisfactionTier ? this.storyData.getSatisfactionTier(this.satisfaction) : 'sat75';
         this.currentSpeaker = '莉莉絲';
         this.currentLine = `……最後一段了。我不打算再考驗你了，說書人——隨便講一段${gentleSuit}的故事給我聽吧，只要是你說的我都願意聽。`;
         return { ok: true, statement: this.statement, snapshot: this.getSnapshot() };
       }
 
-      // 第四夜敘事機制（猜心）：防備試探期奇數輪以紅霧遮住星數提示，玩家可從語氣口吻猜出深淺，猜中額外 +1 心動
+      // 第四夜敘事機制（猜心）：防備試探期奇數輪以紅霧遮住星數提示，玩家可從語氣口吻猜出深淺，猜中額外 +2 好感
       if (this.nightIndex === 3 && this.log.length % 2 === 1) {
         this.statement.maskedTier = true;
       }
@@ -780,7 +906,7 @@
       }
 
       this.phase = 'respond';
-      this.expr = 'neutral';
+      this.expr = this.storyData.getSatisfactionTier ? this.storyData.getSatisfactionTier(this.satisfaction) : 'sat0';
       this.currentSpeaker = '莉莉絲';
       const stage = this.getCurrentStage();
       this.currentLine =
@@ -979,28 +1105,91 @@
         return { ok: true, win, viaTrump, fromSkillCheck, bonusDraw, streak: this.streak, ended: false, entry, snapshot: this.getSnapshot() };
       }
 
-      // 3) 常規八夜（1-2夜斗篷淡定；3-4夜經典克制微笑；5-6夜滿分後實裝微笑；7-8夜更依賴與喜歡）
+      // 3) 常規八夜（滿足度 0–100% 計量條＋四檔位表情 sat0/sat50/sat75/sat100＋六階段好感＋四王 8 章連載）
       const n = this.getCurrentNight();
-      const reachedFull = this.scorePile.length >= n.req;
+      const prevSat = this.satisfaction;
+      const prevSatTier = this.storyData.getSatisfactionTier ? this.storyData.getSatisfactionTier(prevSat) : 'sat0';
+      const tier = card.tier || this.storyData.getTierFromValue(card.v);
+      const satTable = (this.fourStarConfig && this.fourStarConfig.satGain) || { 1: 10, 2: 15, 3: 22, 4: 40 };
+      const baseSat = satTable[tier] || 10;
+      const isFavMood = card.suit === this.mood;
+      const isNight6FirstMeta = this.nightIndex === 5 && !this.metaInvitationUnlocked && !this.allSkillsMode;
+
+      let satDelta = 0;
+      if (win) {
+        // 命中偏愛情緒給滿額滿足度（1★+10% / 2★+15% / 3★+22% / 4★+40%）；依話題打動也給滿額、若同時契合今晚偏愛額外 +5%
+        satDelta = isFavMood ? baseSat + (card.suit === stmt.suit ? 5 : 0) : baseSat;
+        if (stmt && stmt.gentleYield) satDelta = Math.max(satDelta, 25);
+      } else if (tier === 4) {
+        // 四星未命中仍給 +20%（故事本身打中她，絕不浪費稀有連載卡）
+        satDelta = 20;
+      } else if (isFavMood) {
+        // 未贏但切合今晚偏愛情緒：滿足度減半保底
+        satDelta = Math.ceil(baseSat / 2);
+      }
+
+      const maxCap = isNight6FirstMeta ? 92 : 100;
+      this.satisfaction = Math.min(maxCap, this.satisfaction + satDelta);
+      this.lastSatDelta = this.satisfaction - prevSat;
+      const nextSatTier = this.storyData.getSatisfactionTier ? this.storyData.getSatisfactionTier(this.satisfaction) : 'sat0';
+      const crossedTier = nextSatTier !== prevSatTier;
+      this.lastSatTier = nextSatTier;
+
+      // 六階段好感度累積（跨夜只升不降：命中 +2 / 3★ +3 / 4★ +5 / 連載關鍵章額外 +5）
+      let heartGain = 0;
+      if (win) {
+        heartGain = tier === 4 ? 5 : tier === 3 ? 3 : 2;
+      } else if (tier === 4) {
+        heartGain = 2;
+      }
+
+      // 四星主角原創連載推進（每打出一次推進一章 1..8，並更新你剛說出的話為該章內容！）
+      this.lastSerialEvent = null;
+      if (tier === 4 && card.kingId && this.storyData.DREAM_KINGS && this.storyData.DREAM_KINGS[card.kingId]) {
+        const king = this.storyData.DREAM_KINGS[card.kingId];
+        const prevCh = Number((this.serialProgress && this.serialProgress[card.kingId]) || 0);
+        const nextChNum = Math.min(king.chapters.length, prevCh + 1);
+        this.serialProgress[card.kingId] = nextChNum;
+        const chObj = king.chapters[nextChNum - 1];
+        if (chObj) {
+          this.lastSerialEvent = {
+            kingId: card.kingId,
+            kingName: king.name,
+            chapterNum: chObj.num,
+            chapterTotal: king.chapters.length,
+            chapterTitle: chObj.title,
+            chapterLine: chObj.line,
+            isKeyChapter: Boolean(chObj.keyChapter)
+          };
+          this.lastPlayedCard.title = `${shownTitle}・第${chObj.num}章《${chObj.title}》`;
+          this.lastPlayedCard.line = chObj.line;
+          if (chObj.keyChapter && nextChNum > prevCh) {
+            heartGain += 5;
+          }
+        }
+      }
+
       this.lastResonance = null;
       this.lastMaskedWin = false;
       this.currentIntuition = null;
-
       if (win && stmt && stmt.maskedTier) {
-        this.heart += 1;
+        heartGain += 2;
         this.lastMaskedWin = true;
       }
+      if (heartGain > 0) this.heart += heartGain;
 
-      this.phase = 'pre';
-      if (!win) {
-        this.expr = 'bored';
-      } else if (this.nightIndex >= 6) {
-        this.expr = reachedFull || this.streak >= 2 ? 'happy' : 'moved';
-      } else if (this.nightIndex >= 4) {
-        this.expr = reachedFull ? 'happy' : 'moved';
-      } else {
-        this.expr = 'moved';
+      // 常規夜勝出後自動從餘書補 1 張牌（保留第六夜初見 5 張必敗元敘事！）
+      if (win && !isNight6FirstMeta && this.hand.length < 8 && this.deck.length > 0) {
+        const drawCard = this.deck.pop();
+        if (drawCard) {
+          this.hand.push(drawCard);
+          this.sortHand();
+        }
       }
+
+      const reachedFull = this.satisfaction >= 100;
+      this.phase = 'pre';
+      this.expr = nextSatTier;
 
       if (this.hand.length === 0 || (this.deck.length === 0 && this.discard.length === 0)) {
         this.endNight();
@@ -1010,6 +1199,12 @@
           viaTrump,
           fromSkillCheck,
           streak: this.streak,
+          satDelta: this.lastSatDelta,
+          satisfaction: this.satisfaction,
+          satTier: nextSatTier,
+          crossedTier,
+          heartGain,
+          serialEvent: this.lastSerialEvent,
           resonance: false,
           maskedWin: this.lastMaskedWin,
           ended: true,
@@ -1019,19 +1214,43 @@
       }
 
       const special =
-        win && typeof this.storyData.getSpecialCardReaction === 'function'
+        (win || tier === 4) && typeof this.storyData.getSpecialCardReaction === 'function'
           ? this.storyData.getSpecialCardReaction(card.id)
           : null;
 
+      if (reachedFull && prevSat < 100) {
+        // 首次達 100% 檔（防線被擊破）：專屬哽咽道謝台詞，並提醒玩家可點計量條／對話區直接迎向深夜
+        const sat100Pool =
+          typeof this.storyData.getReactionPool === 'function'
+            ? this.storyData.getReactionPool('sat100', stage)
+            : this.storyData.REACTIONS.sat100;
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = pickRandom(sat100Pool && sat100Pool.length ? sat100Pool : this.storyData.REACTIONS.sat100, this.rng);
+        this.lastResonance = { cardId: card.id, title: shownTitle, satBreakthrough: true, kingFx: special && special.kingFx };
+        return {
+          ok: true,
+          win,
+          viaTrump,
+          fromSkillCheck,
+          streak: this.streak,
+          satDelta: this.lastSatDelta,
+          satisfaction: this.satisfaction,
+          satTier: nextSatTier,
+          crossedTier: true,
+          heartGain,
+          serialEvent: this.lastSerialEvent,
+          resonance: true,
+          maskedWin: this.lastMaskedWin,
+          ended: false,
+          entry,
+          snapshot: this.getSnapshot()
+        };
+      }
+
       if (special) {
-        this.lastResonance = { cardId: card.id, title: shownTitle };
+        this.lastResonance = { cardId: card.id, title: shownTitle, kingFx: special.kingFx || null };
         this.currentSpeaker = '莉莉絲';
         this.currentLine = special.win;
-        if (special.expr === 'happy') {
-          this.expr = this.canShowHappySmile() ? 'happy' : 'moved';
-        } else if (special.expr) {
-          this.expr = special.expr;
-        }
         if (special.intuition) {
           this.currentIntuition = special.intuition;
         }
@@ -1041,6 +1260,12 @@
           viaTrump,
           fromSkillCheck,
           streak: this.streak,
+          satDelta: this.lastSatDelta,
+          satisfaction: this.satisfaction,
+          satTier: nextSatTier,
+          crossedTier,
+          heartGain,
+          serialEvent: this.lastSerialEvent,
           resonance: true,
           maskedWin: this.lastMaskedWin,
           ended: false,
@@ -1049,8 +1274,34 @@
         };
       }
 
+      if (crossedTier && nextSatTier === 'sat75') {
+        const sat75Pool =
+          typeof this.storyData.getReactionPool === 'function'
+            ? this.storyData.getReactionPool('sat75', stage)
+            : this.storyData.REACTIONS.sat75;
+        this.currentSpeaker = '莉莉絲';
+        this.currentLine = pickRandom(sat75Pool && sat75Pool.length ? sat75Pool : this.storyData.REACTIONS.sat75, this.rng);
+        return {
+          ok: true,
+          win,
+          viaTrump,
+          fromSkillCheck,
+          streak: this.streak,
+          satDelta: this.lastSatDelta,
+          satisfaction: this.satisfaction,
+          satTier: nextSatTier,
+          crossedTier: true,
+          heartGain,
+          serialEvent: this.lastSerialEvent,
+          resonance: false,
+          maskedWin: this.lastMaskedWin,
+          ended: false,
+          entry,
+          snapshot: this.getSnapshot()
+        };
+      }
+
       if (win && this.nightIndex === 5 && card.suit === '浪漫') {
-        this.expr = 'moved';
         this.currentSpeaker = '莉莉絲';
         this.currentLine = '……別在這種時候對我說這種話。我已經不敢再信了……可謝謝你沒有轉身走開。';
         return {
@@ -1059,6 +1310,12 @@
           viaTrump,
           fromSkillCheck,
           streak: this.streak,
+          satDelta: this.lastSatDelta,
+          satisfaction: this.satisfaction,
+          satTier: nextSatTier,
+          crossedTier,
+          heartGain,
+          serialEvent: this.lastSerialEvent,
           resonance: true,
           maskedWin: this.lastMaskedWin,
           ended: false,
@@ -1068,7 +1325,6 @@
       }
 
       if (this.lastMaskedWin) {
-        this.expr = 'moved';
         this.currentSpeaker = '莉莉絲';
         this.currentLine = '……明明我都刻意把心事藏起來了，你居然還是從我的語氣聽出來了。真拿你沒辦法。';
         return {
@@ -1077,6 +1333,12 @@
           viaTrump,
           fromSkillCheck,
           streak: this.streak,
+          satDelta: this.lastSatDelta,
+          satisfaction: this.satisfaction,
+          satTier: nextSatTier,
+          crossedTier,
+          heartGain,
+          serialEvent: this.lastSerialEvent,
           resonance: false,
           maskedWin: true,
           ended: false,
@@ -1112,6 +1374,12 @@
         viaTrump,
         fromSkillCheck,
         streak: this.streak,
+        satDelta: this.lastSatDelta,
+        satisfaction: this.satisfaction,
+        satTier: nextSatTier,
+        crossedTier,
+        heartGain,
+        serialEvent: this.lastSerialEvent,
         resonance: false,
         maskedWin: false,
         ended: false,
@@ -1243,11 +1511,15 @@
     endNight() {
       const n = this.getCurrentNight();
       const got = this.scorePile.length;
+      const satPct = Math.round(this.satisfaction || 0);
+      const passed = satPct >= 100;
 
-      if (got >= n.req) {
-        this.heart += got;
-        this.expr = this.canShowHappySmile() ? 'happy' : 'moved';
-        this.lastNightResult = { passed: true, got, req: n.req, nightIndex: this.nightIndex };
+      if (passed) {
+        this.satisfaction = 100;
+        this.heart += 3;
+        this.nightsWithout4StarWish = this.saw4StarWishTonight ? 0 : this.nightsWithout4StarWish + 1;
+        this.expr = 'sat100';
+        this.lastNightResult = { passed: true, got, req: n.req, satisfaction: 100, nightIndex: this.nightIndex };
 
         if (this.nightIndex >= this.worldData.NIGHTS.length - 1) {
           if (this.heart >= 44) {
@@ -1269,10 +1541,10 @@
         return this.getSnapshot();
       }
 
-      // 沒達標：總心動值絕對不扣
+      // 沒達標：總好感度絕對不扣
       this.retryCount++;
       this.retryCountByNight[this.nightIndex] = (this.retryCountByNight[this.nightIndex] || 0) + 1;
-      this.lastNightResult = { passed: false, got, req: n.req, nightIndex: this.nightIndex };
+      this.lastNightResult = { passed: false, got, req: n.req, satisfaction: satPct, nightIndex: this.nightIndex };
 
       if (n.specialFail === 'escape') {
         const esc = this.storyEvents.ESCAPE_SEQUENCE;
@@ -1976,6 +2248,15 @@
         prologueRevealed: this.prologueRevealed,
         activeReq: this.getActiveReq(),
         heart: this.heart,
+        affectionStage: this.storyData.getAffectionStage ? this.storyData.getAffectionStage(this.heart) : null,
+        satisfaction: Math.round(this.satisfaction || 0),
+        lastSatDelta: this.lastSatDelta || 0,
+        satTier: this.storyData.getSatisfactionTier ? this.storyData.getSatisfactionTier(this.satisfaction) : 'sat0',
+        defeatedKings: Array.isArray(this.defeatedKings) ? this.defeatedKings.slice() : [],
+        serialProgress: { ...(this.serialProgress || { armel: 0, asha: 0, luca: 0, cindra: 0 }) },
+        lastSerialEvent: this.lastSerialEvent ? { ...this.lastSerialEvent } : null,
+        nightsWithout4StarWish: this.nightsWithout4StarWish || 0,
+        theEndFullEligible: Boolean(this.heart >= 150 && Array.isArray(this.defeatedKings) && this.defeatedKings.length >= 4),
         hand: this.hand.map(c => ({ ...this.hydrateCard(c), legal: this.isCardLegal(c) })),
         deckCount: this.isBoss ? this.bossDeck.length : this.deck.length,
         playerDeckCount: this.deck.length,
@@ -2076,6 +2357,11 @@
         version: 2,
         nightIndex: this.nightIndex,
         heart: this.heart,
+        satisfaction: this.satisfaction,
+        defeatedKings: this.defeatedKings,
+        serialProgress: this.serialProgress,
+        nightsWithout4StarWish: this.nightsWithout4StarWish,
+        saw4StarWishTonight: this.saw4StarWishTonight,
         hand: this.hand,
         deck: this.deck,
         bossDeck: this.bossDeck,
@@ -2163,6 +2449,13 @@
       Object.assign(this, {
         nightIndex: data.nightIndex ?? 0,
         heart: data.heart ?? 0,
+        satisfaction: data.satisfaction ?? 0,
+        defeatedKings: Array.isArray(data.defeatedKings) ? data.defeatedKings.slice() : [],
+        serialProgress: data.serialProgress && typeof data.serialProgress === 'object'
+          ? { armel: 0, asha: 0, luca: 0, cindra: 0, ...data.serialProgress }
+          : { armel: 0, asha: 0, luca: 0, cindra: 0 },
+        nightsWithout4StarWish: data.nightsWithout4StarWish ?? 0,
+        saw4StarWishTonight: Boolean(data.saw4StarWishTonight),
         hand: Array.isArray(data.hand) ? data.hand : [],
         deck: Array.isArray(data.deck) ? data.deck : [],
         bossDeck: Array.isArray(data.bossDeck) ? data.bossDeck : [],
