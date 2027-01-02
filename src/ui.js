@@ -1217,7 +1217,19 @@
     // =========================================================================
     // 畫面切換與章節轉場
     // =========================================================================
+    cancelPendingChapterTransition() {
+      if (this.pendingTransitionTimer) {
+        clearTimeout(this.pendingTransitionTimer);
+        this.pendingTransitionTimer = null;
+      }
+      this.pendingTransitionDone = null;
+      if (this.el.overlayTransition) {
+        this.el.overlayTransition.classList.add('hidden');
+      }
+    }
+
     hideAllScreens(keepScreen = null) {
+      this.cancelPendingChapterTransition();
       if (this.pixelDream && keepScreen !== this.el.screenPixelDream) {
         this.pixelDream.stop();
       }
@@ -3157,23 +3169,23 @@
       this.typeText(this.el.pixelStoryText, beat.text || '');
 
       this.el.pixelStoryActions.innerHTML = '';
-      this.el.pixelStoryActions.appendChild(
-        this.makeActionBtn(isLast ? this.pixelStoryFinalLabel : '繼續 ▸', () => {
-          this.audio.playClick();
-          if (this.typingTimer) {
-            this.finishTypingNow();
-            return;
-          }
-          if (isLast) {
-            const done = this.pixelStoryOnDone;
-            this.hidePixelStoryBox();
-            if (done) done();
-          } else {
-            this.pixelStoryIndex++;
-            this.renderPixelStoryBeat();
-          }
-        })
-      );
+      const actBtn = this.makeActionBtn(isLast ? this.pixelStoryFinalLabel : '繼續 ▸', () => {
+        this.audio.playClick();
+        if (this.typingTimer) {
+          this.finishTypingNow();
+          return;
+        }
+        if (isLast) {
+          actBtn.disabled = true;
+          const done = this.pixelStoryOnDone;
+          this.hidePixelStoryBox();
+          if (done) done();
+        } else {
+          this.pixelStoryIndex++;
+          this.renderPixelStoryBeat();
+        }
+      });
+      this.el.pixelStoryActions.appendChild(actBtn);
       this.el.pixelStoryBox.classList.remove('hidden');
     }
 
@@ -3208,7 +3220,10 @@
             Storage.recordDreamCleared(clearedNum);
             const ds = STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[clearedNum];
             const postBeats = ds && Array.isArray(ds.beats) ? ds.beats : [];
+            let finished = false;
             const finishToDaytime = () => {
+              if (finished) return;
+              finished = true;
               if (this.pixelDream) this.pixelDream.stop();
               const res = this.engine.finishPixelDream(clearedNum, memory);
               if (res && res.newlyDiscoveredMemory) {
@@ -5502,6 +5517,8 @@
 
     devJumpToDream(dreamNum) {
       this.closeModal();
+      this.hidePixelStoryBox();
+      if (this.pixelDream) this.pixelDream.stop();
       this.engine.resetState();
       this.engine.nightIndex = Math.min(5, Math.max(0, dreamNum - 1));
       this.engine.heart = 30;

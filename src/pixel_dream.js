@@ -407,6 +407,10 @@
       this.clickTarget = null;
       this._successDispatched = false;
       this._midCueFired = false;
+      if (this._successFallbackTimer) {
+        clearTimeout(this._successFallbackTimer);
+        this._successFallbackTimer = null;
+      }
       this._buildDream(this.dreamNum);
       if (holdForStory) {
         this.state = 'story_hold';
@@ -443,6 +447,10 @@
       this.keys.clear();
       this.dpadDir = { x: 0, y: 0 };
       this.clickTarget = null;
+      if (this._successFallbackTimer) {
+        clearTimeout(this._successFallbackTimer);
+        this._successFallbackTimer = null;
+      }
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
@@ -511,12 +519,12 @@
             lit: false,
             pressDepth: 0,
             holdTime: 0,
-            holdNeed: 2.5
+            holdNeed: 2.2
           },
           {
             id: 'd1_push',
-            x: 17.5 * TILE,
-            y: 5.4 * TILE,
+            x: 17.4 * TILE,
+            y: 5.8 * TILE,
             r: 24,
             icon: 'box',
             color: '#FFD166',
@@ -526,9 +534,9 @@
             pressDepth: 0
           }
         ];
-        // 可推動的厚重書桌
+        // 可推動的厚重書桌（保證四周保留可繞行安全邊距，絕不貼牆卡死）
         this.boxes = [
-          { id: 'desk', x: 20.5 * TILE, y: 9.2 * TILE, w: 40, h: 32, locked: false, color: '#6E473B', rim: '#D49A6A' }
+          { id: 'desk', x: 20.2 * TILE, y: 9.0 * TILE, w: 40, h: 32, locked: false, color: '#6E473B', rim: '#D49A6A' }
         ];
       } else if (num === 2) {
         // 夢 2《深夜便利商店》：擺貨（拿起補貨箱 → 踩亮 4 排貨架踏板，防影子客人弄亂）
@@ -537,8 +545,8 @@
         this.theme = { bg: '#091311', floorA: '#162824', floorB: '#12221E', wall: '#203B34', accent: '#6EE7B7', danger: '#E6243C' };
         this.roomBounds = { x1: 2 * TILE, y1: 3 * TILE, x2: 30 * TILE, y2: 16 * TILE };
         this.autoDoor = { x: 16 * TILE, y: 3 * TILE, openAmt: 0 };
-        this.player = { kind: 'girl_clerk', x: 6 * TILE, y: 13 * TILE, dir: 'right', walkPhase: 0, moving: false, pose: 'idle', carrying: false, speed: 185 };
-        this.timerMax = 48 * timeScale;
+        this.player = { kind: 'girl_clerk', x: 16 * TILE, y: 14.3 * TILE, dir: 'up', walkPhase: 0, moving: false, pose: 'idle', carrying: false, speed: 195 };
+        this.timerMax = 52 * timeScale;
         this.timerLeft = this.timerMax;
         this.flickerPhase = 0;
 
@@ -550,19 +558,19 @@
           { x: 19 * TILE, y: 10.6 * TILE, w: 4 * TILE, h: 1.2 * TILE, label: 'shelf' }
         ];
 
-        // 1 個補貨源踏板 + 4 個貨架踏板
+        // 1 個中央走道補貨源踏板 + 4 個對稱貨架踏板（往任一貨架都不會誤觸其他貨架！）
         this.pads = [
-          { id: 'd2_stock', x: 4.5 * TILE, y: 13.5 * TILE, r: 24, icon: 'box', color: '#FFD166', mode: 'source', active: true, lit: true, pressDepth: 0 },
+          { id: 'd2_stock', x: 16 * TILE, y: 14.3 * TILE, r: 24, icon: 'box', color: '#FFD166', mode: 'source', active: true, lit: true, pressDepth: 0 },
           { id: 'd2_s1', x: 11 * TILE, y: 8.3 * TILE, r: 22, icon: 'shelf', color: '#6EE7B7', mode: 'place', active: true, lit: false, pressDepth: 0 },
           { id: 'd2_s2', x: 21 * TILE, y: 8.3 * TILE, r: 22, icon: 'shelf', color: '#6EE7B7', mode: 'place', active: true, lit: false, pressDepth: 0 },
           { id: 'd2_s3', x: 11 * TILE, y: 12.7 * TILE, r: 22, icon: 'shelf', color: '#6EE7B7', mode: 'place', active: true, lit: false, pressDepth: 0 },
           { id: 'd2_s4', x: 21 * TILE, y: 12.7 * TILE, r: 22, icon: 'shelf', color: '#6EE7B7', mode: 'place', active: true, lit: false, pressDepth: 0 }
         ];
 
-        // 2 名會隨機弄亂已亮貨架的影子客人
+        // 2 名會隨機弄亂已亮貨架的影子客人（節奏公平，不造成無限惡性拉鋸）
         this.npcs = [
-          { kind: 'shadow_guest', x: 16 * TILE, y: 6.5 * TILE, dir: 'down', walkPhase: 0, moving: true, speed: 78, targetPadIdx: 1, messCooldown: 4.5 },
-          { kind: 'shadow_guest', x: 26 * TILE, y: 11.5 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 72, targetPadIdx: 4, messCooldown: 7.5 }
+          { kind: 'shadow_guest', x: 6 * TILE, y: 6.5 * TILE, dir: 'right', walkPhase: 0, moving: true, speed: 74, targetPadIdx: 0, messCooldown: 9.0 },
+          { kind: 'shadow_guest', x: 26 * TILE, y: 11.5 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 68, targetPadIdx: 3, messCooldown: 13.0 }
         ];
       } else {
         // 夢 3《飯店走廊與暗街》：含蓄開場（緊閉房門→她衣著完整衝出走廊）→ 追逐＋踩路燈踏板開路
@@ -577,6 +585,7 @@
         this.timerMax = 45 * timeScale;
         this.timerLeft = this.timerMax;
         this.voice3Played = false;
+        this.allLitTimer = 0;
 
         // 暗街岔路分隔島（營造繞道與路燈岔路）
         this.walls = [
@@ -586,6 +595,20 @@
           { x: 40 * TILE, y: 4 * TILE, w: 3 * TILE, h: 4.5 * TILE, label: 'island' },
           { x: 49 * TILE, y: 9.5 * TILE, w: 3 * TILE, h: 4.5 * TILE, label: 'island' }
         ];
+
+        // 少女專用無碰撞路點（繞過全部三座分隔島，杜絕卡牆軟鎖！）
+        this.girlWaypoints = [
+          { x: 22 * TILE, y: 9 * TILE },     // 0: 路燈 1 附近
+          { x: 24.5 * TILE, y: 5.6 * TILE }, // 1: 繞過島 1 上方入口
+          { x: 31.5 * TILE, y: 5.6 * TILE }, // 2: 繞過島 1 上方出口
+          { x: 34 * TILE, y: 6.2 * TILE },   // 3: 路燈 2 附近
+          { x: 38 * TILE, y: 11.4 * TILE },  // 4: 繞過島 2 下方入口
+          { x: 46 * TILE, y: 11.4 * TILE },  // 5: 路燈 3 附近
+          { x: 47.5 * TILE, y: 6.4 * TILE }, // 6: 繞過島 3 上方入口
+          { x: 53.5 * TILE, y: 6.4 * TILE }, // 7: 繞過島 3 上方出口
+          { x: 60.5 * TILE, y: 9 * TILE }    // 8: 路燈 4 旁停步回頭處
+        ];
+        this.girlWpIdx = 0;
 
         // 4 盞岔路路燈踏板（踩下即點亮整段暗街暖光）
         this.pads = [
@@ -643,6 +666,43 @@
       return false;
     }
 
+    _canMoveBoxTo(box, nx, ny) {
+      // 可推動家具與房牆之間永遠保留 30px 通道（玩家寬 24px），確保任何方向都可繞背推回、永不卡牆死鎖
+      const margin = 30;
+      const b = this.roomBounds;
+      const hw = box.w / 2;
+      const hh = box.h / 2;
+      if (nx - hw < b.x1 + margin || nx + hw > b.x2 - margin || ny - hh < b.y1 + margin || ny + hh > b.y2 - margin) {
+        return false;
+      }
+      for (const w of this.walls) {
+        if (nx + hw > w.x - 4 && nx - hw < w.x + w.w + 4 && ny + hh > w.y - 4 && ny - hh < w.y + w.h + 4) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    _resolvePlayerBoxOverlap(box) {
+      const limX = box.w / 2 + 12;
+      const limY = box.h / 2 + 10;
+      const dx = this.player.x - box.x;
+      const dy = this.player.y - box.y;
+      if (Math.abs(dx) < limX && Math.abs(dy) < limY) {
+        const penX = limX - Math.abs(dx);
+        const penY = limY - Math.abs(dy);
+        if (penX < penY) {
+          const sx = dx >= 0 ? 1 : -1;
+          const candX = box.x + sx * (limX + 1);
+          if (!this._hitsWall(candX, this.player.y, 12)) this.player.x = candX;
+        } else {
+          const sy = dy >= 0 ? 1 : -1;
+          const candY = box.y + sy * (limY + 1);
+          if (!this._hitsWall(this.player.x, candY, 12)) this.player.y = candY;
+        }
+      }
+    }
+
     _movePlayer(dt) {
       const { dx, dy } = this._getInputVector();
       const moving = Math.hypot(dx, dy) > 0.05;
@@ -661,38 +721,58 @@
 
       const stepX = dx * this.player.speed * dt;
       const stepY = dy * this.player.speed * dt;
+      let pushing = false;
 
-      // 嘗試 X 移動與推箱子
-      const tryX = this.player.x + stepX;
-      if (!this._hitsWall(tryX, this.player.y, 12)) {
-        let blockedByBox = false;
-        for (const box of this.boxes) {
-          if (Math.abs(tryX - box.x) < box.w / 2 + 12 && Math.abs(this.player.y - box.y) < box.h / 2 + 10) {
-            if (!box.locked && !this._hitsWall(box.x + stepX * 0.9, box.y, 18)) {
-              box.x += stepX * 0.9;
-            } else {
-              blockedByBox = true;
+      // 嘗試 X 移動與同步等速推箱子（不穿模、不卡牆）
+      if (Math.abs(stepX) > 0.001) {
+        const tryX = this.player.x + stepX;
+        if (!this._hitsWall(tryX, this.player.y, 12)) {
+          let handledByBox = false;
+          for (const box of this.boxes) {
+            if (Math.abs(tryX - box.x) < box.w / 2 + 12 && Math.abs(this.player.y - box.y) < box.h / 2 + 10) {
+              handledByBox = true;
+              if (!box.locked) {
+                const pushStep = stepX * 0.85;
+                if (this._canMoveBoxTo(box, box.x + pushStep, box.y) && !this._hitsWall(this.player.x + pushStep, this.player.y, 12)) {
+                  box.x += pushStep;
+                  this.player.x += pushStep;
+                  pushing = true;
+                }
+              }
+              break;
             }
           }
+          if (!handledByBox) this.player.x = tryX;
         }
-        if (!blockedByBox) this.player.x = tryX;
       }
 
-      // 嘗試 Y 移動與推箱子
-      const tryY = this.player.y + stepY;
-      if (!this._hitsWall(this.player.x, tryY, 12)) {
-        let blockedByBox = false;
-        for (const box of this.boxes) {
-          if (Math.abs(this.player.x - box.x) < box.w / 2 + 12 && Math.abs(tryY - box.y) < box.h / 2 + 10) {
-            if (!box.locked && !this._hitsWall(box.x, box.y + stepY * 0.9, 18)) {
-              box.y += stepY * 0.9;
-            } else {
-              blockedByBox = true;
+      // 嘗試 Y 移動與同步等速推箱子（不穿模、不卡牆）
+      if (Math.abs(stepY) > 0.001) {
+        const tryY = this.player.y + stepY;
+        if (!this._hitsWall(this.player.x, tryY, 12)) {
+          let handledByBox = false;
+          for (const box of this.boxes) {
+            if (Math.abs(this.player.x - box.x) < box.w / 2 + 12 && Math.abs(tryY - box.y) < box.h / 2 + 10) {
+              handledByBox = true;
+              if (!box.locked) {
+                const pushStep = stepY * 0.85;
+                if (this._canMoveBoxTo(box, box.x, box.y + pushStep) && !this._hitsWall(this.player.x, this.player.y + pushStep, 12)) {
+                  box.y += pushStep;
+                  this.player.y += pushStep;
+                  pushing = true;
+                }
+              }
+              break;
             }
           }
+          if (!handledByBox) this.player.y = tryY;
         }
-        if (!blockedByBox) this.player.y = tryY;
       }
+
+      for (const box of this.boxes) {
+        this._resolvePlayerBoxOverlap(box);
+      }
+      this._isPushingBox = pushing;
     }
 
     // =========================================================================
@@ -742,12 +822,8 @@
         // 通關後保持像素畫面柔和定格，將控制權交給原版劇情文本演出（不停止渲染迴圈）
         if (this.player) this.player.walkPhase += dt * 1.0;
         if (this.girl) this.girl.walkPhase += dt * 1.0;
-        if (this.stateTimer > 1.15 && !this._successDispatched) {
-          this._successDispatched = true;
-          this.onSuccess({
-            dreamNum: this.dreamNum,
-            memory: MEMORY_FRAGMENTS[this.dreamNum]
-          });
+        if (this.stateTimer > 0.9 && !this._successDispatched) {
+          this._dispatchSuccessOnce();
         }
         return;
       }
@@ -829,8 +905,24 @@
     }
 
     _getPrimaryTargetPad() {
+      if (this.dreamNum === 1) {
+        const holdPad = this.pads[0];
+        const pushPad = this.pads[1];
+        const desk = this.boxes[0];
+        if (holdPad && !holdPad.lit) return holdPad;
+        if (pushPad && !pushPad.lit) {
+          if (desk && Math.hypot(this.player.x - desk.x, this.player.y - desk.y) > 58) {
+            return { x: desk.x, y: desk.y, color: '#FFD166' };
+          }
+          return pushPad;
+        }
+        return null;
+      }
       if (this.dreamNum === 2 && !this.player.carrying) {
         return this.pads.find(p => p.mode === 'source') || null;
+      }
+      if (this.dreamNum === 3 && this.pads.every(p => p.lit) && this.girl) {
+        return { x: this.girl.x, y: this.girl.y, color: '#FFD166' };
       }
       return this.pads.find(p => p.active && !p.lit) || null;
     }
@@ -841,22 +933,24 @@
       const pushPad = this.pads[1];
       const desk = this.boxes[0];
 
-      // 門外持續拍打掉耐久（站上 holdPad 時穩定不掉血！）
-      const onHoldPad = Math.hypot(this.player.x - holdPad.x, this.player.y - holdPad.y) < holdPad.r + 8;
-      this.player.pose = onHoldPad && this.stageStep === 0 ? 'push' : 'idle';
+      // 門外持續拍打掉耐久（站上 holdPad 時穩定不掉血；門已穩住後拍擊減弱）
+      const onHoldPad = Math.hypot(this.player.x - holdPad.x, this.player.y - holdPad.y) < holdPad.r + 12;
+      this.player.pose = (onHoldPad && !holdPad.lit) || this._isPushingBox ? 'push' : 'idle';
 
       this.doorBangTimer -= dt;
       if (this.doorBangTimer <= 0) {
-        this.doorBangTimer = this.stageStep === 0 ? 1.15 : 1.55;
-        this.shakeAmp = onHoldPad ? 2.5 : 7.5;
+        this.doorBangTimer = holdPad.lit ? 2.2 : 1.15;
+        this.shakeAmp = onHoldPad || holdPad.lit ? 2.5 : 7.5;
         if (!onHoldPad) {
-          this.doorHp = Math.max(0, this.doorHp - (this.relaxedMode ? 5.5 : 8));
-          this.flashRed = 0.22;
+          const dmg = holdPad.lit ? (this.relaxedMode ? 2.5 : 4) : (this.relaxedMode ? 5.5 : 8);
+          this.doorHp = Math.max(0, this.doorHp - dmg);
+          this.flashRed = holdPad.lit ? 0.1 : 0.22;
         }
         if (this.audio && this.audio.playDoorBang) this.audio.playDoorBang();
       }
 
-      if (this.stageStep === 0) {
+      // 階段一（或任意順序）：站上門前踏板頂住房門
+      if (!holdPad.lit) {
         if (onHoldPad) {
           holdPad.pressDepth = Math.min(1, holdPad.pressDepth + dt * 5);
           holdPad.holdTime += dt;
@@ -875,7 +969,6 @@
               this.onMidCue(this.dreamNum);
             }
             if (this.highAffection) {
-              // 高好感：門穩住後她稍微往玩家靠近兩步
               this.girl.pose = 'idle';
               this.girl.x += 48;
             }
@@ -883,21 +976,52 @@
         } else {
           holdPad.pressDepth = Math.max(0, holdPad.pressDepth - dt * 4);
         }
-      } else if (this.stageStep === 1) {
-        // 推書桌壓上門邊踏板
+      }
+
+      // 推書桌壓上門邊踏板（支援任意順序＋72px 磁吸導引＋48px 寬容鎖定）
+      if (!pushPad.lit && desk) {
         const deskDist = Math.hypot(desk.x - pushPad.x, desk.y - pushPad.y);
-        if (deskDist < 28) {
+        if (deskDist < 72 && deskDist > 2) {
+          const pull = Math.min(1, dt * 3.6);
+          const candX = desk.x + (pushPad.x - desk.x) * pull;
+          const candY = desk.y + (pushPad.y - desk.y) * pull;
+          if (this._canMoveBoxTo(desk, candX, candY)) {
+            desk.x = candX;
+            desk.y = candY;
+          }
+        }
+        if (holdPad.lit && Math.random() < dt * 5) {
+          const ang = Math.atan2(pushPad.y - desk.y, pushPad.x - desk.x);
+          this.particles.push({
+            x: desk.x + (Math.random() * 14 - 7),
+            y: desk.y + (Math.random() * 10 - 5),
+            vx: Math.cos(ang) * 75,
+            vy: Math.sin(ang) * 75,
+            life: 0.55,
+            maxLife: 0.55,
+            size: 3,
+            color: '#FFD166'
+          });
+        }
+        if (deskDist < 48) {
           desk.x = pushPad.x;
           desk.y = pushPad.y;
           desk.locked = true;
+          pushPad.active = true;
           pushPad.lit = true;
           pushPad.pressDepth = 1;
+          this._resolvePlayerBoxOverlap(desk);
           this.padCombo++;
           this.shockwaves.push({ x: pushPad.x, y: pushPad.y, r: 12, alpha: 1, color: '#FFD166' });
+          this.spawnMoteBurst(pushPad.x, pushPad.y, '#FFD166', 14);
           if (this.audio && this.audio.playPadStep) this.audio.playPadStep(this.padCombo + 1);
-          this._triggerSuccess();
-          return;
         }
+      }
+
+      // 兩塊踏板皆完成 → 立即通關！
+      if (holdPad.lit && pushPad.lit) {
+        this._triggerSuccess();
+        return;
       }
 
       this.dangerLevel = Math.max(0, 1 - this.doorHp / 100);
@@ -912,8 +1036,8 @@
       const stockPad = this.pads[0];
       const shelfPads = this.pads.slice(1);
 
-      // 踩上補貨箱自動拿商品
-      if (!this.player.carrying && Math.hypot(this.player.x - stockPad.x, this.player.y - stockPad.y) < stockPad.r + 10) {
+      // 踩上補貨箱自動拿商品（放寬感應半徑）
+      if (!this.player.carrying && Math.hypot(this.player.x - stockPad.x, this.player.y - stockPad.y) < stockPad.r + 16) {
         this.player.carrying = true;
         stockPad.pressDepth = 1;
         this.shockwaves.push({ x: stockPad.x, y: stockPad.y, r: 8, alpha: 0.9, color: '#FFD166' });
@@ -925,7 +1049,7 @@
       // 踩上未亮貨架踏板補貨點亮
       for (const sp of shelfPads) {
         const dist = Math.hypot(this.player.x - sp.x, this.player.y - sp.y);
-        if (dist < sp.r + 10) {
+        if (dist < sp.r + 12) {
           if (this.player.carrying && !sp.lit) {
             this.player.carrying = false;
             sp.lit = true;
@@ -943,7 +1067,19 @@
         }
       }
 
-      // 影子客人巡邏並偶爾弄亂已點亮的貨架
+      // 優先檢查 4 座貨架是否全部補滿（絕不讓影子客人在同幀滅燈取消通關！）
+      const litCountNow = shelfPads.filter(p => p.lit).length;
+      if (litCountNow >= 2 && !this._midCueFired) {
+        this._midCueFired = true;
+        this.onMidCue(this.dreamNum);
+      }
+      if (litCountNow >= shelfPads.length) {
+        this.autoDoor.openAmt = 1;
+        this._triggerSuccess();
+        return;
+      }
+
+      // 影子客人巡邏並偶爾弄亂已點亮的貨架（含簡易貨架繞道避免卡牆）
       for (const npc of this.npcs) {
         npc.walkPhase += dt * 2.1;
         npc.messCooldown -= dt;
@@ -958,29 +1094,30 @@
           npc.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
           const nx = npc.x + (dx / d) * npc.speed * dt;
           const ny = npc.y + (dy / d) * npc.speed * dt;
-          if (!this._hitsWall(nx, npc.y, 10)) npc.x = nx;
-          if (!this._hitsWall(npc.x, ny, 10)) npc.y = ny;
+          let moved = false;
+          if (!this._hitsWall(nx, npc.y, 10)) {
+            npc.x = nx;
+            moved = true;
+          }
+          if (!this._hitsWall(npc.x, ny, 10)) {
+            npc.y = ny;
+            moved = true;
+          }
+          if (!moved) {
+            // 沿走道滑動繞過貨架邊緣
+            const slideY = npc.y + (npc.y < 9.2 * TILE ? 1 : -1) * npc.speed * dt;
+            if (!this._hitsWall(npc.x, slideY, 10)) npc.y = slideY;
+          }
         } else {
-          if (target.lit && npc.messCooldown <= 0 && Math.hypot(this.player.x - target.x, this.player.y - target.y) > 54) {
+          if (target.lit && npc.messCooldown <= 0 && Math.hypot(this.player.x - target.x, this.player.y - target.y) > 76) {
             target.lit = false;
-            npc.messCooldown = this.relaxedMode ? 11 : 7.5;
+            npc.messCooldown = this.relaxedMode ? 15 : 10.5;
             this.shakeAmp = 4;
             this.spawnMoteBurst(target.x, target.y, '#E6243C', 7);
             if (this.audio && this.audio.playPadWrong) this.audio.playPadWrong();
           }
           npc.targetPadIdx = (npc.targetPadIdx + 1) % shelfPads.length;
         }
-      }
-
-      const litCount = shelfPads.filter(p => p.lit).length;
-      if (litCount >= 2 && !this._midCueFired) {
-        this._midCueFired = true;
-        this.onMidCue(this.dreamNum);
-      }
-      if (litCount >= shelfPads.length) {
-        this.autoDoor.openAmt = 1;
-        this._triggerSuccess();
-        return;
       }
 
       this.dangerLevel = Math.max(0, 1 - this.timerLeft / this.timerMax);
@@ -990,43 +1127,24 @@
     }
 
     _updateDream3(dt) {
-      this.timerLeft = Math.max(0, this.timerLeft - dt);
+      const litCount = this.pads.filter(p => p.lit).length;
+      const allLitBefore = litCount >= this.pads.length;
+      if (!allLitBefore) {
+        this.timerLeft = Math.max(0, this.timerLeft - dt);
+      }
+
       const nextPadIdx = this.pads.findIndex(p => !p.lit);
       const nextPad = nextPadIdx >= 0 ? this.pads[nextPadIdx] : null;
       if (nextPad) nextPad.active = true;
 
-      // 少女沿著暗街往前逃跑，接近最終點亮路燈時停步回頭
-      const goalX = nextPad ? Math.min(this.mapW - 6 * TILE, nextPad.x + 7 * TILE) : this.pads[3].x + 2.2 * TILE;
-      const goalY = nextPad ? nextPad.y : this.pads[3].y;
-      const gdx = goalX - this.girl.x;
-      const gdy = goalY - this.girl.y;
-      const gd = Math.hypot(gdx, gdy);
-      const playerDist = Math.hypot(this.girl.x - this.player.x, this.girl.y - this.player.y);
-
-      if (gd > 12) {
-        // 她害怕時跑快，但高好感或玩家點亮路燈後步伐放緩回頭等
-        const baseSpd = playerDist < 170 ? (this.highAffection ? 105 : 126) : 78;
-        const nx = this.girl.x + (gdx / gd) * baseSpd * dt;
-        const ny = this.girl.y + (gdy / gd) * baseSpd * dt;
-        if (!this._hitsWall(nx, this.girl.y, 10)) this.girl.x = nx;
-        if (!this._hitsWall(this.girl.x, ny, 10)) this.girl.y = ny;
-        this.girl.dir = gdx < 0 ? 'left' : 'right';
-        this.girl.moving = true;
-        this.girl.walkPhase += dt * 3.2;
-      } else {
-        this.girl.moving = false;
-        this.girl.dir = 'left';
-        this.girl.walkPhase += dt * 1.4;
-      }
-
-      // 踩下路燈踏板點亮該段暗街
+      // 踩下路燈踏板點亮該段暗街（先處理踩亮，確保立即更新少女目標路點與通關判定）
       for (let i = 0; i < this.pads.length; i++) {
         const p = this.pads[i];
-        if (!p.lit && p.active && Math.hypot(this.player.x - p.x, this.player.y - p.y) < p.r + 12) {
+        if (!p.lit && p.active && Math.hypot(this.player.x - p.x, this.player.y - p.y) < p.r + 16) {
           p.lit = true;
           p.pressDepth = 1;
           this.padCombo++;
-          this.chaseLink = Math.min(100, this.chaseLink + 26);
+          this.chaseLink = Math.min(100, this.chaseLink + 28);
           this.shockwaves.push({ x: p.x, y: p.y, r: 14, alpha: 1, color: '#FF9F43' });
           this.spawnMoteBurst(p.x, p.y, '#FFD166', 14);
           if (this.audio && this.audio.playPadStep) this.audio.playPadStep(this.padCombo);
@@ -1038,28 +1156,81 @@
         }
       }
 
-      // 距離太遠時光圈衰減，靠近時回覆
-      if (playerDist > 290) {
-        this.chaseLink = Math.max(0, this.chaseLink - (this.relaxedMode ? 9 : 14) * dt);
-      } else if (playerDist < 200) {
-        this.chaseLink = Math.min(100, this.chaseLink + 12 * dt);
+      const curLitCount = this.pads.filter(p => p.lit).length;
+      const allLit = curLitCount >= this.pads.length;
+
+      // 少女沿預先校驗的無障礙路點奔跑（絕不會卡在任何分隔島後！）
+      const maxWpByLit = [1, 4, 6, 8, 8][Math.min(4, curLitCount)];
+      const waypoints = this.girlWaypoints || [{ x: this.pads[3].x + 1.5 * TILE, y: this.pads[3].y }];
+      const wpIdx = Math.min(this.girlWpIdx || 0, waypoints.length - 1);
+      const wp = waypoints[wpIdx];
+      const gdx = wp.x - this.girl.x;
+      const gdy = wp.y - this.girl.y;
+      const gd = Math.hypot(gdx, gdy);
+      const playerDist = Math.hypot(this.girl.x - this.player.x, this.girl.y - this.player.y);
+
+      if (wpIdx < maxWpByLit || gd > 10) {
+        if (gd <= 12 && wpIdx < maxWpByLit) {
+          this.girlWpIdx = wpIdx + 1;
+        } else if (gd > 2) {
+          // 玩家跑得比她快或已全數點亮路燈時加速趕往下一路點，不落後也不卡牆
+          const catchUpBoost = allLit || this.player.x > this.girl.x - 40 ? 225 : 0;
+          const baseSpd = catchUpBoost || (playerDist < 190 ? (this.highAffection ? 115 : 138) : 96);
+          const step = Math.min(gd, baseSpd * dt);
+          this.girl.x += (gdx / gd) * step;
+          this.girl.y += (gdy / gd) * step;
+          this.girl.dir = Math.abs(gdx) > Math.abs(gdy) ? (gdx < 0 ? 'left' : 'right') : gdy < 0 ? 'up' : 'down';
+          this.girl.moving = true;
+          this.girl.walkPhase += dt * 3.4;
+        }
+      } else {
+        this.girl.moving = false;
+        this.girl.dir = this.player.x < this.girl.x ? 'left' : 'right';
+        this.girl.walkPhase += dt * 1.4;
       }
 
-      // 全部路燈點亮且靠近她即接住通關！
-      const allLit = this.pads.every(p => p.lit);
-      if (allLit && playerDist < 96) {
-        if (!this.voice3Played) {
-          this.voice3Played = true;
-          this.onVoiceTrigger('vo-dream-03-quiet');
+      const finalDist = Math.hypot(this.girl.x - this.player.x, this.girl.y - this.player.y);
+
+      // 全部 4 盞路燈點亮後：凍結失敗計時，靠近她（或等待她跑抵燈下）即刻接住通關！
+      if (allLit) {
+        this.chaseLink = 100;
+        this.dangerLevel = 0;
+        this.allLitTimer = (this.allLitTimer || 0) + dt;
+        if (finalDist < 145 || this.allLitTimer >= 2.0) {
+          if (!this.voice3Played) {
+            this.voice3Played = true;
+            this.onVoiceTrigger('vo-dream-03-quiet');
+          }
+          this._triggerSuccess();
+          return;
         }
-        this._triggerSuccess();
         return;
+      }
+
+      // 距離太遠時光圈衰減，靠近時回覆（給予繞過分隔島的合理距離容錯）
+      if (finalDist > 380) {
+        this.chaseLink = Math.max(0, this.chaseLink - (this.relaxedMode ? 7.5 : 11.5) * dt);
+      } else if (finalDist < 230) {
+        this.chaseLink = Math.min(100, this.chaseLink + 14 * dt);
       }
 
       this.dangerLevel = Math.max(1 - this.chaseLink / 100, 1 - this.timerLeft / this.timerMax);
       if (this.chaseLink <= 0 || this.timerLeft <= 0) {
         this._triggerFail();
       }
+    }
+
+    _dispatchSuccessOnce() {
+      if (this._successDispatched) return;
+      this._successDispatched = true;
+      if (this._successFallbackTimer) {
+        clearTimeout(this._successFallbackTimer);
+        this._successFallbackTimer = null;
+      }
+      this.onSuccess({
+        dreamNum: this.dreamNum,
+        memory: MEMORY_FRAGMENTS[this.dreamNum]
+      });
     }
 
     _triggerSuccess() {
@@ -1071,6 +1242,12 @@
       this.spawnMoteBurst(this.player.x, this.player.y - 12, '#FFD166', 24);
       if (this.audio && this.audio.playDreamClear) this.audio.playDreamClear();
       this._emitHud();
+      if (this._successFallbackTimer) clearTimeout(this._successFallbackTimer);
+      this._successFallbackTimer = setTimeout(() => {
+        if (this.running && this.state === 'success' && !this._successDispatched) {
+          this._dispatchSuccessOnce();
+        }
+      }, 1250);
     }
 
     _triggerFail() {
@@ -1266,9 +1443,9 @@
         drawPixelRect(ctx, ax, ay, 80, 42, '#0B1A17');
         drawPixelRect(ctx, ax + 4, ay + 4, 34, 36, this.autoDoor.openAmt ? '#6EE7B7' : '#244A44');
         drawPixelRect(ctx, ax + 42, ay + 4, 34, 36, this.autoDoor.openAmt ? '#6EE7B7' : '#244A44');
-        // 角落補貨箱堆
-        drawPixelRect(ctx, 3.3 * TILE, 12.2 * TILE, 30, 26, '#B45309');
-        drawPixelRect(ctx, 3.5 * TILE, 12.4 * TILE, 22, 10, '#F59E0B');
+        // 中央入口下方補貨箱堆（呼應中央走道補貨踏板）
+        drawPixelRect(ctx, 14.3 * TILE, 14.0 * TILE, 30, 26, '#B45309');
+        drawPixelRect(ctx, 14.5 * TILE, 14.2 * TILE, 22, 10, '#F59E0B');
         for (const w of this.walls) {
           drawPixelRect(ctx, w.x, w.y - 12, w.w, w.h + 12, '#1A342F');
           drawPixelRect(ctx, w.x + 4, w.y - 8, w.w - 8, 8, '#38A38F');
