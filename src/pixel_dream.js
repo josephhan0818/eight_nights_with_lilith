@@ -312,6 +312,7 @@
       this.onSuccess = options.onSuccess || (() => {});
       this.onDeathRecorded = options.onDeathRecorded || (() => {});
       this.onVoiceTrigger = options.onVoiceTrigger || (() => {});
+      this.onMidCue = options.onMidCue || (() => {});
       this.onHudUpdate = options.onHudUpdate || (() => {});
 
       this.spriteBank = new PixelSpriteBank();
@@ -397,14 +398,20 @@
       if (dx !== 0 || dy !== 0) this.clickTarget = null;
     }
 
-    start(dreamNum, { heart = 0, relaxedMode = this.relaxedMode } = {}) {
+    start(dreamNum, { heart = 0, relaxedMode = this.relaxedMode, holdForStory = false } = {}) {
       this.dreamNum = Number(dreamNum) || 1;
       this.heart = Number(heart || 0);
       this.relaxedMode = Boolean(relaxedMode);
       this.keys.clear();
       this.dpadDir = { x: 0, y: 0 };
       this.clickTarget = null;
+      this._successDispatched = false;
+      this._midCueFired = false;
       this._buildDream(this.dreamNum);
+      if (holdForStory) {
+        this.state = 'story_hold';
+        this.stateTimer = 0;
+      }
       this.running = true;
       this.lastTime = performance.now();
       if (this.rafId) cancelAnimationFrame(this.rafId);
@@ -419,8 +426,16 @@
       this.rafId = requestAnimationFrame(loop);
     }
 
+    releaseStoryHold() {
+      if (this.state === 'story_hold') {
+        this.state = 'intro';
+        this.stateTimer = 0;
+      }
+    }
+
     restartCurrentDream() {
-      this.start(this.dreamNum, { heart: this.heart, relaxedMode: this.relaxedMode });
+      // 重試直接進任務不重複播踏入開場長文本
+      this.start(this.dreamNum, { heart: this.heart, relaxedMode: this.relaxedMode, holdForStory: false });
     }
 
     stop() {
@@ -714,10 +729,21 @@
         return;
       }
 
+      if (this.state === 'story_hold') {
+        // 踏入未知空間對話期間：場景與人物維持微呼吸待機，不開始倒數也不扣血
+        if (this.player) this.player.walkPhase += dt * 1.2;
+        if (this.girl) this.girl.walkPhase += dt * 2.2;
+        if (this.dreamNum === 2) this.flickerPhase += dt * 3.2;
+        this._updateCamera(dt);
+        return;
+      }
+
       if (this.state === 'success') {
-        if (this.stateTimer > 1.75 && !this._successDispatched) {
+        // 通關後保持像素畫面柔和定格，將控制權交給原版劇情文本演出（不停止渲染迴圈）
+        if (this.player) this.player.walkPhase += dt * 1.0;
+        if (this.girl) this.girl.walkPhase += dt * 1.0;
+        if (this.stateTimer > 1.15 && !this._successDispatched) {
           this._successDispatched = true;
-          this.stop();
           this.onSuccess({
             dreamNum: this.dreamNum,
             memory: MEMORY_FRAGMENTS[this.dreamNum]
@@ -844,6 +870,10 @@
             this.padCombo++;
             this.shockwaves.push({ x: holdPad.x, y: holdPad.y, r: 10, alpha: 1, color: '#5CE1E6' });
             if (this.audio && this.audio.playPadStep) this.audio.playPadStep(this.padCombo);
+            if (!this._midCueFired) {
+              this._midCueFired = true;
+              this.onMidCue(this.dreamNum);
+            }
             if (this.highAffection) {
               // 高好感：門穩住後她稍微往玩家靠近兩步
               this.girl.pose = 'idle';
@@ -943,6 +973,10 @@
       }
 
       const litCount = shelfPads.filter(p => p.lit).length;
+      if (litCount >= 2 && !this._midCueFired) {
+        this._midCueFired = true;
+        this.onMidCue(this.dreamNum);
+      }
       if (litCount >= shelfPads.length) {
         this.autoDoor.openAmt = 1;
         this._triggerSuccess();
@@ -997,6 +1031,10 @@
           this.spawnMoteBurst(p.x, p.y, '#FFD166', 14);
           if (this.audio && this.audio.playPadStep) this.audio.playPadStep(this.padCombo);
           if (this.pads[i + 1]) this.pads[i + 1].active = true;
+          if (i === 1 && !this._midCueFired) {
+            this._midCueFired = true;
+            this.onMidCue(this.dreamNum);
+          }
         }
       }
 
@@ -1395,7 +1433,7 @@
     }
 
     _renderCanvasHud(ctx) {
-      if (this.state === 'fail') return;
+      if (this.state === 'fail' || this.state === 'story_hold' || this.state === 'success') return;
       // 畫面左上角極簡圖示 HUD（絕不放文字教學！只放目標 Icon + 耐久／計時條 + 圖示進度）
       const bx = 18;
       const by = 16;

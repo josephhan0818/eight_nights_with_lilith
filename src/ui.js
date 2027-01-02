@@ -209,6 +209,12 @@
         btnPxDev: $('btn-px-dev'),
         btnPxTitle: $('btn-px-title'),
         pixelDpad: $('pixel-dpad'),
+        pixelAmbientToast: $('pixel-ambient-toast'),
+        pixelStoryBox: $('pixel-story-box'),
+        pixelStorySpeaker: $('pixel-story-speaker'),
+        pixelStoryBadge: $('pixel-story-badge'),
+        pixelStoryText: $('pixel-story-text'),
+        pixelStoryActions: $('pixel-story-actions'),
 
         screenEscape: $('screen-escape'),
         escapeBackdrop: $('escape-backdrop'),
@@ -836,7 +842,13 @@
       if (this.el.btnPxRestart) {
         this.el.btnPxRestart.addEventListener('click', () => {
           this.audio.playClick();
+          this.hidePixelStoryBox();
           if (this.pixelDream) this.pixelDream.restartCurrentDream();
+        });
+      }
+      if (this.el.pixelStoryText) {
+        this.el.pixelStoryText.addEventListener('click', () => {
+          if (this.typingTimer) this.finishTypingNow();
         });
       }
       if (this.el.btnPxTitle) {
@@ -1128,7 +1140,18 @@
         }
         if (!this.el.overlayTransition.classList.contains('hidden')) return;
         if (this.el.whiteFadeCurtain && !this.el.whiteFadeCurtain.classList.contains('hidden')) return;
-        if (this.el.screenPixelDream && !this.el.screenPixelDream.classList.contains('hidden')) return;
+        if (this.el.screenPixelDream && !this.el.screenPixelDream.classList.contains('hidden')) {
+          if (this.el.pixelStoryBox && !this.el.pixelStoryBox.classList.contains('hidden') && (e.key === ' ' || e.key === 'Enter')) {
+            e.preventDefault();
+            if (this.typingTimer) {
+              this.finishTypingNow();
+              return;
+            }
+            const btn = this.el.pixelStoryActions && this.el.pixelStoryActions.querySelector('button');
+            if (btn && !btn.disabled) btn.click();
+          }
+          return;
+        }
 
         const snap = this.engine.getSnapshot();
         if (e.key === 'r' || e.key === 'R') {
@@ -3079,8 +3102,84 @@
       }
     }
 
+    hidePixelStoryBox() {
+      this.pixelStoryQueue = null;
+      this.pixelStoryIndex = 0;
+      this.pixelStoryOnDone = null;
+      if (this.el.pixelStoryBox) this.el.pixelStoryBox.classList.add('hidden');
+      if (this.el.pixelAmbientToast) this.el.pixelAmbientToast.classList.add('hidden');
+    }
+
+    showPixelAmbientToast(text) {
+      const el = this.el.pixelAmbientToast;
+      if (!el || !text) return;
+      el.textContent = text;
+      el.classList.remove('hidden', 'is-showing');
+      void el.offsetWidth;
+      el.classList.add('is-showing');
+      if (this.pixelToastTimer) clearTimeout(this.pixelToastTimer);
+      this.pixelToastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('is-showing');
+      }, 3400);
+    }
+
+    startPixelStorySequence({ badge = '', beats = [], finalLabel = '繼續 ▸', onDone = null } = {}) {
+      if (!Array.isArray(beats) || !beats.length || !this.el.pixelStoryBox) {
+        if (onDone) onDone();
+        return;
+      }
+      this.pixelStoryBadgeText = badge;
+      this.pixelStoryQueue = beats;
+      this.pixelStoryIndex = 0;
+      this.pixelStoryFinalLabel = finalLabel;
+      this.pixelStoryOnDone = onDone;
+      this.renderPixelStoryBeat();
+    }
+
+    renderPixelStoryBeat() {
+      if (!this.pixelStoryQueue || !this.el.pixelStoryBox) return;
+      const beat = this.pixelStoryQueue[this.pixelStoryIndex];
+      if (!beat) {
+        const done = this.pixelStoryOnDone;
+        this.hidePixelStoryBox();
+        if (done) done();
+        return;
+      }
+      const isLast = this.pixelStoryIndex >= this.pixelStoryQueue.length - 1;
+      if (this.el.pixelStoryBadge) {
+        this.el.pixelStoryBadge.textContent = this.pixelStoryBadgeText || '';
+      }
+      this.applySpeakerStyle(this.el.pixelStorySpeaker, this.el.pixelStoryText, beat.speaker || '旁白');
+      if (beat.voiceId) {
+        this.playVoiceOnce(`px_story:${this.pixelStoryBadgeText}:${this.pixelStoryIndex}:${beat.voiceId}`, beat.voiceId);
+      }
+      this.typeText(this.el.pixelStoryText, beat.text || '');
+
+      this.el.pixelStoryActions.innerHTML = '';
+      this.el.pixelStoryActions.appendChild(
+        this.makeActionBtn(isLast ? this.pixelStoryFinalLabel : '繼續 ▸', () => {
+          this.audio.playClick();
+          if (this.typingTimer) {
+            this.finishTypingNow();
+            return;
+          }
+          if (isLast) {
+            const done = this.pixelStoryOnDone;
+            this.hidePixelStoryBox();
+            if (done) done();
+          } else {
+            this.pixelStoryIndex++;
+            this.renderPixelStoryBeat();
+          }
+        })
+      );
+      this.el.pixelStoryBox.classList.remove('hidden');
+    }
+
     renderPixelDream(snap, dreamNum) {
       this.hideAllScreens(this.el.screenPixelDream);
+      this.hidePixelStoryBox();
       this.audio.setAmbientMode('dream');
       this.audio.setBgmDuck(0.84);
       this.audio.setBgmStage('dream');
@@ -3088,6 +3187,8 @@
       if (this.el.btnPxRelaxed) {
         this.el.btnPxRelaxed.classList.toggle('active', Boolean(this.config.pixelRelaxedMode));
       }
+      const dreamSpec = (STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[dreamNum]) || null;
+
       if (!this.pixelDream) {
         const PixelDreamGame = global.LILITH.PixelDreamGame;
         this.pixelDream = new PixelDreamGame(this.el.pixelDreamCanvas, {
@@ -3099,27 +3200,62 @@
           onVoiceTrigger: voiceId => {
             this.audio.playVoice(voiceId);
           },
+          onMidCue: num => {
+            const ds = STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[num];
+            if (ds && ds.midCue) this.showPixelAmbientToast(ds.midCue);
+          },
           onSuccess: ({ dreamNum: clearedNum, memory }) => {
             Storage.recordDreamCleared(clearedNum);
-            const res = this.engine.finishPixelDream(clearedNum, memory);
-            if (res && res.newlyDiscoveredMemory) {
-              Storage.recordMemory(res.newlyDiscoveredMemory);
-            }
-            const day = this.engine.getCurrentDay();
-            this.playChapterTransition(
-              { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳 · 夢境保護成功 ＋3 好感' },
-              () => {
-                Storage.saveAuto(this.engine);
-                this.renderCurrentPhase();
+            const ds = STORY_EVENTS && STORY_EVENTS.DREAMS && STORY_EVENTS.DREAMS[clearedNum];
+            const postBeats = ds && Array.isArray(ds.beats) ? ds.beats : [];
+            const finishToDaytime = () => {
+              if (this.pixelDream) this.pixelDream.stop();
+              const res = this.engine.finishPixelDream(clearedNum, memory);
+              if (res && res.newlyDiscoveredMemory) {
+                Storage.recordMemory(res.newlyDiscoveredMemory);
               }
-            );
+              const day = this.engine.getCurrentDay();
+              this.playChapterTransition(
+                { isDay: true, moonPhase: 1, title: `DAY ${day.day} — ${day.sceneName}`, sub: '晨光大廳 · 夢境保護成功 ＋3 好感' },
+                () => {
+                  Storage.saveAuto(this.engine);
+                  this.renderCurrentPhase();
+                }
+              );
+            };
+
+            // 通關後在像素場景上完整保留演出原本的劇情文本！
+            if (postBeats.length) {
+              this.startPixelStorySequence({
+                badge: ds.title || `夢境 ${clearedNum}`,
+                beats: postBeats,
+                finalLabel: '醒來・迎來清晨 ▸',
+                onDone: finishToDaytime
+              });
+            } else {
+              finishToDaytime();
+            }
           }
         });
       }
+
+      const enterBeats = dreamSpec && Array.isArray(dreamSpec.enterBeats) ? dreamSpec.enterBeats : [];
       this.pixelDream.start(dreamNum, {
         heart: snap.heart || 0,
-        relaxedMode: Boolean(this.config.pixelRelaxedMode)
+        relaxedMode: Boolean(this.config.pixelRelaxedMode),
+        holdForStory: enterBeats.length > 0
       });
+
+      if (enterBeats.length > 0) {
+        this.startPixelStorySequence({
+          badge: `${dreamSpec.title || `夢境 ${dreamNum}`} · 未知空間`,
+          beats: enterBeats,
+          finalLabel: '踏入夢境 ▸',
+          onDone: () => {
+            if (this.pixelDream) this.pixelDream.releaseStoryHold();
+          }
+        });
+      }
     }
 
     // =========================================================================

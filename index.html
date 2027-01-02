@@ -325,6 +325,17 @@
         <button type="button" class="dpad-btn dpad-right" data-dx="1" data-dy="0" aria-label="右">▶</button>
         <button type="button" class="dpad-btn dpad-down" data-dx="0" data-dy="1" aria-label="下">▼</button>
       </div>
+      <!-- 探索中途不中斷操作的輕量心聲浮條 -->
+      <div id="pixel-ambient-toast" class="pixel-ambient-toast hidden" aria-live="polite"></div>
+      <!-- 踏入未知空間開場＆通關原版劇情文本對話框 -->
+      <section id="pixel-story-box" class="pixel-story-box hidden" aria-live="polite">
+        <div class="pixel-story-top">
+          <span id="pixel-story-speaker" class="dream-speaker-tag is-narrator-hidden"></span>
+          <span id="pixel-story-badge" class="pixel-story-badge"></span>
+        </div>
+        <div id="pixel-story-text" class="pixel-story-text" title="點擊可立即顯示全文"></div>
+        <div id="pixel-story-actions" class="pixel-story-actions"></div>
+      </section>
     </div>
   </section>
   <section id="screen-escape" class="screen hidden">

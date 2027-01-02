@@ -4562,6 +4562,116 @@ button:disabled {
   }
 }
 
+/* 像素探索中途浮動心聲條（完全不中斷移動與操作） */
+.pixel-ambient-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 16;
+  max-width: min(620px, 84%);
+  padding: 7px 18px;
+  background: rgba(8, 12, 24, 0.88);
+  border-left: 3px solid #5ce1e6;
+  border-right: 1px solid rgba(92, 225, 230, 0.4);
+  box-shadow: 4px 4px 0 #05040a;
+  color: #cfefff;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  line-height: 1.5;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+  text-align: center;
+}
+
+.pixel-ambient-toast.is-showing {
+  animation: pixelToastFade 3.4s ease-out forwards;
+}
+
+@keyframes pixelToastFade {
+  0% { opacity: 0; transform: translate(-50%, 8px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  80% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -6px); }
+}
+
+/* 像素夢境踏入未知空間開場＆通關原版劇情對話框 */
+.pixel-story-box {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(820px, 92%);
+  padding: 15px 22px 13px;
+  background: rgba(9, 10, 22, 0.93);
+  border: 3px solid #5ce1e6;
+  box-shadow: 6px 6px 0 #05040a;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pixel-story-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pixel-story-badge {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #7ee8f2;
+  opacity: 0.85;
+}
+
+.pixel-story-text {
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.68;
+  color: #f3f6fc;
+  min-height: 54px;
+  cursor: pointer;
+}
+
+.pixel-story-text[data-speaker-role="protagonist"] {
+  color: #bce8ff;
+}
+
+.pixel-story-text[data-speaker-role="girl"] {
+  color: #ffd0e2;
+}
+
+.pixel-story-text[data-speaker-role="other"] {
+  color: #ffe3b0;
+}
+
+.pixel-story-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .pixel-story-box {
+    bottom: 8px;
+    padding: 9px 14px 8px;
+    gap: 5px;
+  }
+  .pixel-story-text {
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 36px;
+  }
+  .pixel-ambient-toast {
+    bottom: 10px;
+    font-size: 12px;
+    padding: 4px 12px;
+  }
+}
+
 /* 真結局一前段（古堡戴戒流淚道別兩幕）：延續古堡深紫紅燭光對話質感，對話框靠左下避開右側戴戒雙手 */
 #screen-wake-epilogue.theme-castle-farewell {
   background: #0b0612;
