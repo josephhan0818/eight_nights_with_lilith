@@ -641,6 +641,26 @@
     </div>
   </div>
 
+  <!-- 6H. 角色好感度專屬檔案頁（左：女主去背立繪大圖 ／ 右：隨好感度漸進解鎖的資訊文字 ／ 回到上一頁） -->
+  <section id="overlay-affection" class="overlay-affection hidden" role="dialog" aria-modal="true" aria-label="莉莉絲角色好感度檔案">
+    <div class="aff-page-bg" aria-hidden="true"></div>
+    <header class="aff-page-topbar">
+      <button id="btn-affection-back" class="aff-back-btn" type="button">◂ 回到上一頁</button>
+      <div class="aff-topbar-meta">
+        <span class="aff-topbar-kicker">CHARACTER DOSSIER · 角色好感度檔案</span>
+        <div id="aff-outfit-tabs" class="aff-outfit-tabs" aria-label="切換已解鎖服裝立繪"></div>
+      </div>
+    </header>
+    <div class="aff-page-split">
+      <div class="aff-left-stage">
+        <div class="aff-portrait-halo" aria-hidden="true"></div>
+        <img id="aff-cutout-img" class="aff-cutout-img" src="./assets/profile/lilith-cutout-cloak.webp" alt="莉莉絲去背立繪">
+        <div id="aff-stage-floating" class="aff-stage-floating"></div>
+      </div>
+      <div id="aff-right-scroll" class="aff-right-scroll"></div>
+    </div>
+  </section>
+
   <!-- 7. 章節轉場覆蓋層、入夢暗轉柔亮幕布與真結局白光轉場幕布 -->
   <div id="dream-fade-curtain" class="dream-fade-curtain hidden" aria-hidden="true"></div>
   <div id="white-fade-curtain" class="white-fade-curtain hidden" aria-hidden="true"></div>

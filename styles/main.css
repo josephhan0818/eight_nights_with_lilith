@@ -9360,3 +9360,499 @@ button:disabled {
     margin: 0 auto;
   }
 }
+
+/* ============================================================================
+   CHARACTER AFFECTION DOSSIER PAGE (#overlay-affection)
+   左：女主高解析去背立繪大圖 ／ 右：隨好感度階段解鎖的資訊文字 ／ 回到上一頁
+   ============================================================================ */
+.overlay-affection {
+  position: fixed;
+  inset: 0;
+  z-index: 430;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 26% 52%, rgba(74, 18, 86, 0.96), rgba(14, 8, 22, 0.98) 54%, rgba(6, 4, 12, 0.99));
+  color: #f4eff8;
+  overflow: hidden;
+  animation: affPageFadeIn 0.24s ease-out both;
+}
+
+.overlay-affection.hidden {
+  display: none !important;
+}
+
+@keyframes affPageFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.aff-page-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 24% 48%, rgba(216, 27, 59, 0.16), transparent 44%),
+    radial-gradient(circle at 82% 18%, rgba(255, 209, 102, 0.08), transparent 36%);
+}
+
+.aff-page-topbar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 24px;
+  border-bottom: 1.5px solid rgba(255, 209, 102, 0.28);
+  background: linear-gradient(180deg, rgba(10, 6, 18, 0.92), rgba(10, 6, 18, 0.65));
+  flex: 0 0 auto;
+}
+
+.aff-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: 1.5px solid #ffd166;
+  background: rgba(24, 10, 36, 0.92);
+  color: #fff5df;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.aff-back-btn:hover {
+  background: rgba(216, 27, 59, 0.85);
+  border-color: #fff2c6;
+  box-shadow: 0 0 18px rgba(216, 27, 59, 0.45);
+  transform: translateX(-2px);
+}
+
+.aff-topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.aff-topbar-kicker {
+  font-size: 11.5px;
+  letter-spacing: 0.22em;
+  color: #ffd166;
+  font-weight: 800;
+}
+
+.aff-outfit-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.aff-outfit-tab {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 209, 102, 0.35);
+  background: rgba(18, 10, 28, 0.82);
+  color: #d8cce6;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.aff-outfit-tab.active {
+  background: linear-gradient(135deg, rgba(216, 27, 59, 0.88), rgba(145, 16, 48, 0.94));
+  border-color: #ffd166;
+  color: #ffffff;
+}
+
+.aff-outfit-tab.locked {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.aff-page-split {
+  position: relative;
+  z-index: 3;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(300px, 42%) minmax(0, 1fr);
+  gap: 20px;
+  padding: 12px 26px 0 20px;
+}
+
+/* 左側：大尺寸女主去背立繪（無方框，直接融入暗色哥德舞台） */
+.aff-left-stage {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  padding-bottom: 4px;
+}
+
+.aff-portrait-halo {
+  position: absolute;
+  width: min(440px, 84%);
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -52%);
+  background: radial-gradient(circle, rgba(216, 27, 59, 0.22), rgba(110, 28, 128, 0.12) 52%, transparent 72%);
+  border: 1px solid rgba(255, 209, 102, 0.18);
+  box-shadow: inset 0 0 60px rgba(216, 27, 59, 0.16);
+  pointer-events: none;
+}
+
+.aff-cutout-img {
+  position: relative;
+  z-index: 2;
+  max-height: 96%;
+  max-width: 96%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 18px rgba(216, 27, 59, 0.18));
+  user-select: none;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.aff-stage-floating {
+  position: absolute;
+  left: 16px;
+  bottom: 18px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border: 1.5px solid rgba(255, 209, 102, 0.65);
+  background: rgba(12, 6, 22, 0.9);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
+}
+
+.aff-float-stage {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffd166;
+  line-height: 1.15;
+}
+
+.aff-float-heart {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ff6b8b;
+  margin-top: 2px;
+}
+
+.aff-float-heart span {
+  color: #a99bb8;
+  font-weight: 600;
+}
+
+/* 右側：可捲動角色資訊與漸進解鎖檔案 */
+.aff-right-scroll {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 14px 32px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 209, 102, 0.45) rgba(18, 10, 28, 0.5);
+}
+
+.aff-hero-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aff-hero-name-wrap {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.aff-hero-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 900;
+  color: #fff6ea;
+  letter-spacing: 0.06em;
+}
+
+.aff-hero-name span {
+  margin-left: 10px;
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  color: #ffd166;
+  font-weight: 700;
+}
+
+.aff-unlocked-pill {
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 209, 102, 0.55);
+  background: rgba(255, 209, 102, 0.12);
+  color: #ffe8a3;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.aff-quick-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.aff-fact-box {
+  padding: 10px 14px;
+  background: rgba(20, 11, 32, 0.86);
+  border: 1px solid rgba(255, 209, 102, 0.25);
+  border-left: 3px solid #d81b3b;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aff-fact-box span {
+  font-size: 11.5px;
+  color: #b7a8c9;
+  letter-spacing: 0.08em;
+}
+
+.aff-fact-box b {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: #fff5e6;
+}
+
+.aff-progress-panel {
+  padding: 14px 16px;
+  background: rgba(16, 9, 28, 0.88);
+  border: 1px solid rgba(255, 209, 102, 0.26);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aff-meter-track {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.aff-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d81b3b, #ff5c8a 55%, #ffd166);
+  border-radius: 99px;
+  transition: width 0.35s ease;
+}
+
+.aff-quote-card {
+  padding: 12px 16px;
+  background: rgba(26, 12, 38, 0.88);
+  border: 1px solid rgba(216, 27, 59, 0.45);
+}
+
+.aff-quote-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.aff-quote-kicker {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: #ff8fa3;
+  font-weight: 800;
+}
+
+.aff-quote-cycle {
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  background: rgba(16, 8, 26, 0.8);
+  color: #ffe8a3;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.aff-quote-cycle:hover {
+  background: rgba(255, 209, 102, 0.2);
+}
+
+.aff-dossier-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aff-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 209, 102, 0.28);
+}
+
+.aff-section-heading span {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 900;
+  color: #ffd166;
+  letter-spacing: 0.08em;
+}
+
+.aff-section-heading small {
+  font-size: 12px;
+  color: #b7a8c9;
+}
+
+.aff-dossier-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aff-dossier-entry {
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 209, 102, 0.26);
+  background: rgba(18, 10, 30, 0.88);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aff-dossier-entry.is-unlocked.is-current {
+  border-color: #ffd166;
+  box-shadow: 0 0 20px rgba(255, 209, 102, 0.16);
+  background: linear-gradient(135deg, rgba(40, 14, 52, 0.92), rgba(18, 10, 30, 0.94));
+}
+
+.aff-dossier-entry.is-locked {
+  border-style: dashed;
+  border-color: rgba(175, 160, 196, 0.28);
+  background: rgba(10, 7, 16, 0.72);
+  opacity: 0.78;
+}
+
+.aff-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aff-entry-code {
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  color: #ffd166;
+  font-weight: 800;
+}
+
+.aff-dossier-entry.is-locked .aff-entry-code {
+  color: #9687ab;
+}
+
+.aff-entry-state {
+  font-size: 11.5px;
+  color: #ff9ab0;
+  font-weight: 800;
+}
+
+.aff-entry-lock-badge {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  background: rgba(216, 27, 59, 0.18);
+  border: 1px solid rgba(216, 27, 59, 0.45);
+  color: #ff9ab0;
+  font-weight: 700;
+}
+
+.aff-entry-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17.5px;
+  font-weight: 900;
+  color: #fff6ea;
+}
+
+.aff-dossier-entry.is-locked .aff-entry-title {
+  color: #827496;
+  letter-spacing: 0.18em;
+}
+
+.aff-entry-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aff-entry-tag {
+  padding: 2px 8px;
+  font-size: 11.5px;
+  background: rgba(216, 27, 59, 0.18);
+  border: 1px solid rgba(255, 209, 102, 0.28);
+  color: #ffe2e8;
+}
+
+.aff-entry-text {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  line-height: 1.78;
+  color: #ece4f5;
+}
+
+.aff-entry-locked-hint {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #a193b5;
+}
+
+.aff-entry-locked-hint b {
+  color: #ffd166;
+}
+
+@media (max-height: 560px), (max-width: 900px) {
+  .aff-page-topbar {
+    padding: 8px 14px;
+  }
+  .aff-back-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .aff-topbar-kicker {
+    display: none;
+  }
+  .aff-page-split {
+    grid-template-columns: minmax(190px, 36%) minmax(0, 1fr);
+    gap: 12px;
+    padding: 6px 14px 0 10px;
+  }
+  .aff-hero-name {
+    font-size: 24px;
+  }
+  .aff-stage-floating {
+    left: 8px;
+    bottom: 8px;
+    padding: 6px 10px;
+  }
+}

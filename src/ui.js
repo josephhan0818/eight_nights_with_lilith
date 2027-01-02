@@ -249,6 +249,13 @@
         theEndActions: $('the-end-actions'),
         theEndSkipHint: $('the-end-skip-hint'),
 
+        overlayAffection: $('overlay-affection'),
+        btnAffectionBack: $('btn-affection-back'),
+        affOutfitTabs: $('aff-outfit-tabs'),
+        affCutoutImg: $('aff-cutout-img'),
+        affStageFloating: $('aff-stage-floating'),
+        affRightScroll: $('aff-right-scroll'),
+
         screenEscape: $('screen-escape'),
         escapeBackdrop: $('escape-backdrop'),
         escapeKicker: $('escape-kicker'),
@@ -980,6 +987,7 @@
         this.el.btnKingUnlockClose.addEventListener('click', () => {
           this.audio.playClick();
           if (this.el.overlayKingUnlock) this.el.overlayKingUnlock.classList.add('hidden');
+      if (this.el.overlayAffection) this.el.overlayAffection.classList.add('hidden');
           const done = this._kingUnlockOnDone;
           this._kingUnlockOnDone = null;
           if (done) done();
@@ -1104,7 +1112,13 @@
       if (this.el.hudAffectionBtn) {
         this.el.hudAffectionBtn.addEventListener('click', () => {
           this.audio.playClick();
-          this.openModal('affection');
+          this.openAffectionScreen();
+        });
+      }
+      if (this.el.btnAffectionBack) {
+        this.el.btnAffectionBack.addEventListener('click', () => {
+          this.audio.playClick();
+          this.closeAffectionScreen();
         });
       }
       if (this.el.hudSatWrap) {
@@ -1252,7 +1266,10 @@
           return;
         }
         if (e.key === 'Escape') {
-          if (this.el.overlayNotebook && !this.el.overlayNotebook.classList.contains('hidden')) {
+          if (this.el.overlayAffection && !this.el.overlayAffection.classList.contains('hidden')) {
+            this.audio.playClick();
+            this.closeAffectionScreen();
+          } else if (this.el.overlayNotebook && !this.el.overlayNotebook.classList.contains('hidden')) {
             if (this.notebookMode === 'browse') this.closeNotebook();
           } else if (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden')) {
             this.closeConfirmDialog();
@@ -1271,7 +1288,7 @@
           }
           return;
         }
-        if (this.activeModal || (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden')) || (this.el.overlayNotebook && !this.el.overlayNotebook.classList.contains('hidden')) || !this.el.overlaySkillUnlock.classList.contains('hidden') || (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden'))) {
+        if (this.activeModal || (this.el.overlayAffection && !this.el.overlayAffection.classList.contains('hidden')) || (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden')) || (this.el.overlayNotebook && !this.el.overlayNotebook.classList.contains('hidden')) || !this.el.overlaySkillUnlock.classList.contains('hidden') || (this.el.overlayConfirm && !this.el.overlayConfirm.classList.contains('hidden'))) {
           if (this.el.rulesVisualGuide && !this.el.rulesVisualGuide.classList.contains('hidden') && (e.key === ' ' || e.key === 'Enter')) {
             e.preventDefault();
             this.audio.playClick();
@@ -1401,6 +1418,7 @@
         this.el.screenPixelDream.classList.remove('is-pixel-ending');
       }
       if (this.el.overlayKingUnlock) this.el.overlayKingUnlock.classList.add('hidden');
+      if (this.el.overlayAffection) this.el.overlayAffection.classList.add('hidden');
       if (Array.isArray(this._theEndTimers)) {
         this._theEndTimers.forEach(t => clearTimeout(t));
         this._theEndTimers = [];
@@ -5154,9 +5172,9 @@
         this.el.modalTitle.innerHTML = `${SVG.roseSVG('blue', 24)} <span>DEV · 開發者全劇情與結局總控台</span>`;
         this.renderDevModalBody();
       } else if (kind === 'affection') {
-        const aff = STORY_DATA.getAffectionStage(this.engine.heart || 0);
-        this.el.modalTitle.innerHTML = `${SVG.bloomingRoseSVG(aff.index, 26)} <span>好感度 · ${aff.name}</span>`;
-        this.renderAffectionModalBody();
+        this.closeModal();
+        this.openAffectionScreen();
+        return;
       } else if (kind === 'night_menu') {
         this.el.modalTitle.innerHTML = `${SVG.roseSVG('red', 24)} <span>選單 · SYSTEM MENU</span>`;
         this.renderNightMenuModalBody();
@@ -5167,23 +5185,91 @@
       }
     }
 
-    renderAffectionModalBody() {
+    openAffectionScreen({ outfitOverride = null } = {}) {
+      if (!this.el.overlayAffection) return;
+      this.affectionQuoteOffset = 0;
+      this.affectionOutfitSelected = outfitOverride || null;
+      this.renderAffectionScreen();
+      this.el.overlayAffection.classList.remove('hidden');
+      if (this.el.affRightScroll) this.el.affRightScroll.scrollTop = 0;
+    }
+
+    closeAffectionScreen() {
+      if (this.el.overlayAffection) {
+        this.el.overlayAffection.classList.add('hidden');
+      }
+    }
+
+    renderAffectionScreen() {
       const snap = this.engine.getSnapshot();
-      const aff = STORY_DATA.getAffectionStage(snap.heart || 0);
-      const body = this.el.modalBody;
+      const heart = Number(snap.heart || 0);
+      const aff = STORY_DATA.getAffectionStage(heart);
       const meta = this.getEffectiveMeta();
       const defeated = Array.from(new Set([...(meta.defeatedKings || []), ...(snap.defeatedKings || [])]));
-      const quoteIdx = Math.floor((snap.nightIndex + snap.log.length) % aff.quotes.length);
-      const viewQuote = aff.quotes[quoteIdx] || aff.quotes[0];
-      const portraitSrc =
-        snap.outfit === 'cloak'
-          ? './assets/lilith-cloak-stage-sat75.webp'
-          : snap.outfit === 'wedding'
-            ? './assets/lilith-wedding-stage-sat75.webp'
-            : './assets/lilith-classic-sat75.webp';
+
+      // 服裝去背立繪解鎖判定（隨進度／好感度自動切換，並可自由切換已解鎖服裝欣賞）
+      const defaultOutfit = snap.outfit === 'wedding' ? 'gown' : snap.outfit === 'classic' ? 'classic' : 'cloak';
+      const unlockedOutfits = {
+        cloak: true,
+        classic: Boolean(this.config.devMode || snap.nightIndex >= 2 || heart >= 45 || meta.bestHeart >= 45 || meta.clearedOnce),
+        gown: Boolean(this.config.devMode || snap.nightIndex >= 6 || heart >= 110 || meta.bestHeart >= 110 || meta.clearedOnce)
+      };
+      let activeOutfit = this.affectionOutfitSelected || defaultOutfit;
+      if (!unlockedOutfits[activeOutfit]) activeOutfit = defaultOutfit;
+
+      const OUTFIT_MAP = {
+        cloak: { label: '斗篷裝', src: './assets/profile/lilith-cutout-cloak.webp', req: '初始解鎖' },
+        classic: { label: '經典裝', src: './assets/profile/lilith-cutout-classic.webp', req: '第 3 夜或好感 45 解鎖' },
+        gown: { label: '白色晚禮服', src: './assets/profile/lilith-cutout-gown.webp', req: '第 7 夜或好感 110 解鎖' }
+      };
+
+      if (this.el.affCutoutImg) {
+        const chosen = OUTFIT_MAP[activeOutfit] || OUTFIT_MAP.cloak;
+        this.el.affCutoutImg.src = chosen.src;
+        this.el.affCutoutImg.dataset.outfit = activeOutfit;
+      }
+
+      if (this.el.affOutfitTabs) {
+        this.el.affOutfitTabs.innerHTML = '';
+        ['cloak', 'classic', 'gown'].forEach(key => {
+          const info = OUTFIT_MAP[key];
+          const ok = unlockedOutfits[key];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `aff-outfit-tab ${key === activeOutfit ? 'active' : ''} ${ok ? '' : 'locked'}`;
+          btn.disabled = !ok;
+          btn.title = ok ? `檢視${info.label}去背立繪` : info.req;
+          btn.textContent = ok ? info.label : `🔒 ${info.label}`;
+          if (ok) {
+            btn.addEventListener('click', () => {
+              if (this.affectionOutfitSelected === key) return;
+              this.audio.playPageFlip();
+              this.affectionOutfitSelected = key;
+              this.renderAffectionScreen();
+            });
+          }
+          this.el.affOutfitTabs.appendChild(btn);
+        });
+      }
+
+      if (this.el.affStageFloating) {
+        this.el.affStageFloating.innerHTML = `
+          <div class="aff-float-rose">${SVG.bloomingRoseSVG(aff.index, 46)}</div>
+          <div class="aff-float-text">
+            <div class="aff-float-stage">${aff.name}</div>
+            <div class="aff-float-heart">♥ ${heart} <span>/ 150</span></div>
+          </div>
+        `;
+      }
+
+      const unlockedStages = STORY_DATA.AFFECTION_STAGES.filter(s => heart >= s.min).length;
+      const pct = Math.max(0, Math.min(100, Math.round((heart / 150) * 100)));
+      const qList = Array.isArray(aff.quotes) && aff.quotes.length ? aff.quotes : [''];
+      const quoteIdx = Math.abs((snap.nightIndex + snap.log.length + (this.affectionQuoteOffset || 0)) % qList.length);
+      const viewQuote = qList[quoteIdx] || qList[0];
 
       const stageHearts = STORY_DATA.AFFECTION_STAGES.map(s => {
-        const reached = snap.heart >= s.min;
+        const reached = heart >= s.min;
         const isCurrent = s.index === aff.index;
         return `<div class="aff-stage-pip ${reached ? 'is-on' : ''} ${isCurrent ? 'is-cur' : ''}">
           <span class="aff-pip-heart">${reached ? '♥' : '♡'}</span>
@@ -5192,10 +5278,45 @@
         </div>`;
       }).join('');
 
+      // 隨好感度逐階解鎖的莉莉絲角色檔案條目（共 6 階）
+      const dossierCards = STORY_DATA.AFFECTION_STAGES.map(s => {
+        const unlocked = heart >= s.min;
+        const isCurrent = s.index === aff.index;
+        const idxCode = String(s.index + 1).padStart(2, '0');
+        if (unlocked) {
+          const tagsHtml = (s.profileTags || []).map(t => `<span class="aff-entry-tag">${t}</span>`).join('');
+          return `
+            <article class="aff-dossier-entry is-unlocked ${isCurrent ? 'is-current' : ''}">
+              <div class="aff-entry-head">
+                <span class="aff-entry-code">FILE ${idxCode} · ${s.name}</span>
+                <span class="aff-entry-state">${isCurrent ? '✦ 目前階段' : `♥ ${s.min}+ 已解鎖`}</span>
+              </div>
+              <h3 class="aff-entry-title">${s.profileTitle || s.name}</h3>
+              ${tagsHtml ? `<div class="aff-entry-tags">${tagsHtml}</div>` : ''}
+              <p class="aff-entry-text">${s.profileDetail || s.viewSummary}</p>
+            </article>
+          `;
+        }
+        const need = Math.max(1, s.min - heart);
+        return `
+          <article class="aff-dossier-entry is-locked">
+            <div class="aff-entry-head">
+              <span class="aff-entry-code">FILE ${idxCode} · ${s.name}</span>
+              <span class="aff-entry-lock-badge">🔒 還差 ${need} 好感</span>
+            </div>
+            <h3 class="aff-entry-title">？？？？？？</h3>
+            <p class="aff-entry-locked-hint">好感度達到 <b>${s.min}（${s.name}）</b> 時，將解鎖更多關於莉莉絲的資訊。</p>
+          </article>
+        `;
+      }).join('');
+
       const kingsRow = STORY_DATA.DREAM_KING_ORDER.map(kid => {
         const k = STORY_DATA.DREAM_KINGS[kid];
         const on = defeated.includes(kid);
-        const ch = Math.max(Number((meta.serialProgress && meta.serialProgress[kid]) || 0), Number((snap.serialProgress && snap.serialProgress[kid]) || 0));
+        const ch = Math.max(
+          Number((meta.serialProgress && meta.serialProgress[kid]) || 0),
+          Number((snap.serialProgress && snap.serialProgress[kid]) || 0)
+        );
         return `<div class="aff-king-pill ${on ? 'is-on' : 'is-off'}">
           ${SVG.kingIconSVG(kid, 24, on)}
           <div>
@@ -5205,24 +5326,67 @@
         </div>`;
       }).join('');
 
-      body.innerHTML = `
-        <div class="aff-modal-layout">
-          <div class="aff-portrait-col">
-            <img class="aff-portrait-img" src="${portraitSrc}" alt="莉莉絲">
-            <div class="aff-rose-badge">${SVG.bloomingRoseSVG(aff.index, 42)}<span>${aff.name} · ${snap.heart}</span></div>
+      if (this.el.affRightScroll) {
+        this.el.affRightScroll.innerHTML = `
+          <div class="aff-hero-head">
+            <div class="aff-hero-name-wrap">
+              <h2 class="aff-hero-name">莉莉絲 <span>LILITH</span></h2>
+              <span class="aff-unlocked-pill">已解鎖檔案 ${unlockedStages} / ${STORY_DATA.AFFECTION_STAGES.length}</span>
+            </div>
+            <div class="aff-quick-facts">
+              <div class="aff-fact-box"><span>對你的稱呼</span><b>${aff.address}</b></div>
+              <div class="aff-fact-box"><span>此刻對你的看法</span><b>${aff.viewSummary}</b></div>
+            </div>
           </div>
-          <div class="aff-info-col">
-            <div class="aff-meta-row">
-              <span>稱呼：<b>${aff.address}</b></span>
-              <span>看法：<b>${aff.viewSummary}</b></span>
+
+          <div class="aff-progress-panel">
+            <div class="aff-meter-track"><div class="aff-meter-fill" style="width:${pct}%"></div></div>
+            <div class="aff-stage-bar">${stageHearts}</div>
+            <div class="aff-next-hint">${
+              aff.isMax
+                ? '✦ 已達最高階段「傾心」· 全部角色檔案已解鎖，完成真結局與四王收集即可迎接完整版 The End。'
+                : `距離下一階段「${aff.nextStage.name}（解鎖 FILE 0${aff.nextStage.index + 1}）」還需 <b>${aff.nextStage.min - heart}</b> 好感度`
+            }</div>
+          </div>
+
+          <div class="aff-quote-card">
+            <div class="aff-quote-top">
+              <span class="aff-quote-kicker">LILITH'S THOUGHT · 她現在的心聲</span>
+              <button id="btn-aff-next-quote" class="aff-quote-cycle" type="button">↻ 換一句</button>
             </div>
             <blockquote class="aff-quote-box">${viewQuote}</blockquote>
-            <div class="aff-stage-bar">${stageHearts}</div>
-            <div class="aff-next-hint">${aff.isMax ? '已達最高階段「傾心」· 滿足真結局與四王收集即可解鎖完整版 The End！' : `距離下一階段「${aff.nextStage.name}」還需 ${aff.nextStage.min - snap.heart} 好感`}</div>
-            <div class="aff-kings-grid">${kingsRow}</div>
           </div>
-        </div>
-      `;
+
+          <section class="aff-dossier-section">
+            <div class="aff-section-heading">
+              <span>角色資訊檔案</span>
+              <small>隨好感度階段逐步解鎖</small>
+            </div>
+            <div class="aff-dossier-list">${dossierCards}</div>
+          </section>
+
+          <section class="aff-dossier-section">
+            <div class="aff-section-heading">
+              <span>夢境四王共鳴</span>
+              <small>已擊敗 ${defeated.length} / 4</small>
+            </div>
+            <div class="aff-kings-grid">${kingsRow}</div>
+          </section>
+        `;
+
+        const cycleBtn = this.el.affRightScroll.querySelector('#btn-aff-next-quote');
+        if (cycleBtn) {
+          cycleBtn.addEventListener('click', () => {
+            this.audio.playClick();
+            this.affectionQuoteOffset = (this.affectionQuoteOffset || 0) + 1;
+            this.renderAffectionScreen();
+          });
+        }
+      }
+    }
+
+    renderAffectionModalBody() {
+      this.openAffectionScreen();
     }
 
     renderNightMenuModalBody() {
@@ -5231,6 +5395,7 @@
       const canSettle = snap.phase === 'pre' || snap.phase === 'respond' || snap.phase === 'boss_pre' || snap.phase === 'boss_respond';
       body.innerHTML = `
         <div class="night-menu-grid">
+          <button type="button" class="dev-jump-btn accent" id="nm-affection">AFFECTION · 角色好感度檔案<span>檢視莉莉絲立繪與已解鎖角色資訊</span></button>
           <button type="button" class="dev-jump-btn" id="nm-save">SAVE · 儲存進度<span>寫入 6 組存檔欄位</span></button>
           <button type="button" class="dev-jump-btn" id="nm-load">LOAD · 讀取進度<span>從存檔恢復</span></button>
           <button type="button" class="dev-jump-btn ${this.autoMode ? 'accent' : ''}" id="nm-auto">AUTO · 自動播放<span>目前：${this.autoMode ? '開啟中' : '關閉'}</span></button>
@@ -5240,6 +5405,7 @@
           <button type="button" class="dev-jump-btn" id="nm-title">返回標題畫面<span>自動儲存目前進度後離開</span></button>
         </div>
       `;
+      body.querySelector('#nm-affection').addEventListener('click', () => { this.audio.playClick(); this.closeModal(); this.openAffectionScreen(); });
       body.querySelector('#nm-save').addEventListener('click', () => { this.audio.playClick(); this.openModal('save'); });
       body.querySelector('#nm-load').addEventListener('click', () => { this.audio.playClick(); this.openModal('load'); });
       body.querySelector('#nm-auto').addEventListener('click', () => { this.audio.playClick(); this.toggleAuto(); this.renderNightMenuModalBody(); });
@@ -6173,6 +6339,25 @@
         ]);
 
         addSection('即時測試與數值工具', [
+          {
+            label: '預覽《角色好感度檔案》（目前進度）',
+            sub: '左去背立繪大圖 ＋ 右側漸進解鎖檔案 ＋ 回到上一頁',
+            accent: true,
+            onClick: () => {
+              this.closeModal();
+              this.openAffectionScreen();
+            }
+          },
+          {
+            label: '好感度升至「傾心 155」（全 6 檔解鎖）',
+            sub: '解鎖全 6 階段角色檔案與三套去背立繪並直接檢視',
+            accent: true,
+            onClick: () => {
+              this.engine.heart = 155;
+              this.closeModal();
+              this.openAffectionScreen();
+            }
+          },
           {
             label: '預覽《說書人的筆記本》全內容',
             sub: '檢視全部 8 篇每日經歷＋4 遺留物與白天線索物品',
