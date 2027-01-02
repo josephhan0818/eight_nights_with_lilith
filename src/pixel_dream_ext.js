@@ -132,8 +132,8 @@
       ];
 
       this.npcs = [
-        { kind: 'shadow_guest', x: 35 * TILE, y: 7.5 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 74, trailTimer: 0.8 },
-        { kind: 'shadow_guest', x: 38 * TILE, y: 12.2 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 68, trailTimer: 1.5 }
+        { kind: 'mask_stalker', x: 35 * TILE, y: 7.5 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 74, trailTimer: 0.8 },
+        { kind: 'mask_stalker', x: 38 * TILE, y: 12.2 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 68, trailTimer: 1.5 }
       ];
     } else if (num === 7) {
       // 夢 7A：《最後的診療室》→ 偵探辛德拉 Cindra（荒謬・黑金）
@@ -144,8 +144,8 @@
       this.subPhase = 'consult';
       this.player = { kind: 'player_storyteller', x: 17 * TILE, y: 13.5 * TILE, dir: 'up', walkPhase: 0, moving: false, pose: 'idle', speed: 200 };
       this.girl = { kind: 'girl_daily', x: 14 * TILE, y: 8.6 * TILE, dir: 'right', walkPhase: 0, moving: false, pose: 'idle' };
-      this.calmDoctor = { kind: 'medic_npc', x: 20 * TILE, y: 8.6 * TILE, dir: 'left', walkPhase: 0, moving: false };
-      this.cindra = { kind: 'king_cindra', x: 17 * TILE, y: 5.2 * TILE, dir: 'down', walkPhase: 0, moving: false };
+      this.calmDoctor = { kind: 'doctor_real', x: 20 * TILE, y: 8.6 * TILE, dir: 'left', walkPhase: 0, moving: false };
+      this.cindra = { kind: 'king_cindra', x: 17 * TILE, y: 6.3 * TILE, dir: 'down', walkPhase: 0, moving: false };
       this.roomWarmth = 0.2;
       this.cindraStep = 0;
       this.cindraShake = 0;
@@ -174,8 +174,8 @@
       this.roomBounds = { x1: 3 * TILE, y1: 3 * TILE, x2: 33 * TILE, y2: 17 * TILE };
       this.d8Stage = 1; // 1 = 言語階段, 2 = 面具迷宮, 3 = 抉擇階段（無文字選單，用腳踩 3 秒）
       this.player = { kind: 'player_storyteller', x: 18 * TILE, y: 14.8 * TILE, dir: 'up', walkPhase: 0, moving: false, pose: 'idle', speed: 210 };
-      this.girl = { kind: 'girl_patient', x: 18 * TILE, y: 9.8 * TILE, dir: 'down', walkPhase: 0, moving: false, pose: 'crouch' };
-      this.boss = { kind: 'boss_doctor', x: 18 * TILE, y: 5.5 * TILE, dir: 'down', walkPhase: 0, moving: true, masked: false };
+      this.girl = { kind: 'girl_patient', x: 18 * TILE, y: 10.1 * TILE, dir: 'down', walkPhase: 0, moving: false, pose: 'crouch' };
+      this.boss = { kind: 'boss_doctor', x: 18 * TILE, y: 6.4 * TILE, dir: 'down', walkPhase: 0, moving: true, masked: false };
       this.willHp = 100;
       this.bubbleTimer = 1.4;
       this.pursuerBoostTimer = 0;
@@ -221,9 +221,9 @@
         { id: 'd8_mask_f3', x: 28.5 * TILE, y: 14.5 * TILE, r: 24, icon: 'mask', color: '#C8C2D8', mode: 'choice', isTear: false, active: true, lit: false, pressDepth: 0, role: 'mask' }
       ];
       this.npcs = [
-        { kind: 'shadow_guest', x: 8 * TILE, y: 9.8 * TILE, dir: 'right', walkPhase: 0, moving: true, speed: 78 },
-        { kind: 'shadow_guest', x: 28 * TILE, y: 9.8 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 78 },
-        { kind: 'shadow_guest', x: 18 * TILE, y: 5.0 * TILE, dir: 'down', walkPhase: 0, moving: true, speed: 72 }
+        { kind: 'mask_stalker', x: 8 * TILE, y: 9.8 * TILE, dir: 'right', walkPhase: 0, moving: true, speed: 78 },
+        { kind: 'mask_stalker', x: 28 * TILE, y: 9.8 * TILE, dir: 'left', walkPhase: 0, moving: true, speed: 78 },
+        { kind: 'mask_stalker', x: 18 * TILE, y: 5.0 * TILE, dir: 'down', walkPhase: 0, moving: true, speed: 72 }
       ];
       this.player.x = 18 * TILE;
       this.player.y = 15.2 * TILE;
@@ -1106,10 +1106,10 @@
         ctx.fillRect(b.x1 + 40 + i * 140, b.y1 + 24, 52, 6);
       }
       if (this.subPhase === 'thaw_girl' && this.girl) {
-        drawPixelRect(ctx, this.girl.x - 24, this.girl.y - 40, 48, 48, 'rgba(122, 231, 255, 0.42)');
+        drawPixelRect(ctx, this.girl.x - 36, this.girl.y - 80, 72, 88, 'rgba(122, 231, 255, 0.34)');
         ctx.strokeStyle = '#E0F7FF';
         ctx.lineWidth = 2;
-        ctx.strokeRect(this.girl.x - 24, this.girl.y - 40, 48, 48);
+        ctx.strokeRect(this.girl.x - 36, this.girl.y - 80, 72, 88);
       }
       if (this.asha) drawCharacterSprite(ctx, this.spriteBank, this.asha);
       // 冰錐落點影子預告與冰柱
@@ -1333,11 +1333,11 @@
         ivStand: { x: 266, y: 282 },
         girl: { kind: 'girl_patient', x: 642, y: 274, dir: 'left', walkPhase: 0, moving: false, eyesOpen: false },
         medics: [
-          { kind: 'medic_npc', x: 430, y: 520, tx: 345, ty: 318, dir: 'up', walkPhase: 0, moving: true },
-          { kind: 'medic_npc', x: 470, y: 540, tx: 405, ty: 248, dir: 'up', walkPhase: 0, moving: true },
-          { kind: 'medic_npc', x: 500, y: 555, tx: 575, ty: 315, dir: 'up', walkPhase: 0, moving: true },
-          { kind: 'medic_npc', x: 530, y: 530, tx: 605, ty: 235, dir: 'up', walkPhase: 0, moving: true },
-          { kind: 'medic_npc', x: 480, y: 575, tx: 692, ty: 295, dir: 'up', walkPhase: 0, moving: true }
+          { kind: 'medic_doctor', x: 430, y: 520, tx: 345, ty: 318, dir: 'up', walkPhase: 0, moving: true },
+          { kind: 'medic_nurse', x: 470, y: 540, tx: 405, ty: 248, dir: 'up', walkPhase: 0, moving: true },
+          { kind: 'medic_nurse', x: 500, y: 555, tx: 575, ty: 315, dir: 'up', walkPhase: 0, moving: true },
+          { kind: 'medic_doctor', x: 530, y: 530, tx: 605, ty: 235, dir: 'up', walkPhase: 0, moving: true },
+          { kind: 'medic_nurse', x: 480, y: 575, tx: 692, ty: 295, dir: 'up', walkPhase: 0, moving: true }
         ]
       };
       this.player = this.endingState.player;
@@ -1355,8 +1355,8 @@
           vy: 16 + Math.random() * 20,
           col: Math.random() > 0.35 ? '#E6243C' : '#FFD166'
         })),
-        player: { kind: 'player_storyteller', x: 422, y: 312, dir: 'up', walkPhase: 0, moving: false },
-        lilith: { kind: 'lilith_pixel', x: 538, y: 312, dir: 'up', walkPhase: 0, moving: false }
+        player: { kind: 'player_storyteller', x: 422, y: 318, dir: 'up', walkPhase: 0, moving: false },
+        lilith: { kind: 'lilith_gown', x: 538, y: 318, dir: 'up', walkPhase: 0, moving: false }
       };
       this.player = this.endingState.player;
     }
@@ -1561,16 +1561,18 @@
         ctx.restore();
       }
 
-      // 點滴架與連線
-      drawPixelRect(ctx, es.ivStand.x - 2, es.ivStand.y - 44, 4, 44, '#64748B');
-      drawPixelRect(ctx, es.ivStand.x - 8, es.ivStand.y - 40, 16, 12, '#BAE6FD');
-      drawPixelRect(ctx, es.ivStand.x - 8, es.ivStand.y - 2, 16, 4, '#475569');
-      ctx.strokeStyle = '#94A3B8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(es.ivStand.x, es.ivStand.y - 28);
-      ctx.lineTo(es.player.x, es.player.y - 14);
-      ctx.stroke();
+      // 點滴架與連線（僅於 Muse pixel-v4 病號服圖集尚未載入時繪製程式後備點滴架，避免與內建點滴架重疊！）
+      if (!this.spriteBank.request('player_patient', 'px-player-patient-4dir.png')) {
+        drawPixelRect(ctx, es.ivStand.x - 2, es.ivStand.y - 44, 4, 44, '#64748B');
+        drawPixelRect(ctx, es.ivStand.x - 8, es.ivStand.y - 40, 16, 12, '#BAE6FD');
+        drawPixelRect(ctx, es.ivStand.x - 8, es.ivStand.y - 2, 16, 4, '#475569');
+        ctx.strokeStyle = '#94A3B8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(es.ivStand.x, es.ivStand.y - 28);
+        ctx.lineTo(es.player.x, es.player.y - 14);
+        ctx.stroke();
+      }
 
       // 角色層
       drawCharacterSprite(ctx, this.spriteBank, es.girl);
@@ -1586,13 +1588,13 @@
         drawPixelRect(ctx, 478, 168, 4, curtainH, '#CBD5E1');
       }
 
-      // 對視無台詞：頭頂浮現像素愛心／傾心玫瑰
+      // 對視無台詞：頭頂浮現像素愛心／傾心玫瑰（拉高至 64×80 小人頭頂上方）
       if (es.phase === 'gaze' || es.phase === 'medics_rush') {
         const bob = Math.round(Math.sin(es.t * 4) * 3);
         const iconKind = this.heart >= 150 ? 'rose' : 'heart';
         const iconCol = this.heart >= 150 ? '#FFD166' : '#F43F5E';
-        drawPixelIcon(ctx, iconKind, es.player.x, es.player.y - 54 + bob, 18, iconCol);
-        drawPixelIcon(ctx, iconKind, es.girl.x, es.girl.y - 54 + bob, 18, iconCol);
+        drawPixelIcon(ctx, iconKind, es.player.x, es.player.y - 86 + bob, 18, iconCol);
+        drawPixelIcon(ctx, iconKind, es.girl.x, es.girl.y - 86 + bob, 18, iconCol);
       }
 
       // 晨光斜射光束
@@ -1635,10 +1637,10 @@
       drawPixelRect(ctx, 479, 294, 2, 22, '#B91C1C');
       if (es.pageFrame === 1) drawPixelRect(ctx, 481, 290, 14, 20, '#FFFBEB');
 
-      // 頭頂雙人愛心／玫瑰
+      // 頭頂雙人愛心／玫瑰（位於 64×80 小人頭頂上方）
       const bob = Math.round(Math.sin(es.t * 3.5) * 3);
       const ic = this.heart >= 150 ? 'rose' : 'heart';
-      drawPixelIcon(ctx, ic, 480, 246 + bob, 20, this.heart >= 150 ? '#FFD166' : '#E6243C');
+      drawPixelIcon(ctx, ic, 480, 224 + bob, 20, this.heart >= 150 ? '#FFD166' : '#E6243C');
 
       // 暖紅壁爐光圈
       ctx.save();

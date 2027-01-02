@@ -9274,3 +9274,89 @@ button:disabled {
   text-align: center;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
 }
+
+/* ============================================================================
+   MUSE LILITH-CARDS-V1: 四王 4★ 塔羅卡圖無縫實裝（手牌／獲卡演出／全文預覽）
+   ============================================================================ */
+.card-custom-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0%;
+  display: block;
+}
+
+/* 自帶手繪金邊與右上「4」點數徽章的四王卡：隱藏程式重複徽章，保留真實正式卡名底欄與卡內 hover 介紹 */
+#hand-dock .story-card.tarot-card.has-custom-art .card-point-badge,
+#hand-dock .story-card.tarot-card.has-custom-art .card-king-seal,
+.king-cinema-card.has-custom-art .king-card-pt {
+  display: none !important;
+}
+
+#hand-dock .story-card.tarot-card.has-custom-art .card-title-strip {
+  background: linear-gradient(180deg, rgba(6, 4, 12, 0.72), rgba(6, 4, 12, 0.94));
+  border-top: 1px solid rgba(255, 209, 102, 0.48);
+  padding: 6px 6px 7px;
+}
+
+.king-cinema-card.has-custom-art {
+  position: relative;
+  width: 180px;
+  height: 300px;
+}
+
+.king-cinema-card.has-custom-art .king-card-art {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.king-cinema-card.has-custom-art .king-card-meta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  background: linear-gradient(180deg, rgba(8, 5, 14, 0.65), rgba(8, 5, 14, 0.95) 38%);
+  border-top: 1px solid rgba(255, 209, 102, 0.55);
+  padding: 8px 10px 9px;
+}
+
+.card-preview-layout {
+  background: rgba(10, 6, 18, 0.94);
+  border: 1px solid rgba(255, 209, 102, 0.32);
+  border-radius: 6px;
+  padding: 14px 16px;
+}
+
+.card-preview-layout.has-art {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.card-preview-art-col {
+  border: 2px solid rgba(255, 209, 102, 0.7);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+}
+
+.card-preview-tarot-img {
+  width: 100%;
+  aspect-ratio: 540 / 900;
+  object-fit: cover;
+  object-position: 50% 0%;
+  display: block;
+}
+
+@media (max-width: 680px) {
+  .card-preview-layout.has-art {
+    grid-template-columns: 1fr;
+  }
+  .card-preview-art-col {
+    max-width: 168px;
+    margin: 0 auto;
+  }
+}

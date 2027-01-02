@@ -156,7 +156,38 @@
       this.sheets.set(key, entry);
       return null;
     }
+
+    preloadAll() {
+      Object.entries(PIXEL_SPRITE_FILES).forEach(([k, fn]) => {
+        this.request(k, fn);
+      });
+    }
   }
+
+  // Muse pixel-v4 四方向透明 PNG（512×160：正面/背面/左側/右側，每格 128×160，腳底統一對齊）
+  // 註：夢 1 門外聲音 player_void 定案為無形體黑漆漆一片，不映射人形精靈！
+  const PIXEL_SPRITE_FILES = {
+    player_storyteller: 'px-storyteller-4dir.png',
+    player_umbrella: 'px-storyteller-4dir.png',
+    player_patient: 'px-player-patient-4dir.png',
+    girl_daily: 'px-girl-daily-4dir.png',
+    girl_clerk: 'px-girl-clerk-4dir.png',
+    girl_patient: 'px-girl-patient-4dir.png',
+    shadow_guest: 'px-shadow-guest-4dir.png',
+    mask_stalker: 'px-mask-stalker-4dir.png',
+    king_armel: 'px-king-armel-4dir.png',
+    king_asha: 'px-king-asha-4dir.png',
+    king_luca: 'px-king-luca-4dir.png',
+    king_cindra: 'px-king-cindra-4dir.png',
+    doctor_real: 'px-doctor-real-4dir.png',
+    boss_doctor: 'px-doctor-malice-4dir.png',
+    medic_doctor: 'px-medic-doctor-4dir.png',
+    medic_nurse: 'px-medic-nurse-4dir.png',
+    medic_npc: 'px-medic-nurse-4dir.png',
+    lilith_castle: 'px-lilith-castle-4dir.png',
+    lilith_gown: 'px-lilith-gown-4dir.png',
+    lilith_pixel: 'px-lilith-gown-4dir.png'
+  };
 
   // ===========================================================================
   // TRIGGER 高對比精繪像素人物（32×48 邏輯尺寸，1:2 Q 版剪影辨識度拉滿）
@@ -182,26 +213,58 @@
     const px = Math.round(x - 16);
     const py = Math.round(y - 40);
 
-    // 地面像素投影
+    // 1) 若 Muse pixel-v4 四方向圖集（512×160，4 格各 128×160：下/上/左/右）已載入，直接渲染！
+    //    （夢 1 門外聲音 player_void 依定案 2.1 嚴格保留無形體漆黑墨霧，不掛人形精靈）
+    const sheet = PIXEL_SPRITE_FILES[kind] ? bank.request(kind, PIXEL_SPRITE_FILES[kind]) : null;
+    if (sheet && sheet.naturalWidth === 512 && sheet.naturalHeight === 160) {
+      const dirCol = { down: 0, up: 1, left: 2, right: 3 }[dir] || 0;
+      const hop = moving ? Math.abs(Math.sin(walkPhase * Math.PI * 2)) : 0;
+      const bobY = moving ? -hop * 4.5 : 0;
+      const tilt = moving ? Math.sin(walkPhase * Math.PI * 2) * 0.055 : 0;
+      const breathe = moving ? 1 : 1 + Math.sin(walkPhase * 1.4) * 0.016;
+      const crouchScaleY = pose === 'crouch' ? 0.88 : 1;
+      const shiverX = pose === 'crouch' && (kind === 'girl_daily') ? Math.round(Math.sin(walkPhase * 14) * 1.2) : 0;
+      const drawW = kind === 'player_patient' ? 72 : 64;
+      const drawH = kind === 'player_patient' ? 90 : 80;
+
+      // 腳底動態地面陰影（跳步時微縮）
+      ctx.save();
+      ctx.globalAlpha = 0.42 * alpha;
+      const shW = Math.round(28 - hop * 5);
+      drawPixelRect(ctx, x - shW / 2, y - 3, shW, 6, '#050408');
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.translate(Math.round(x + shiverX), Math.round(y + bobY));
+      if (tilt) ctx.rotate(tilt);
+      ctx.scale(1, breathe * crouchScaleY);
+      // 腳底位於格內 y=153/160（約 95.6%），以腳底對齊邏輯座標 (x, y)
+      ctx.drawImage(sheet, dirCol * 128, 0, 128, 160, -drawW / 2, -drawH + 4, drawW, drawH);
+      ctx.restore();
+
+      // 夢 4 撐傘人：在 Muse 說書人小人頭頂上方清楚架起隨風偏斜的黑金雨傘（不壓帽沿）
+      if (kind === 'player_umbrella') {
+        const lean = Math.round((spec.umbrellaLean || 0) * 12);
+        const uy = Math.round(y + bobY - drawH - 8);
+        drawPixelRect(ctx, x + lean - 1, uy + 4, 2, 22, '#C8C2D8');
+        drawPixelRect(ctx, x - 27 + lean, uy - 4, 54, 10, '#1D1830');
+        drawPixelRect(ctx, x - 21 + lean, uy - 8, 42, 6, '#32294D');
+        drawPixelRect(ctx, x - 14 + lean, uy - 6, 28, 2, '#FFD166');
+      }
+      // 夢 2 超商搬貨：頭頂上方留白疊加金色補貨箱
+      if (carrying) drawCarriedCrate(ctx, x, Math.round(y + bobY - drawH - 8));
+      return;
+    }
+
+    // 地面像素投影（fallback 精繪像素用）
     ctx.save();
     ctx.globalAlpha = 0.42 * alpha;
     drawPixelRect(ctx, x - 10, y - 4, 20, 6, '#050408');
     ctx.restore();
 
-    // 1) 若 Muse 已放入對應 Sprite Sheet，直接切 32×48 精準渲染（註：夢 1 門外聲音定案為無形體黑漆漆一片，不採人形精靈！）
-    const fileMap = {
-      player_storyteller: 'px-char-player-storyteller.png',
-      girl_daily: 'px-char-girl-daily.png',
-      girl_clerk: 'px-char-girl-clerk.png',
-      shadow_guest: 'px-npc-shadow-guest.png',
-      king_armel: 'px-char-king-armel.png',
-      king_asha: 'px-char-king-asha.png',
-      king_luca: 'px-char-king-luca.png',
-      king_cindra: 'px-char-king-cindra.png',
-      boss_doctor: 'px-char-doctor.png',
-      lilith_pixel: 'px-char-lilith.png'
-    };
-    const sheet = fileMap[kind] ? bank.request(kind, fileMap[kind]) : null;
     if (sheet && sheet.naturalWidth >= 128 && sheet.naturalHeight >= 192) {
       const dirRow = { down: 0, up: 1, left: 2, right: 3 }[dir] || 0;
       const frameCol = moving ? Math.floor(walkPhase * 4) % 4 : Math.floor(walkPhase * 1.2) % 2 === 0 ? 0 : 2;
@@ -533,6 +596,7 @@
       this.endingMode = null;
 
       this.spriteBank = new PixelSpriteBank();
+      this.spriteBank.preloadAll();
       this.relaxedMode = Boolean(options.relaxedMode);
       this.heart = Number(options.heart || 0);
       this.dreamNum = 1;
@@ -1912,7 +1976,7 @@
 
   global.LILITH = global.LILITH || {};
   global.LILITH.PixelDreamGame = PixelDreamGame;
-  global.LILITH.PixelArt = { LOGICAL_W, LOGICAL_H, TILE, drawPixelRect, drawCharacterSprite, drawPixelIcon, DEATH_META, MEMORY_FRAGMENTS };
+  global.LILITH.PixelArt = { LOGICAL_W, LOGICAL_H, TILE, PIXEL_SPRITE_FILES, drawPixelRect, drawCharacterSprite, drawPixelIcon, DEATH_META, MEMORY_FRAGMENTS };
   global.LILITH.PIXEL_DREAM_DEATHS = DEATH_META;
   global.LILITH.PIXEL_DREAM_MEMORIES = MEMORY_FRAGMENTS;
 })(typeof window !== 'undefined' ? window : globalThis);

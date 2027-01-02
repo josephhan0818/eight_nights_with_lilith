@@ -2937,9 +2937,19 @@
           }
         }
 
+        const customArtPath =
+          card.tier === 4 && card.kingId && ['armel', 'asha', 'luca', 'cindra'].includes(card.kingId)
+            ? `./assets/cards/card-${card.kingId}-4.webp`
+            : null;
+        if (customArtPath) btn.classList.add('has-custom-art');
+
         btn.innerHTML = `
           ${tutPill}
-          <div class="card-art-layer">${SVG.cardSilhouetteSVG(card)}</div>
+          <div class="card-art-layer">${
+            customArtPath
+              ? `<img class="card-custom-art" src="${customArtPath}" alt="" decoding="async">`
+              : SVG.cardSilhouetteSVG(card)
+          }</div>
           <span class="card-point-badge" aria-label="${card.tier} 分">${card.tier}</span>
           ${card.tier === 4 && card.kingId ? `<span class="card-king-seal">${SVG.kingIconSVG(card.kingId, 20, true)}</span>` : ''}
           <div class="card-title-strip">${shownTitle}</div>
@@ -3604,11 +3614,16 @@
       const cards = ((STORY_DATA.STORIES && STORY_DATA.STORIES[king.suit]) || []).filter(c => (c.tier || STORY_DATA.getTierFromValue(c.v)) === 4);
       this.el.kingUnlockCards.innerHTML = '';
       if (firstTime) {
+        const hasKingArt = ['armel', 'asha', 'luca', 'cindra'].includes(king.id);
         cards.forEach((c, idx) => {
           const cardEl = document.createElement('div');
-          cardEl.className = `king-cinema-card suit-${c.suit}`;
+          cardEl.className = `king-cinema-card suit-${c.suit}${hasKingArt ? ' has-custom-art' : ''}`;
           cardEl.style.animationDelay = `${0.06 + idx * 0.14}s`;
-          const artHtml = SVG.cardSilhouetteSVG ? SVG.cardSilhouetteSVG({ ...c, serialRead: idx === 0 ? 1 : 8 }) : '';
+          const artHtml = hasKingArt
+            ? `<img class="card-custom-art" src="./assets/cards/card-${king.id}-4.webp" alt="" decoding="async">`
+            : SVG.cardSilhouetteSVG
+              ? SVG.cardSilhouetteSVG({ ...c, serialRead: idx === 0 ? 1 : 8 })
+              : '';
           cardEl.innerHTML = `
             <span class="king-card-pt">4</span>
             <div class="king-card-art">${artHtml}</div>
@@ -5262,16 +5277,23 @@
           </div>
         `;
       }
+      const previewArtHtml =
+        card.tier === 4 && card.kingId && ['armel', 'asha', 'luca', 'cindra'].includes(card.kingId)
+          ? `<div class="card-preview-art-col"><img class="card-preview-tarot-img" src="./assets/cards/card-${card.kingId}-4.webp" alt="${card.displayTitle || card.title}"></div>`
+          : '';
       body.innerHTML = `
-        <div class="card-preview-body">
-          <div class="card-preview-meta">
-            <span>${STORY_DATA.getSuitIconHtml(card.suit, 'modal-suit-svg')} ${card.suit}</span>
-            <span class="card-preview-pts">${card.tier} 分故事</span>
-            <span>${card.note || ''}</span>
+        <div class="card-preview-layout${previewArtHtml ? ' has-art' : ''}">
+          ${previewArtHtml}
+          <div class="card-preview-body">
+            <div class="card-preview-meta">
+              <span>${STORY_DATA.getSuitIconHtml(card.suit, 'modal-suit-svg')} ${card.suit}</span>
+              <span class="card-preview-pts">${card.tier} 分故事</span>
+              <span>${card.note || ''}</span>
+            </div>
+            <p class="card-preview-hover">${card.hoverIntro || ''}</p>
+            <div class="card-preview-story">${card.summary || card.line || ''}</div>
+            ${serialHtml}
           </div>
-          <p class="card-preview-hover">${card.hoverIntro || ''}</p>
-          <div class="card-preview-story">${card.summary || card.line || ''}</div>
-          ${serialHtml}
         </div>
       `;
     }
